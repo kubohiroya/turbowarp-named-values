@@ -3,6 +3,11 @@ export function splitChoices(text, separator) {
     const parts = separator ? text.split(separator) : [text];
     return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
 }
+/**
+ * Where the Named Functions extension offers the value of the function that its `function` block names, so
+ * that a constant can hold it. The block itself only works while the project runs.
+ */
+export const FUNCTION_VALUES_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/function-values/v1');
 function inputOf({ block, blocks, targetId }, name) {
     const id = block.inputs[name]?.block;
     const found = id ? blocks[id] : undefined;
@@ -58,6 +63,10 @@ export function readDefinitions(runtime, opcodeOf) {
     }
     /** The text in an input: typed there, or a constant. `within` holds the constants being read, so a circle ends. */
     function textOf(placed, within = []) {
+        const functions = runtime[FUNCTION_VALUES_PORT];
+        if (placed && functions && placed.block.opcode === functions.opcode) {
+            return functions.functionValue(placed.targetId, String(placed.block.fields.FUNCTION?.value ?? ''));
+        }
         return placed?.block.opcode === opcodeOf('constant')
             ? constantValue(String(placed.block.fields.NAME?.value ?? ''), within)
             : typedText(placed);
@@ -70,7 +79,9 @@ export function readDefinitions(runtime, opcodeOf) {
         if (!definition || within.includes(name))
             return undefined;
         const value = textOf(inputOf(definition, 'VALUE'), [...within, name]);
-        constantValues.set(name, value);
+        // Named Functions may be loaded later, so a missing value is looked for again.
+        if (value !== undefined)
+            constantValues.set(name, value);
         return value;
     }
     function choiceValues(name) {

@@ -41,7 +41,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.1.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.2.0
 ```
 
 ## Quick start
@@ -60,7 +60,7 @@ if <(heading) is one of [direction]?> then
 | Case | Behavior |
 |---|---|
 | Where a definition is placed | Anywhere, attached to a script or not. It is read, not run, and holds for the whole project. |
-| Values of a definition | Typed text or a `constant` block. A definition with any other reporter, or constants that refer to each other in a circle, has no value. |
+| Values of a definition | Typed text, a `constant` block, or the `function [FUNCTION]` block of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) 0.17.0 or later. A constant that holds a function can be plugged into the blocks that call one. A definition with any other reporter, or constants that refer to each other in a circle, has no value. |
 | The same name defined twice | One is used: the first found, looking at the stage and then the sprites. |
 | A constant, set or choice that no longer exists | Reporters return empty text, the count is 0, and the check is false. |
 | Renaming a definition | Blocks that chose the old name keep it. Choose the new name in their menus. |
@@ -76,7 +76,7 @@ This section is generated from [`src/block-definitions.json`](src/block-definiti
 
 ### `define constant [NAME] as [VALUE]`
 
-Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.
+Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.
 
 | Property | Value |
 |---|---|

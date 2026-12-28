@@ -5,7 +5,7 @@
       "opcode": "defineConstant",
       "blockType": "COMMAND",
       "text": "define constant [NAME] as [VALUE]",
-      "description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.",
+      "description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.",
       "arguments": {
         "NAME": {
           "type": "STRING",

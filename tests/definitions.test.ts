@@ -1,9 +1,9 @@
 import {expect, it} from 'vitest';
-import {readDefinitions, splitChoices} from '../src/definitions.js';
+import {FUNCTION_VALUES_PORT, readDefinitions, splitChoices} from '../src/definitions.js';
 import {ID, runtime, target} from './helpers.js';
 
 const opcodeOf = (opcode: string) => `${ID}_${opcode}`;
-const define = (NAME: string, VALUE: string | {constant: string} | {running: true}) =>
+const define = (NAME: string, VALUE: string | {constant: string} | {function: string} | {running: true}) =>
   ['defineConstant', {NAME, VALUE}] as const satisfies readonly unknown[];
 
 it('reads a constant anywhere in the project, and uses the first of two', () => {
@@ -25,6 +25,20 @@ it('lets a value be another constant, but not a circle or something known only w
   ])), opcodeOf);
   expect(read.constant('a')).toBe('x');
   for (const name of ['c', 'd', 'e']) expect(read.constant(name)).toBeUndefined();
+});
+
+it('lets a value be a function of Named Functions, also when that extension is loaded later', () => {
+  const project = runtime(target([
+    [...define('order', {function: 'ascending'})], [...define('same', {constant: 'order'})], [...define('lost', {function: 'gone'})]
+  ], {targetId: 'dog'}));
+  const read = readDefinitions(project, opcodeOf);
+  expect(read.constant('same')).toBeUndefined();
+  Object.assign(project, {[FUNCTION_VALUES_PORT]: {
+    opcode: 'functions_functionReference',
+    functionValue: (targetId: string, name: string) => (name === 'gone' ? undefined : `${targetId}:${name}`)
+  }});
+  expect(read.constant('same')).toBe('dog:ascending');
+  expect(read.constant('lost')).toBeUndefined();
 });
 
 it('splits text or a constant into choices', () => {

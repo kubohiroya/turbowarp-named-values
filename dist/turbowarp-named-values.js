@@ -26,7 +26,7 @@ var block_definitions_default = {
 			"opcode": "defineConstant",
 			"blockType": "COMMAND",
 			"text": "define constant [NAME] as [VALUE]",
-			"description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.",
+			"description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.",
 			"arguments": {
 				"NAME": {
 					"type": "STRING",
@@ -158,6 +158,11 @@ function splitChoices(text, separator) {
 	const parts = separator ? text.split(separator) : [text];
 	return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
 }
+/**
+* Where the Named Functions extension offers the value of the function that its `function` block names, so
+* that a constant can hold it. The block itself only works while the project runs.
+*/
+var FUNCTION_VALUES_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-values/v1");
 function inputOf({ block, blocks, targetId }, name) {
 	const id = block.inputs[name]?.block;
 	const found = id ? blocks[id] : void 0;
@@ -227,6 +232,8 @@ function readDefinitions(runtime, opcodeOf) {
 	}
 	/** The text in an input: typed there, or a constant. `within` holds the constants being read, so a circle ends. */
 	function textOf(placed, within = []) {
+		const functions = runtime[FUNCTION_VALUES_PORT];
+		if (placed && functions && placed.block.opcode === functions.opcode) return functions.functionValue(placed.targetId, String(placed.block.fields.FUNCTION?.value ?? ""));
 		return placed?.block.opcode === opcodeOf("constant") ? constantValue(String(placed.block.fields.NAME?.value ?? ""), within) : typedText(placed);
 	}
 	function constantValue(name, within) {
@@ -235,7 +242,7 @@ function readDefinitions(runtime, opcodeOf) {
 		const definition = constants.get(name);
 		if (!definition || within.includes(name)) return void 0;
 		const value = textOf(inputOf(definition, "VALUE"), [...within, name]);
-		constantValues.set(name, value);
+		if (value !== void 0) constantValues.set(name, value);
 		return value;
 	}
 	function choiceValues(name) {
