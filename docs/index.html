@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TurboWarp Named Values — user guide</title>
+  <style>
+    :root{color-scheme:light dark;--fg:#222;--bg:#fff;--code-bg:#f3f3f3;--pre-bg:#f6f8fa}
+    @media (prefers-color-scheme:dark){:root{--fg:#e7eaf2;--bg:#12141a;--code-bg:#242833;--pre-bg:#1b1e26}}
+    body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:900px;margin:0 auto;padding:2rem;line-height:1.6;color:var(--fg);background:var(--bg)}
+    code{background:var(--code-bg);padding:.1em .3em;border-radius:.25em}
+    pre{background:var(--pre-bg);padding:1rem;overflow:auto;border-radius:.5rem}
+  </style>
+<style id="block-reference-style">
+#extension-block-reference{max-width:72rem;margin:2rem auto;padding:1rem;line-height:1.6;overflow-wrap:anywhere}
+#extension-block-reference .block-reference-entry{display:block;scroll-margin-top:6rem;margin:2rem 0;padding:1rem;border:1px solid currentColor;border-radius:.5rem}
+#extension-block-reference .block-reference-table{overflow-x:auto}
+#extension-block-reference table{border-collapse:collapse;width:100%}
+#extension-block-reference th,#extension-block-reference td{text-align:left;vertical-align:top;border:1px solid currentColor;padding:.5rem}
+#extension-block-reference code{white-space:pre-wrap}
+#extension-block-reference a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+</style>
+<link rel="stylesheet" href="assets/package-overview.css">
+<link rel="alternate" hreflang="ja" href="ja/">
+</head>
+<body>
+  <section class="package-overview" data-package-overview aria-labelledby="overview-purpose">
+    <div class="overview-panel">
+      <p class="overview-name">Named Values</p>
+      <h1 class="overview-purpose" id="overview-purpose">Name constants and choices.</h1>
+      <div class="overview-example" role="img" aria-label="The text north, east, south, west becomes a set of choices named direction.">
+        <span class="overview-value">north,east,<br>south,west</span>
+        <span aria-hidden="true">→</span>
+        <span class="overview-value overview-result">direction</span>
+      </div>
+    </div>
+  </section>
+  <noscript><p><a href="ja/" hreflang="ja" lang="ja">日本語</a></p></noscript>
+  <p><a href="#extension-block-reference">Complete block reference (8 blocks)</a></p>
+  <p>Define a constant or a set of choices once, then pick it from menus anywhere in the project. Definitions are read, not run, so they can be placed anywhere. <a href="https://github.com/kubohiroya/turbowarp-named-values#readme">Installation and details</a>.</p>
+  <section id="samples">
+    <h2>Runnable sample</h2>
+    <p><a href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-named-values%2Fsamples%2Fchoose-direction.sb3">Open the demo in TurboWarp Plus Editor</a> · <a href="samples/choose-direction.sb3">Download choose-direction.sb3</a></p>
+    <p>Click the green flag: heading = east, choices = 4, last choice = west.</p>
+  </section>
+<section lang="en" id="extension-block-reference"><h2>Block reference</h2>
+<article id="block-defineConstant" class="block-reference-entry"><h3>define constant [NAME] as [VALUE]</h3><p>Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.</p><p>COMMAND / opcode: <code>defineConstant</code></p><p><code>NAME</code> (STRING); default: <code>max players</code></p><p><code>VALUE</code> (STRING); default: <code>5</code></p><a href="#block-defineConstant">Permanent link</a></article>
+<article id="block-defineChoices" class="block-reference-entry"><h3>define choices [NAME] as [TEXT] split by [SEPARATOR]</h3><p>Gives a set of values (an enum) a name. The definition is read, not run. Choices are trimmed; empty and repeated ones are left out. TEXT and SEPARATOR are typed text or a constant.</p><p>COMMAND / opcode: <code>defineChoices</code></p><p><code>NAME</code> (STRING); default: <code>direction</code></p><p><code>TEXT</code> (STRING); default: <code>north,east,south,west</code></p><p><code>SEPARATOR</code> (STRING); default: <code>,</code></p><a href="#block-defineChoices">Permanent link</a></article>
+<article id="block-declareVariable" class="block-reference-entry"><h3>value of [VARIABLE] is one of [CHOICES]</h3><p>Declares that a variable takes its values from a set of choices. Put the variable&#x27;s own block in VARIABLE. The declaration is read, not run, and does not stop the variable from taking another value.</p><p>COMMAND / opcode: <code>declareVariable</code></p><p><code>VARIABLE</code> (STRING); default: <code>variable</code></p><p><code>CHOICES</code> (STRING); menu</p><a href="#block-declareVariable">Permanent link</a></article>
+<article id="block-constant" class="block-reference-entry"><h3>constant [NAME]</h3><p>Returns the value of a constant, or empty text when it has no definition.</p><p>REPORTER / opcode: <code>constant</code></p><p><code>NAME</code> (STRING); menu</p><a href="#block-constant">Permanent link</a></article>
+<article id="block-choice" class="block-reference-entry"><h3>[CHOICE]</h3><p>Returns one value of a set of choices, picked from the menu. Returns empty text when the set no longer has it.</p><p>REPORTER / opcode: <code>choice</code></p><p><code>CHOICE</code> (STRING); menu</p><a href="#block-choice">Permanent link</a></article>
+<article id="block-isChoice" class="block-reference-entry"><h3>[VALUE] is one of [CHOICES]?</h3><p>Reports whether a value is in a set of choices. Like the = block, it ignores case.</p><p>BOOLEAN / opcode: <code>isChoice</code></p><p><code>VALUE</code> (STRING); default: <code>north</code></p><p><code>CHOICES</code> (STRING); menu</p><a href="#block-isChoice">Permanent link</a></article>
+<article id="block-choiceAt" class="block-reference-entry"><h3>item [INDEX] of [CHOICES]</h3><p>Returns the choice at a position counted from 1, or empty text outside the set.</p><p>REPORTER / opcode: <code>choiceAt</code></p><p><code>INDEX</code> (NUMBER); default: <code>1</code></p><p><code>CHOICES</code> (STRING); menu</p><a href="#block-choiceAt">Permanent link</a></article>
+<article id="block-choiceCount" class="block-reference-entry"><h3>number of choices in [CHOICES]</h3><p>Returns how many choices a set has, or 0 when it has no definition.</p><p>REPORTER / opcode: <code>choiceCount</code></p><p><code>CHOICES</code> (STRING); menu</p><a href="#block-choiceCount">Permanent link</a></article>
+</section>
+<script type="module"
+        src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.4.0/dist/auto.js"></script>
+</body>
+</html>

@@ -1,0 +1,393 @@
+// Name: TurboWarp-Named-Values
+// ID: kubohiroyanamedvalues
+// Description: Named constants and named sets of choices (enums) for scripts and variables.
+// By: Hiroya Kubo
+// License: MPL-2.0
+
+(function (Scratch) {
+  'use strict';
+
+// src/config.ts
+var extensionConfig = Object.freeze({
+	id: "kubohiroyanamedvalues",
+	slug: "turbowarp-named-values",
+	name: "TurboWarp-Named-Values",
+	description: "Named constants and named sets of choices (enums) for scripts and variables.",
+	author: "Hiroya Kubo",
+	license: "MPL-2.0",
+	unsandboxed: true,
+	docsURI: "https://kubohiroya.github.io/turbowarp-named-values/",
+	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iNSIgd2lkdGg9IjQwIiBoZWlnaHQ9IjM4IiByeD0iNiIgZmlsbD0iI0I1NTQyQyIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMTUiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMjQiIHI9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTMiIGN5PSIzMyIgcj0iMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNMjEgMTVoMTdNMjEgMjRoMTdNMjEgMzNoMTciIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+});
+var block_definitions_default = {
+	extensionName: "Named Values",
+	blocks: [
+		{
+			"opcode": "defineConstant",
+			"blockType": "COMMAND",
+			"text": "define constant [NAME] as [VALUE]",
+			"description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "max players"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "5"
+				}
+			}
+		},
+		{
+			"opcode": "defineChoices",
+			"blockType": "COMMAND",
+			"text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
+			"description": "Gives a set of values (an enum) a name. The definition is read, not run. Choices are trimmed; empty and repeated ones are left out. TEXT and SEPARATOR are typed text or a constant.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "direction"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "north,east,south,west"
+				},
+				"SEPARATOR": {
+					"type": "STRING",
+					"defaultValue": ","
+				}
+			}
+		},
+		{
+			"opcode": "declareVariable",
+			"blockType": "COMMAND",
+			"text": "value of [VARIABLE] is one of [CHOICES]",
+			"description": "Declares that a variable takes its values from a set of choices. Put the variable's own block in VARIABLE. The declaration is read, not run, and does not stop the variable from taking another value.",
+			"arguments": {
+				"VARIABLE": {
+					"type": "STRING",
+					"defaultValue": "variable"
+				},
+				"CHOICES": {
+					"type": "STRING",
+					"menu": "choiceSets"
+				}
+			}
+		},
+		{
+			"opcode": "constant",
+			"blockType": "REPORTER",
+			"text": "constant [NAME]",
+			"description": "Returns the value of a constant, or empty text when it has no definition.",
+			"arguments": { "NAME": {
+				"type": "STRING",
+				"menu": "constants"
+			} }
+		},
+		{
+			"opcode": "choice",
+			"blockType": "REPORTER",
+			"text": "[CHOICE]",
+			"description": "Returns one value of a set of choices, picked from the menu. Returns empty text when the set no longer has it.",
+			"arguments": { "CHOICE": {
+				"type": "STRING",
+				"menu": "choices"
+			} }
+		},
+		{
+			"opcode": "isChoice",
+			"blockType": "BOOLEAN",
+			"text": "[VALUE] is one of [CHOICES]?",
+			"description": "Reports whether a value is in a set of choices. Like the = block, it ignores case.",
+			"arguments": {
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "north"
+				},
+				"CHOICES": {
+					"type": "STRING",
+					"menu": "choiceSets"
+				}
+			}
+		},
+		{
+			"opcode": "choiceAt",
+			"blockType": "REPORTER",
+			"text": "item [INDEX] of [CHOICES]",
+			"description": "Returns the choice at a position counted from 1, or empty text outside the set.",
+			"arguments": {
+				"INDEX": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				},
+				"CHOICES": {
+					"type": "STRING",
+					"menu": "choiceSets"
+				}
+			}
+		},
+		{
+			"opcode": "choiceCount",
+			"blockType": "REPORTER",
+			"text": "number of choices in [CHOICES]",
+			"description": "Returns how many choices a set has, or 0 when it has no definition.",
+			"arguments": { "CHOICES": {
+				"type": "STRING",
+				"menu": "choiceSets"
+			} }
+		}
+	],
+	menus: {
+		"constants": {
+			"acceptReporters": false,
+			"items": "constantMenu"
+		},
+		"choiceSets": {
+			"acceptReporters": false,
+			"items": "choiceSetMenu"
+		},
+		"choices": {
+			"acceptReporters": false,
+			"items": "choiceMenu"
+		}
+	}
+};
+// src/definitions.ts
+/** The choices in a text: trimmed, without empty or repeated ones. */
+function splitChoices(text, separator) {
+	const parts = separator ? text.split(separator) : [text];
+	return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
+}
+function inputOf({ block, blocks }, name) {
+	const id = block.inputs[name]?.block;
+	const found = id ? blocks[id] : void 0;
+	return found && {
+		block: found,
+		blocks
+	};
+}
+function typedText(placed) {
+	return placed?.block.opcode === "text" ? String(placed.block.fields.TEXT?.value ?? "") : void 0;
+}
+/** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
+function readDefinitions(runtime, opcodeOf) {
+	let index;
+	for (const event of [
+		"PROJECT_CHANGED",
+		"PROJECT_LOADED",
+		"RUNTIME_DISPOSED"
+	]) runtime.on(event, () => {
+		index = void 0;
+	});
+	function read() {
+		if (index) return index;
+		const made = {
+			constants: /* @__PURE__ */ new Map(),
+			choices: /* @__PURE__ */ new Map(),
+			variables: /* @__PURE__ */ new Map(),
+			constantValues: /* @__PURE__ */ new Map(),
+			choiceValues: /* @__PURE__ */ new Map()
+		};
+		const [constant, choices, variable] = [
+			"defineConstant",
+			"defineChoices",
+			"declareVariable"
+		].map(opcodeOf);
+		for (const target of runtime.targets) {
+			if (!target.isOriginal) continue;
+			const blocks = target.blocks._blocks;
+			for (const block of Object.values(blocks)) {
+				if (!block) continue;
+				const placed = {
+					block,
+					blocks
+				};
+				if (block.opcode === constant || block.opcode === choices) {
+					const found = block.opcode === constant ? made.constants : made.choices;
+					const name = typedText(inputOf(placed, "NAME"))?.trim();
+					if (name && !found.has(name)) found.set(name, placed);
+				} else if (block.opcode === variable) {
+					const reporter = inputOf(placed, "VARIABLE")?.block;
+					const id = reporter?.opcode === "data_variable" ? reporter.fields.VARIABLE?.id : void 0;
+					if (id && !made.variables.has(id)) made.variables.set(id, String(block.fields.CHOICES?.value ?? ""));
+				}
+			}
+		}
+		index = made;
+		return made;
+	}
+	/** The text in an input: typed there, or a constant. `within` holds the constants being read, so a circle ends. */
+	function textOf(placed, within = []) {
+		return placed?.block.opcode === opcodeOf("constant") ? constantValue(String(placed.block.fields.NAME?.value ?? ""), within) : typedText(placed);
+	}
+	function constantValue(name, within) {
+		const { constants, constantValues } = read();
+		if (constantValues.has(name)) return constantValues.get(name);
+		const definition = constants.get(name);
+		if (!definition || within.includes(name)) return void 0;
+		const value = textOf(inputOf(definition, "VALUE"), [...within, name]);
+		constantValues.set(name, value);
+		return value;
+	}
+	function choiceValues(name) {
+		const { choices, choiceValues: known } = read();
+		if (known.has(name)) return known.get(name);
+		const definition = choices.get(name);
+		const text = definition && textOf(inputOf(definition, "TEXT"));
+		const separator = definition && textOf(inputOf(definition, "SEPARATOR"));
+		const values = text === void 0 || separator === void 0 ? void 0 : splitChoices(text, separator);
+		known.set(name, values);
+		return values;
+	}
+	return {
+		constantNames: () => [...read().constants.keys()],
+		constant: (name) => constantValue(name, []),
+		choiceNames: () => [...read().choices.keys()],
+		choices: choiceValues,
+		choicesOfVariable(variableId) {
+			const name = read().variables.get(variableId);
+			return name === void 0 ? void 0 : choiceValues(name);
+		}
+	};
+}
+// src/japanese-labels.ts
+/**
+* The Japanese labels, by opcode. They are chosen here rather than registered with `Scratch.translate.setup`, which
+* replaces every registered message: extensions bundled into one share that function, and would erase each other's.
+*/
+var japaneseLabels = {
+	defineConstant: "定数 [NAME] = [VALUE]",
+	defineChoices: "選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る",
+	declareVariable: "[VARIABLE] の値は [CHOICES] から選ぶ",
+	constant: "定数 [NAME]",
+	choice: "[CHOICE]",
+	isChoice: "[VALUE] は [CHOICES] のどれか",
+	choiceAt: "[CHOICES] の [INDEX] 番目",
+	choiceCount: "[CHOICES] の個数"
+};
+/** The Japanese default of an argument, by opcode and name. */
+var japaneseDefaults = {
+	defineConstant: { NAME: "最大人数" },
+	defineChoices: {
+		NAME: "方向",
+		TEXT: "北,東,南,西"
+	},
+	declareVariable: { VARIABLE: "変数" },
+	isChoice: { VALUE: "北" }
+};
+// src/extension.ts
+var blockDefinitions = block_definitions_default.blocks;
+/** One choice as the block saves it, the same in every language. */
+var choiceKey = (name, value) => `${name}: ${value}`;
+var NamedValuesExtension = class {
+	constructor(scratch) {
+		this.scratch = scratch;
+		const runtime = scratch.vm?.runtime;
+		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+		this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+	}
+	getInfo() {
+		return {
+			id: extensionConfig.id,
+			name: this.isJapanese() ? "名前付きの値" : this.scratch.translate(block_definitions_default.extensionName),
+			color1: "#b5542c",
+			color2: "#9c4725",
+			color3: "#7f391d",
+			docsURI: extensionConfig.docsURI,
+			blockIconURI: extensionConfig.blockIconURI,
+			blocks: blockDefinitions.flatMap((block) => block.opcode === "constant" ? ["---", this.toScratchBlock(block)] : [this.toScratchBlock(block)]),
+			menus: block_definitions_default.menus
+		};
+	}
+	defineConstant() {}
+	defineChoices() {}
+	declareVariable() {}
+	constant(args) {
+		return this.definitions.constant(this.text(args.NAME)) ?? "";
+	}
+	choice(args) {
+		const key = this.text(args.CHOICE);
+		return this.choiceItems().find((item) => choiceKey(item.name, item.value) === key)?.value ?? "";
+	}
+	isChoice(args) {
+		const value = this.text(args.VALUE).toLowerCase();
+		return this.choicesOf(args).some((choice) => choice.toLowerCase() === value);
+	}
+	choiceAt(args) {
+		return this.choicesOf(args)[Math.floor(this.scratch.Cast.toNumber(args.INDEX)) - 1] ?? "";
+	}
+	choiceCount(args) {
+		return this.choicesOf(args).length;
+	}
+	constantMenu() {
+		return this.menu(this.definitions.constantNames().map((name) => ({
+			text: name,
+			value: name
+		})));
+	}
+	choiceSetMenu() {
+		return this.menu(this.definitions.choiceNames().map((name) => ({
+			text: name,
+			value: name
+		})));
+	}
+	choiceMenu() {
+		return this.menu(this.choiceItems().map(({ name, value }) => ({
+			text: this.isJapanese() ? `${name}：${value}` : choiceKey(name, value),
+			value: choiceKey(name, value)
+		})));
+	}
+	choiceItems() {
+		return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({
+			name,
+			value
+		})));
+	}
+	choicesOf(args) {
+		return this.definitions.choices(this.text(args.CHOICES)) ?? [];
+	}
+	/** A menu must have an item, so one without definitions says so. */
+	menu(items) {
+		return items.length ? items : [{
+			text: this.isJapanese() ? "（定義がありません）" : this.scratch.translate("(nothing defined)"),
+			value: ""
+		}];
+	}
+	text(value) {
+		return this.scratch.Cast.toString(value);
+	}
+	isJapanese() {
+		return /^ja(?:-|$)/i.test(this.scratch.translate.language ?? "");
+	}
+	toScratchBlock(block) {
+		const japanese = this.isJapanese();
+		return {
+			opcode: block.opcode,
+			blockType: this.scratch.BlockType[block.blockType],
+			text: (japanese ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
+			...block.blockType === "REPORTER" ? { disableMonitor: true } : {},
+			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? argument.defaultValue;
+				return [name, {
+					type: this.scratch.ArgumentType[argument.type],
+					...argument.menu === void 0 ? {} : { menu: argument.menu },
+					...defaultValue === void 0 ? {} : { defaultValue }
+				}];
+			}))
+		};
+	}
+};
+Object.freeze({
+	formatVersion: 1,
+	id: extensionConfig.id,
+	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
+});
+/** The caller owns initialization order and registration; this function does not register. */
+function createExtension(scratch) {
+	return new NamedValuesExtension(scratch);
+}
+// src/index.ts
+if (extensionConfig.unsandboxed && !Scratch.extensions.unsandboxed) throw new Error(`${extensionConfig.name} must run unsandboxed.`);
+Scratch.extensions.register(createExtension(Scratch));
+
+})(Scratch);

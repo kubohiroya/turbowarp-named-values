@@ -1,0 +1,130 @@
+{
+  "formatVersion": 1,
+  "id": "kubohiroyanamedvalues",
+  "blocks": [
+    {
+      "opcode": "choice",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "CHOICE",
+          "type": "STRING",
+          "menu": "choices"
+        }
+      ]
+    },
+    {
+      "opcode": "choiceAt",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "CHOICES",
+          "type": "STRING",
+          "menu": "choiceSets"
+        },
+        {
+          "id": "INDEX",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "choiceCount",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "CHOICES",
+          "type": "STRING",
+          "menu": "choiceSets"
+        }
+      ]
+    },
+    {
+      "opcode": "constant",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING",
+          "menu": "constants"
+        }
+      ]
+    },
+    {
+      "opcode": "declareVariable",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "CHOICES",
+          "type": "STRING",
+          "menu": "choiceSets"
+        },
+        {
+          "id": "VARIABLE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "defineChoices",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "SEPARATOR",
+          "type": "STRING"
+        },
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "defineConstant",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "isChoice",
+      "blockType": "BOOLEAN",
+      "arguments": [
+        {
+          "id": "CHOICES",
+          "type": "STRING",
+          "menu": "choiceSets"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "id": "choiceSets",
+      "acceptReporters": false
+    },
+    {
+      "id": "choices",
+      "acceptReporters": false
+    },
+    {
+      "id": "constants",
+      "acceptReporters": false
+    }
+  ]
+}

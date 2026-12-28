@@ -1,0 +1,139 @@
+import definitions from './block-definitions.json' with {type: 'json'};
+import {extensionConfig} from './config.js';
+import {readDefinitions, type Definitions, type ProjectRuntime} from './definitions.js';
+import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
+import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
+
+interface BlockArgument {
+  type: 'STRING' | 'NUMBER';
+  defaultValue?: string | number;
+  menu?: string;
+}
+interface BlockDefinition {
+  opcode: string;
+  blockType: 'COMMAND' | 'REPORTER' | 'BOOLEAN';
+  text: string;
+  arguments: Record<string, BlockArgument>;
+}
+type Args = Record<string, unknown>;
+type MenuItem = {text: string; value: string};
+
+const blockDefinitions = definitions.blocks as readonly BlockDefinition[];
+
+/** One choice as the block saves it, the same in every language. */
+const choiceKey = (name: string, value: string) => `${name}: ${value}`;
+
+export class NamedValuesExtension implements TurboWarpExtension {
+  private readonly definitions: Definitions;
+
+  public constructor(private readonly scratch: ScratchApi) {
+    const runtime = scratch.vm?.runtime as ProjectRuntime | undefined;
+    if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+    this.definitions = readDefinitions(runtime, (opcode) =>
+      scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`
+    );
+  }
+
+  public getInfo(): Record<string, unknown> {
+    return {
+      id: extensionConfig.id,
+      name: this.isJapanese() ? '名前付きの値' : this.scratch.translate(definitions.extensionName),
+      color1: '#b5542c',
+      color2: '#9c4725',
+      color3: '#7f391d',
+      docsURI: extensionConfig.docsURI,
+      blockIconURI: extensionConfig.blockIconURI,
+      blocks: blockDefinitions.flatMap((block) =>
+        block.opcode === 'constant' ? ['---', this.toScratchBlock(block)] : [this.toScratchBlock(block)]
+      ),
+      menus: definitions.menus
+    };
+  }
+
+  // Definitions are read from the project; the blocks do nothing when they run.
+  public defineConstant(): void {}
+  public defineChoices(): void {}
+  public declareVariable(): void {}
+
+  public constant(args: Args): string {
+    return this.definitions.constant(this.text(args.NAME)) ?? '';
+  }
+
+  public choice(args: Args): string {
+    const key = this.text(args.CHOICE);
+    return this.choiceItems().find((item) => choiceKey(item.name, item.value) === key)?.value ?? '';
+  }
+
+  public isChoice(args: Args): boolean {
+    const value = this.text(args.VALUE).toLowerCase();
+    return this.choicesOf(args).some((choice) => choice.toLowerCase() === value);
+  }
+
+  public choiceAt(args: Args): string {
+    return this.choicesOf(args)[Math.floor(this.scratch.Cast.toNumber(args.INDEX)) - 1] ?? '';
+  }
+
+  public choiceCount(args: Args): number {
+    return this.choicesOf(args).length;
+  }
+
+  public constantMenu(): MenuItem[] {
+    return this.menu(this.definitions.constantNames().map((name) => ({text: name, value: name})));
+  }
+
+  public choiceSetMenu(): MenuItem[] {
+    return this.menu(this.definitions.choiceNames().map((name) => ({text: name, value: name})));
+  }
+
+  public choiceMenu(): MenuItem[] {
+    return this.menu(this.choiceItems().map(({name, value}) => ({
+      text: this.isJapanese() ? `${name}：${value}` : choiceKey(name, value),
+      value: choiceKey(name, value)
+    })));
+  }
+
+  private choiceItems(): {name: string; value: string}[] {
+    return this.definitions.choiceNames().flatMap((name) =>
+      (this.definitions.choices(name) ?? []).map((value) => ({name, value}))
+    );
+  }
+
+  private choicesOf(args: Args): readonly string[] {
+    return this.definitions.choices(this.text(args.CHOICES)) ?? [];
+  }
+
+  /** A menu must have an item, so one without definitions says so. */
+  private menu(items: MenuItem[]): MenuItem[] {
+    return items.length
+      ? items
+      : [{text: this.isJapanese() ? '（定義がありません）' : this.scratch.translate('(nothing defined)'), value: ''}];
+  }
+
+  private text(value: unknown): string {
+    return this.scratch.Cast.toString(value);
+  }
+
+  private isJapanese(): boolean {
+    return /^ja(?:-|$)/i.test(this.scratch.translate.language ?? '');
+  }
+
+  private toScratchBlock(block: BlockDefinition): Record<string, unknown> {
+    const japanese = this.isJapanese();
+    return {
+      opcode: block.opcode,
+      blockType: this.scratch.BlockType[block.blockType],
+      text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
+      ...(block.blockType === 'REPORTER' ? {disableMonitor: true} : {}),
+      arguments: Object.fromEntries(
+        Object.entries(block.arguments).map(([name, argument]) => {
+          const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ?? argument.defaultValue;
+          return [name, {
+            type: this.scratch.ArgumentType[argument.type],
+            ...(argument.menu === undefined ? {} : {menu: argument.menu}),
+            ...(defaultValue === undefined ? {} : {defaultValue})
+          }];
+        })
+      )
+    };
+  }
+}

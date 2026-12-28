@@ -1,0 +1,139 @@
+{
+  "extensionName": "Named Values",
+  "blocks": [
+    {
+      "opcode": "defineConstant",
+      "blockType": "COMMAND",
+      "text": "define constant [NAME] as [VALUE]",
+      "description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.",
+      "arguments": {
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "max players"
+        },
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "5"
+        }
+      }
+    },
+    {
+      "opcode": "defineChoices",
+      "blockType": "COMMAND",
+      "text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
+      "description": "Gives a set of values (an enum) a name. The definition is read, not run. Choices are trimmed; empty and repeated ones are left out. TEXT and SEPARATOR are typed text or a constant.",
+      "arguments": {
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "direction"
+        },
+        "TEXT": {
+          "type": "STRING",
+          "defaultValue": "north,east,south,west"
+        },
+        "SEPARATOR": {
+          "type": "STRING",
+          "defaultValue": ","
+        }
+      }
+    },
+    {
+      "opcode": "declareVariable",
+      "blockType": "COMMAND",
+      "text": "value of [VARIABLE] is one of [CHOICES]",
+      "description": "Declares that a variable takes its values from a set of choices. Put the variable's own block in VARIABLE. The declaration is read, not run, and does not stop the variable from taking another value.",
+      "arguments": {
+        "VARIABLE": {
+          "type": "STRING",
+          "defaultValue": "variable"
+        },
+        "CHOICES": {
+          "type": "STRING",
+          "menu": "choiceSets"
+        }
+      }
+    },
+    {
+      "opcode": "constant",
+      "blockType": "REPORTER",
+      "text": "constant [NAME]",
+      "description": "Returns the value of a constant, or empty text when it has no definition.",
+      "arguments": {
+        "NAME": {
+          "type": "STRING",
+          "menu": "constants"
+        }
+      }
+    },
+    {
+      "opcode": "choice",
+      "blockType": "REPORTER",
+      "text": "[CHOICE]",
+      "description": "Returns one value of a set of choices, picked from the menu. Returns empty text when the set no longer has it.",
+      "arguments": {
+        "CHOICE": {
+          "type": "STRING",
+          "menu": "choices"
+        }
+      }
+    },
+    {
+      "opcode": "isChoice",
+      "blockType": "BOOLEAN",
+      "text": "[VALUE] is one of [CHOICES]?",
+      "description": "Reports whether a value is in a set of choices. Like the = block, it ignores case.",
+      "arguments": {
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "north"
+        },
+        "CHOICES": {
+          "type": "STRING",
+          "menu": "choiceSets"
+        }
+      }
+    },
+    {
+      "opcode": "choiceAt",
+      "blockType": "REPORTER",
+      "text": "item [INDEX] of [CHOICES]",
+      "description": "Returns the choice at a position counted from 1, or empty text outside the set.",
+      "arguments": {
+        "INDEX": {
+          "type": "NUMBER",
+          "defaultValue": 1
+        },
+        "CHOICES": {
+          "type": "STRING",
+          "menu": "choiceSets"
+        }
+      }
+    },
+    {
+      "opcode": "choiceCount",
+      "blockType": "REPORTER",
+      "text": "number of choices in [CHOICES]",
+      "description": "Returns how many choices a set has, or 0 when it has no definition.",
+      "arguments": {
+        "CHOICES": {
+          "type": "STRING",
+          "menu": "choiceSets"
+        }
+      }
+    }
+  ],
+  "menus": {
+    "constants": {
+      "acceptReporters": false,
+      "items": "constantMenu"
+    },
+    "choiceSets": {
+      "acceptReporters": false,
+      "items": "choiceSetMenu"
+    },
+    "choices": {
+      "acceptReporters": false,
+      "items": "choiceMenu"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "kubohiroyanamedvalues",
+  "slug": "turbowarp-named-values",
+  "name": "TurboWarp-Named-Values",
+  "description": "Named constants and named sets of choices (enums) for scripts and variables.",
+  "author": "Hiroya Kubo",
+  "license": "MPL-2.0",
+  "unsandboxed": true,
+  "docsURI": "https://kubohiroya.github.io/turbowarp-named-values/",
+  "blockIconURI": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iNSIgd2lkdGg9IjQwIiBoZWlnaHQ9IjM4IiByeD0iNiIgZmlsbD0iI0I1NTQyQyIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMTUiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMjQiIHI9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTMiIGN5PSIzMyIgcj0iMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNMjEgMTVoMTdNMjEgMjRoMTdNMjEgMzNoMTciIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+}

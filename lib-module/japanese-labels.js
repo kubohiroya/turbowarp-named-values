@@ -1,0 +1,21 @@
+/**
+ * The Japanese labels, by opcode. They are chosen here rather than registered with `Scratch.translate.setup`, which
+ * replaces every registered message: extensions bundled into one share that function, and would erase each other's.
+ */
+export const japaneseLabels = {
+    defineConstant: '定数 [NAME] = [VALUE]',
+    defineChoices: '選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る',
+    declareVariable: '[VARIABLE] の値は [CHOICES] から選ぶ',
+    constant: '定数 [NAME]',
+    choice: '[CHOICE]',
+    isChoice: '[VALUE] は [CHOICES] のどれか',
+    choiceAt: '[CHOICES] の [INDEX] 番目',
+    choiceCount: '[CHOICES] の個数'
+};
+/** The Japanese default of an argument, by opcode and name. */
+export const japaneseDefaults = {
+    defineConstant: { NAME: '最大人数' },
+    defineChoices: { NAME: '方向', TEXT: '北,東,南,西' },
+    declareVariable: { VARIABLE: '変数' },
+    isChoice: { VALUE: '北' }
+};

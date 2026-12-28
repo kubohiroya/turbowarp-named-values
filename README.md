@@ -1,0 +1,176 @@
+# TurboWarp-Named-Values
+
+<img src="assets/block-icon.svg" alt="" width="48" height="48">
+
+English | [日本語](README.ja.md)
+
+A TurboWarp extension that gives names to constants and to sets of choices (enums). A variable can be declared to take its values from a set of choices.
+
+**User guide:** [English](https://kubohiroya.github.io/turbowarp-named-values/) | [日本語](https://kubohiroya.github.io/turbowarp-named-values/ja/)
+
+## Runnable sample
+
+[**Open the demo in TurboWarp Plus Editor**](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-named-values%2Fsamples%2Fchoose-direction.sb3) · [Download the SB3](https://kubohiroya.github.io/turbowarp-named-values/samples/choose-direction.sb3)
+
+Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last choice` shows `west`. See [`samples/README.md`](samples/README.md) for the sources.
+
+## What it does
+
+- Define a constant once and use it anywhere in the project.
+- Define a set of choices by splitting text, or a constant, at a separator.
+- Pick one choice from a menu, so scripts need no typed copies of the value.
+- Check whether a value is one of the choices, count them, or take one by position.
+- Declare which set of choices a variable takes its values from.
+
+## Requirements and safety
+
+- TurboWarp Desktop or TurboWarp Web with custom extensions
+
+> [!IMPORTANT]
+> This extension must run unsandboxed because it reads the definition blocks of the project through the VM runtime.
+> Load only extensions from a source you trust.
+
+## Installation
+
+1. Download [`dist/turbowarp-named-values.js`](dist/turbowarp-named-values.js?raw=1).
+2. Open **Extensions** in TurboWarp.
+3. Load the file as a **Custom Extension**.
+4. Enable **Run extension without sandbox**.
+
+To use the npm package, pin an exact version:
+
+```bash
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.1.0
+```
+
+## Quick start
+
+```text
+define choices [direction] as [north,east,south,west] split by [,]
+value of (heading) is one of [direction]
+
+when green flag clicked
+set [heading] to ([direction: east])
+if <(heading) is one of [direction]?> then
+```
+
+## How definitions work
+
+| Case | Behavior |
+|---|---|
+| Where a definition is placed | Anywhere, attached to a script or not. It is read, not run, and holds for the whole project. |
+| Values of a definition | Typed text or a `constant` block. A definition with any other reporter, or constants that refer to each other in a circle, has no value. |
+| The same name defined twice | One is used: the first found, looking at the stage and then the sprites. |
+| A constant, set or choice that no longer exists | Reporters return empty text, the count is 0, and the check is false. |
+| Renaming a definition | Blocks that chose the old name keep it. Choose the new name in their menus. |
+| A choice picked from the menu | Saved by its name and value. When that value is edited out of the set, the block returns empty text. |
+| A declared variable | The declaration records the choices. It does not stop scripts from setting another value; use `is one of` to check. |
+| Values | Plain text, so they work with every other block, and in lists and saved projects. |
+
+## Block reference
+
+This section is generated from [`src/block-definitions.json`](src/block-definitions.json). Do not edit it by hand.
+
+<!-- BEGIN GENERATED BLOCKS -->
+
+### `define constant [NAME] as [VALUE]`
+
+Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text or another constant.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `defineConstant` |
+| `NAME` | String, default: `max players` |
+| `VALUE` | String, default: `5` |
+
+### `define choices [NAME] as [TEXT] split by [SEPARATOR]`
+
+Gives a set of values (an enum) a name. The definition is read, not run. Choices are trimmed; empty and repeated ones are left out. TEXT and SEPARATOR are typed text or a constant.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `defineChoices` |
+| `NAME` | String, default: `direction` |
+| `TEXT` | String, default: `north,east,south,west` |
+| `SEPARATOR` | String, default: `,` |
+
+### `value of [VARIABLE] is one of [CHOICES]`
+
+Declares that a variable takes its values from a set of choices. Put the variable's own block in VARIABLE. The declaration is read, not run, and does not stop the variable from taking another value.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `declareVariable` |
+| `VARIABLE` | String, default: `variable` |
+| `CHOICES` | String, menu |
+
+### `constant [NAME]`
+
+Returns the value of a constant, or empty text when it has no definition.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `constant` |
+| `NAME` | String, menu |
+
+### `[CHOICE]`
+
+Returns one value of a set of choices, picked from the menu. Returns empty text when the set no longer has it.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `choice` |
+| `CHOICE` | String, menu |
+
+### `[VALUE] is one of [CHOICES]?`
+
+Reports whether a value is in a set of choices. Like the = block, it ignores case.
+
+| Property | Value |
+|---|---|
+| Type | Boolean |
+| Opcode | `isChoice` |
+| `VALUE` | String, default: `north` |
+| `CHOICES` | String, menu |
+
+### `item [INDEX] of [CHOICES]`
+
+Returns the choice at a position counted from 1, or empty text outside the set.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `choiceAt` |
+| `INDEX` | Number, default: `1` |
+| `CHOICES` | String, menu |
+
+### `number of choices in [CHOICES]`
+
+Returns how many choices a set has, or 0 when it has no definition.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `choiceCount` |
+| `CHOICES` | String, menu |
+
+<!-- END GENERATED BLOCKS -->
+
+## Development
+
+```bash
+pnpm install
+pnpm run check         # types, lint, unit tests, docs, build, package contents, samples
+pnpm run test:browser  # the built extension in a headless browser with the real VM
+```
+
+Commit the regenerated `dist/`, `lib-module/` and `samples/*.sb3` with a source change.
+
+## License
+
+[MPL-2.0](LICENSE)

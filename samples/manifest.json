@@ -1,0 +1,19 @@
+{
+  "baseURL": "https://kubohiroya.github.io/turbowarp-named-values/",
+  "extension": {
+    "id": "kubohiroyanamedvalues",
+    "bundle": "dist/turbowarp-named-values.js",
+    "unsandboxed": true
+  },
+  "samples": [
+    {
+      "name": "choose-direction",
+      "title": "Choose a direction from named choices",
+      "expected": {
+        "heading": "east",
+        "count": 4,
+        "last": "west"
+      }
+    }
+  ]
+}

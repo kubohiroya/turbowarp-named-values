@@ -1,0 +1,97 @@
+import definitions from './block-definitions.json' with { type: 'json' };
+import { extensionConfig } from './config.js';
+import { readDefinitions } from './definitions.js';
+import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
+const blockDefinitions = definitions.blocks;
+/** One choice as the block saves it, the same in every language. */
+const choiceKey = (name, value) => `${name}: ${value}`;
+export class NamedValuesExtension {
+    constructor(scratch) {
+        this.scratch = scratch;
+        const runtime = scratch.vm?.runtime;
+        if (!runtime)
+            throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+        this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+    }
+    getInfo() {
+        return {
+            id: extensionConfig.id,
+            name: this.isJapanese() ? '名前付きの値' : this.scratch.translate(definitions.extensionName),
+            color1: '#b5542c',
+            color2: '#9c4725',
+            color3: '#7f391d',
+            docsURI: extensionConfig.docsURI,
+            blockIconURI: extensionConfig.blockIconURI,
+            blocks: blockDefinitions.flatMap((block) => block.opcode === 'constant' ? ['---', this.toScratchBlock(block)] : [this.toScratchBlock(block)]),
+            menus: definitions.menus
+        };
+    }
+    // Definitions are read from the project; the blocks do nothing when they run.
+    defineConstant() { }
+    defineChoices() { }
+    declareVariable() { }
+    constant(args) {
+        return this.definitions.constant(this.text(args.NAME)) ?? '';
+    }
+    choice(args) {
+        const key = this.text(args.CHOICE);
+        return this.choiceItems().find((item) => choiceKey(item.name, item.value) === key)?.value ?? '';
+    }
+    isChoice(args) {
+        const value = this.text(args.VALUE).toLowerCase();
+        return this.choicesOf(args).some((choice) => choice.toLowerCase() === value);
+    }
+    choiceAt(args) {
+        return this.choicesOf(args)[Math.floor(this.scratch.Cast.toNumber(args.INDEX)) - 1] ?? '';
+    }
+    choiceCount(args) {
+        return this.choicesOf(args).length;
+    }
+    constantMenu() {
+        return this.menu(this.definitions.constantNames().map((name) => ({ text: name, value: name })));
+    }
+    choiceSetMenu() {
+        return this.menu(this.definitions.choiceNames().map((name) => ({ text: name, value: name })));
+    }
+    choiceMenu() {
+        return this.menu(this.choiceItems().map(({ name, value }) => ({
+            text: this.isJapanese() ? `${name}：${value}` : choiceKey(name, value),
+            value: choiceKey(name, value)
+        })));
+    }
+    choiceItems() {
+        return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({ name, value })));
+    }
+    choicesOf(args) {
+        return this.definitions.choices(this.text(args.CHOICES)) ?? [];
+    }
+    /** A menu must have an item, so one without definitions says so. */
+    menu(items) {
+        return items.length
+            ? items
+            : [{ text: this.isJapanese() ? '（定義がありません）' : this.scratch.translate('(nothing defined)'), value: '' }];
+    }
+    text(value) {
+        return this.scratch.Cast.toString(value);
+    }
+    isJapanese() {
+        return /^ja(?:-|$)/i.test(this.scratch.translate.language ?? '');
+    }
+    toScratchBlock(block) {
+        const japanese = this.isJapanese();
+        return {
+            opcode: block.opcode,
+            blockType: this.scratch.BlockType[block.blockType],
+            text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
+            ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
+            arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
+                const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ?? argument.defaultValue;
+                return [name, {
+                        type: this.scratch.ArgumentType[argument.type],
+                        ...(argument.menu === undefined ? {} : { menu: argument.menu }),
+                        ...(defaultValue === undefined ? {} : { defaultValue })
+                    }];
+            }))
+        };
+    }
+}

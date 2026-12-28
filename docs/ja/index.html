@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TurboWarp Named Values — 利用ガイド</title>
+  <link rel="stylesheet" href="../assets/package-overview.css">
+  <link rel="alternate" hreflang="en" href="../">
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.65 system-ui,sans-serif }
+    main { max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem }
+    li { margin-block: .4rem }
+  </style>
+</head>
+<body>
+<main>
+  <section class="package-overview" data-package-overview aria-labelledby="overview-purpose">
+    <div class="overview-panel">
+      <p class="overview-name">Named Values</p>
+      <h1 class="overview-purpose" id="overview-purpose">定数と選択肢に名前を付ける</h1>
+      <div class="overview-example" role="img" aria-label="文字「北,東,南,西」が、「方向」という名前の選択肢になる。">
+        <span class="overview-value">北,東,<br>南,西</span>
+        <span aria-hidden="true">→</span>
+        <span class="overview-value overview-result">方向</span>
+      </div>
+    </div>
+  </section>
+  <p>定数や選択肢を1か所で定義し、作品のどこからでもメニューで選んで使えます。定義は実行せずに読み取るので、どこに置いてもかまいません。<a href="https://github.com/kubohiroya/turbowarp-named-values/blob/main/README.ja.md">導入方法と詳しい動作</a></p>
+  <p><a href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-named-values%2Fsamples%2Fchoose-direction.sb3">TurboWarp Plus Editorでデモを開く</a>。緑の旗を押すと、heading に east、choices に 4、last choice に west が表示されます。</p>
+  <h2>ブロック（説明は英語）</h2>
+  <ul>
+    <li><a href="../#block-defineConstant"><code>定数 [NAME] = [VALUE]</code></a></li>
+    <li><a href="../#block-defineChoices"><code>選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る</code></a></li>
+    <li><a href="../#block-declareVariable"><code>[VARIABLE] の値は [CHOICES] から選ぶ</code></a></li>
+    <li><a href="../#block-constant"><code>定数 [NAME]</code></a></li>
+    <li><a href="../#block-choice"><code>[CHOICE]</code></a></li>
+    <li><a href="../#block-isChoice"><code>[VALUE] は [CHOICES] のどれか</code></a></li>
+    <li><a href="../#block-choiceAt"><code>[CHOICES] の [INDEX] 番目</code></a></li>
+    <li><a href="../#block-choiceCount"><code>[CHOICES] の個数</code></a></li>
+  </ul>
+  <noscript><p><a href="../" lang="en" hreflang="en">English guide</a></p></noscript>
+</main>
+<script type="module"
+        src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.4.0/dist/auto.js"></script>
+</body>
+</html>

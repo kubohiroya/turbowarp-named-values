@@ -1,0 +1,93 @@
+/** The choices in a text: trimmed, without empty or repeated ones. */
+export function splitChoices(text, separator) {
+    const parts = separator ? text.split(separator) : [text];
+    return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
+}
+function inputOf({ block, blocks }, name) {
+    const id = block.inputs[name]?.block;
+    const found = id ? blocks[id] : undefined;
+    return found && { block: found, blocks };
+}
+function typedText(placed) {
+    return placed?.block.opcode === 'text' ? String(placed.block.fields.TEXT?.value ?? '') : undefined;
+}
+/** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
+export function readDefinitions(runtime, opcodeOf) {
+    // Scripts read constants while they run, so the blocks are looked through once for each change of the project.
+    let index;
+    for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'RUNTIME_DISPOSED']) {
+        runtime.on(event, () => {
+            index = undefined;
+        });
+    }
+    function read() {
+        if (index)
+            return index;
+        const made = {
+            constants: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
+        };
+        const [constant, choices, variable] = ['defineConstant', 'defineChoices', 'declareVariable'].map(opcodeOf);
+        for (const target of runtime.targets) {
+            if (!target.isOriginal)
+                continue;
+            const blocks = target.blocks._blocks;
+            for (const block of Object.values(blocks)) {
+                if (!block)
+                    continue;
+                const placed = { block, blocks };
+                if (block.opcode === constant || block.opcode === choices) {
+                    const found = block.opcode === constant ? made.constants : made.choices;
+                    const name = typedText(inputOf(placed, 'NAME'))?.trim();
+                    if (name && !found.has(name))
+                        found.set(name, placed);
+                }
+                else if (block.opcode === variable) {
+                    const reporter = inputOf(placed, 'VARIABLE')?.block;
+                    const id = reporter?.opcode === 'data_variable' ? reporter.fields.VARIABLE?.id : undefined;
+                    if (id && !made.variables.has(id))
+                        made.variables.set(id, String(block.fields.CHOICES?.value ?? ''));
+                }
+            }
+        }
+        index = made;
+        return made;
+    }
+    /** The text in an input: typed there, or a constant. `within` holds the constants being read, so a circle ends. */
+    function textOf(placed, within = []) {
+        return placed?.block.opcode === opcodeOf('constant')
+            ? constantValue(String(placed.block.fields.NAME?.value ?? ''), within)
+            : typedText(placed);
+    }
+    function constantValue(name, within) {
+        const { constants, constantValues } = read();
+        if (constantValues.has(name))
+            return constantValues.get(name);
+        const definition = constants.get(name);
+        if (!definition || within.includes(name))
+            return undefined;
+        const value = textOf(inputOf(definition, 'VALUE'), [...within, name]);
+        constantValues.set(name, value);
+        return value;
+    }
+    function choiceValues(name) {
+        const { choices, choiceValues: known } = read();
+        if (known.has(name))
+            return known.get(name);
+        const definition = choices.get(name);
+        const text = definition && textOf(inputOf(definition, 'TEXT'));
+        const separator = definition && textOf(inputOf(definition, 'SEPARATOR'));
+        const values = text === undefined || separator === undefined ? undefined : splitChoices(text, separator);
+        known.set(name, values);
+        return values;
+    }
+    return {
+        constantNames: () => [...read().constants.keys()],
+        constant: (name) => constantValue(name, []),
+        choiceNames: () => [...read().choices.keys()],
+        choices: choiceValues,
+        choicesOfVariable(variableId) {
+            const name = read().variables.get(variableId);
+            return name === undefined ? undefined : choiceValues(name);
+        }
+    };
+}

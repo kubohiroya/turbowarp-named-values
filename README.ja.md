@@ -1,0 +1,97 @@
+# TurboWarp-Named-Values
+
+<img src="assets/block-icon.svg" alt="" width="48" height="48">
+
+[English](README.md) | 日本語
+
+定数と、選択肢の集まり（enum）に名前を付けるTurboWarp機能拡張です。変数の値をどの選択肢から選ぶかも宣言できます。
+
+**利用ガイド:** [English](https://kubohiroya.github.io/turbowarp-named-values/) | [日本語](https://kubohiroya.github.io/turbowarp-named-values/ja/)
+
+## 実行できるサンプル
+
+[**TurboWarp Plus Editorでデモを開く**](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-named-values%2Fsamples%2Fchoose-direction.sb3) · [SB3をダウンロード](https://kubohiroya.github.io/turbowarp-named-values/samples/choose-direction.sb3)
+
+緑の旗を押すと、`heading`に`east`、`choices`に`4`、`last choice`に`west`が表示されます。元データは[`samples/README.md`](samples/README.md)に記載しています。
+
+## できること
+
+- 定数を1か所で定義し、作品のどこからでも使う
+- 文字または定数を区切り文字で分割して、選択肢の集まりを定義する
+- 選択肢の値をメニューから選ぶ（スクリプトに同じ文字を何度も書かずに済む）
+- 値が選択肢に含まれるかを調べる、個数を数える、番号で取り出す
+- 変数の値をどの選択肢から選ぶかを宣言する
+
+## 動作条件と安全上の注意
+
+- カスタム機能拡張を使えるTurboWarp DesktopまたはTurboWarp Web
+
+> [!IMPORTANT]
+> この機能拡張は、VMランタイムを通じて作品の定義ブロックを読み取るため、サンドボックスなしで実行する必要があります。
+> 信頼できる配布元の機能拡張だけを読み込んでください。
+
+## インストール
+
+1. [`dist/turbowarp-named-values.js`](dist/turbowarp-named-values.js?raw=1)をダウンロードします。
+2. TurboWarpで**機能拡張**を開きます。
+3. **カスタム機能拡張**からファイルを読み込みます。
+4. **サンドボックスなしで実行する**を有効にします。
+
+npmパッケージとして使う場合は、版を固定します。
+
+```bash
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.1.0
+```
+
+## クイックスタート
+
+```text
+選択肢 [方向] = [北,東,南,西] を [,] で区切る
+(向き) の値は [方向] から選ぶ
+
+緑の旗が押されたとき
+[向き] を ([方向：東]) にする
+もし <(向き) は [方向] のどれか> なら
+```
+
+## 定義の扱い
+
+| 状況 | 動作 |
+|---|---|
+| 定義を置く場所 | どこでもよく、スクリプトにつながなくてもかまいません。実行せずに読み取り、作品全体で有効です。 |
+| 定義に入れられる値 | 直接書いた文字か、`定数`ブロックです。ほかの値ブロックを入れた定義と、互いを参照し合う定数は、値を持ちません。 |
+| 同じ名前の定義が2つある | ステージ、スプライトの順に見て、最初に見つかった1つを使います。 |
+| 定数・選択肢・その値がなくなった | 値のブロックは空の文字、個数は0、判定は偽になります。 |
+| 定義の名前を変えた | 前の名前を選んだブロックはそのまま残ります。メニューで新しい名前を選び直します。 |
+| メニューで選んだ選択肢の値 | 名前と値で保存します。その値を選択肢から消すと、ブロックは空の文字を返します。 |
+| 宣言した変数 | 宣言は選択肢を記録するだけで、ほかの値を入れることは止めません。確かめるには`のどれか`を使います。 |
+| 値の種類 | 普通の文字です。ほかのブロック、リスト、保存した作品でそのまま使えます。 |
+
+## ブロックリファレンス
+
+各ブロックの説明は[英語版のリファレンス](README.md#block-reference)にあります。画面での表示は次のとおりです。
+
+| 日本語の画面 | 英語の画面 |
+|---|---|
+| `定数 [NAME] = [VALUE]` | `define constant [NAME] as [VALUE]` |
+| `選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る` | `define choices [NAME] as [TEXT] split by [SEPARATOR]` |
+| `[VARIABLE] の値は [CHOICES] から選ぶ` | `value of [VARIABLE] is one of [CHOICES]` |
+| `定数 [NAME]` | `constant [NAME]` |
+| `[CHOICE]` | `[CHOICE]` |
+| `[VALUE] は [CHOICES] のどれか` | `[VALUE] is one of [CHOICES]?` |
+| `[CHOICES] の [INDEX] 番目` | `item [INDEX] of [CHOICES]` |
+| `[CHOICES] の個数` | `number of choices in [CHOICES]` |
+
+## 開発
+
+```bash
+pnpm install
+pnpm run check         # 型、lint、単体テスト、文書、ビルド、配布内容、サンプル
+pnpm run test:browser  # ビルドした拡張を実際のVMとヘッドレスブラウザーで確認
+```
+
+ソースを変えたら、再生成した`dist/`・`lib-module/`・`samples/*.sb3`も一緒にコミットします。
+
+## ライセンス
+
+[MPL-2.0](LICENSE)
