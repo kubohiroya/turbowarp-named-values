@@ -47,5 +47,10 @@ export interface Definitions {
 }
 /** The choices in a text: trimmed, without empty or repeated ones. */
 export declare function splitChoices(text: string, separator: string): string[];
+/**
+ * Where the Named Functions extension offers the value of the function that its `function` block names, so
+ * that a constant can hold it. The block itself only works while the project runs.
+ */
+export declare const FUNCTION_VALUES_PORT: unique symbol;
 /** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
 export declare function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: string) => string): Definitions;

@@ -58,6 +58,18 @@ interface Index {
   choiceValues: Map<string, readonly string[] | undefined>;
 }
 
+/**
+ * Where the Named Functions extension offers the value of the function that its `function` block names, so
+ * that a constant can hold it. The block itself only works while the project runs.
+ */
+export const FUNCTION_VALUES_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/function-values/v1');
+interface FunctionValuesPort {
+  /** Opcode of the block as saved in the project. */
+  readonly opcode: string;
+  /** The value of a function that scripts of this sprite or stage can call. */
+  functionValue(targetId: string, name: string): string | undefined;
+}
+
 function inputOf({block, blocks, targetId}: Placed, name: string): Placed | undefined {
   const id = block.inputs[name]?.block;
   const found = id ? blocks[id] : undefined;
@@ -110,6 +122,10 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
 
   /** The text in an input: typed there, or a constant. `within` holds the constants being read, so a circle ends. */
   function textOf(placed: Placed | undefined, within: readonly string[] = []): string | undefined {
+    const functions = (runtime as {[FUNCTION_VALUES_PORT]?: FunctionValuesPort})[FUNCTION_VALUES_PORT];
+    if (placed && functions && placed.block.opcode === functions.opcode) {
+      return functions.functionValue(placed.targetId, String(placed.block.fields.FUNCTION?.value ?? ''));
+    }
     return placed?.block.opcode === opcodeOf('constant')
       ? constantValue(String(placed.block.fields.NAME?.value ?? ''), within)
       : typedText(placed);
@@ -121,7 +137,8 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
     const definition = constants.get(name);
     if (!definition || within.includes(name)) return undefined;
     const value = textOf(inputOf(definition, 'VALUE'), [...within, name]);
-    constantValues.set(name, value);
+    // Named Functions may be loaded later, so a missing value is looked for again.
+    if (value !== undefined) constantValues.set(name, value);
     return value;
   }
 
