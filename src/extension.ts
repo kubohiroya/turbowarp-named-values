@@ -1,6 +1,6 @@
 import definitions from './block-definitions.json' with {type: 'json'};
 import {extensionConfig} from './config.js';
-import {readDefinitions, type Definitions, type ProjectRuntime} from './definitions.js';
+import {readDefinitions, type Definitions, type InspectorConstant, type ProjectRuntime} from './definitions.js';
 import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
 
@@ -29,6 +29,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
   public constructor(private readonly scratch: ScratchApi) {
     const runtime = scratch.vm?.runtime as ProjectRuntime | undefined;
     if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+    // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
+    Object.assign(runtime, {[`ext_${extensionConfig.id}`]: this});
     this.definitions = readDefinitions(runtime, (opcode) =>
       scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`
     );
@@ -75,6 +77,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
 
   public choiceCount(args: Args): number {
     return this.choicesOf(args).length;
+  }
+
+  /** TurboWarp Plus Editor lists these in its Properties panel. */
+  public getInspectorConstants(): InspectorConstant[] {
+    return this.definitions.inspectConstants();
   }
 
   public constantMenu(): MenuItem[] {

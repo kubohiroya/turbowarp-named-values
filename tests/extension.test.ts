@@ -66,3 +66,10 @@ it('registers once, and refuses to run sandboxed', async () => {
   vi.resetModules();
   await expect(import('../src/index.js')).rejects.toThrow('must run unsandboxed');
 });
+
+it('publishes itself on the runtime for the Properties panel of the editor', () => {
+  const project = runtime(target(scripts));
+  const values = new NamedValuesExtension(host(project).scratch);
+  expect((project as unknown as Record<string, unknown>).ext_kubohiroyanamedvalues).toBe(values);
+  expect(values.getInspectorConstants()).toEqual([{name: 'size', value: '5', targetId: 'cat', blockId: '2', read: 0}]);
+});

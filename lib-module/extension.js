@@ -11,6 +11,8 @@ export class NamedValuesExtension {
         const runtime = scratch.vm?.runtime;
         if (!runtime)
             throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+        // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
+        Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
         this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
     }
     getInfo() {
@@ -46,6 +48,10 @@ export class NamedValuesExtension {
     }
     choiceCount(args) {
         return this.choicesOf(args).length;
+    }
+    /** TurboWarp Plus Editor lists these in its Properties panel. */
+    getInspectorConstants() {
+        return this.definitions.inspectConstants();
     }
     constantMenu() {
         return this.menu(this.definitions.constantNames().map((name) => ({ text: name, value: name })));

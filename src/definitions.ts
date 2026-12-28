@@ -8,11 +8,25 @@ export interface ProjectBlock {
   inputs: Record<string, {block: string | null} | undefined>;
 }
 export interface ProjectRuntime {
-  targets: readonly {isOriginal: boolean; blocks: {_blocks: Record<string, ProjectBlock | undefined>}}[];
+  targets: readonly {id: string; isOriginal: boolean; blocks: {_blocks: Record<string, ProjectBlock | undefined>}}[];
   on(event: string, listener: () => void): unknown;
 }
 
+/**
+ * A constant as TurboWarp Plus Editor lists it among the variables of a sprite or the stage. The editor finds the
+ * extension by its `getInspectorConstants`, so the shape is shared with its sprite panes.
+ */
+export interface InspectorConstant {
+  name: string;
+  value?: string;
+  targetId: string;
+  blockId: string;
+  read: number;
+}
+
 export interface Definitions {
+  /** Every constant with the block that defines it and the number of blocks that read it. */
+  inspectConstants(): InspectorConstant[];
   constantNames(): string[];
   /** The value of a constant. Undefined without a definition that can be read before the project runs. */
   constant(name: string): string | undefined;
@@ -30,21 +44,24 @@ export function splitChoices(text: string, separator: string): string[] {
 }
 
 interface Placed {
+  id: string;
+  targetId: string;
   block: ProjectBlock;
   blocks: Record<string, ProjectBlock | undefined>;
 }
 interface Index {
   constants: Map<string, Placed>;
+  reads: Map<string, number>;
   choices: Map<string, Placed>;
   variables: Map<string, string>;
   constantValues: Map<string, string | undefined>;
   choiceValues: Map<string, readonly string[] | undefined>;
 }
 
-function inputOf({block, blocks}: Placed, name: string): Placed | undefined {
+function inputOf({block, blocks, targetId}: Placed, name: string): Placed | undefined {
   const id = block.inputs[name]?.block;
   const found = id ? blocks[id] : undefined;
-  return found && {block: found, blocks};
+  return found && {id: id!, targetId, block: found, blocks};
 }
 
 function typedText(placed: Placed | undefined): string | undefined {
@@ -64,19 +81,22 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
   function read(): Index {
     if (index) return index;
     const made: Index = {
-      constants: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
+      constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
     };
-    const [constant, choices, variable] = ['defineConstant', 'defineChoices', 'declareVariable'].map(opcodeOf);
+    const [constant, choices, variable, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'constant'].map(opcodeOf);
     for (const target of runtime.targets) {
       if (!target.isOriginal) continue;
       const blocks = target.blocks._blocks;
-      for (const block of Object.values(blocks)) {
+      for (const [id, block] of Object.entries(blocks)) {
         if (!block) continue;
-        const placed = {block, blocks};
+        const placed = {id, targetId: target.id, block, blocks};
         if (block.opcode === constant || block.opcode === choices) {
           const found = block.opcode === constant ? made.constants : made.choices;
           const name = typedText(inputOf(placed, 'NAME'))?.trim();
           if (name && !found.has(name)) found.set(name, placed);
+        } else if (block.opcode === reader) {
+          const name = String(block.fields.NAME?.value ?? '');
+          made.reads.set(name, (made.reads.get(name) ?? 0) + 1);
         } else if (block.opcode === variable) {
           const reporter = inputOf(placed, 'VARIABLE')?.block;
           const id = reporter?.opcode === 'data_variable' ? reporter.fields.VARIABLE?.id : undefined;
@@ -117,6 +137,13 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
   }
 
   return {
+    inspectConstants() {
+      const {constants, reads} = read();
+      return [...constants].map(([name, {id, targetId}]) => {
+        const value = constantValue(name, []);
+        return {name, ...(value === undefined ? {} : {value}), targetId, blockId: id, read: reads.get(name) ?? 0};
+      });
+    },
     constantNames: () => [...read().constants.keys()],
     constant: (name) => constantValue(name, []),
     choiceNames: () => [...read().choices.keys()],

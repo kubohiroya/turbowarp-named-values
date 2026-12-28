@@ -3,10 +3,10 @@ export function splitChoices(text, separator) {
     const parts = separator ? text.split(separator) : [text];
     return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
 }
-function inputOf({ block, blocks }, name) {
+function inputOf({ block, blocks, targetId }, name) {
     const id = block.inputs[name]?.block;
     const found = id ? blocks[id] : undefined;
-    return found && { block: found, blocks };
+    return found && { id: id, targetId, block: found, blocks };
 }
 function typedText(placed) {
     return placed?.block.opcode === 'text' ? String(placed.block.fields.TEXT?.value ?? '') : undefined;
@@ -24,22 +24,26 @@ export function readDefinitions(runtime, opcodeOf) {
         if (index)
             return index;
         const made = {
-            constants: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
+            constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
         };
-        const [constant, choices, variable] = ['defineConstant', 'defineChoices', 'declareVariable'].map(opcodeOf);
+        const [constant, choices, variable, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'constant'].map(opcodeOf);
         for (const target of runtime.targets) {
             if (!target.isOriginal)
                 continue;
             const blocks = target.blocks._blocks;
-            for (const block of Object.values(blocks)) {
+            for (const [id, block] of Object.entries(blocks)) {
                 if (!block)
                     continue;
-                const placed = { block, blocks };
+                const placed = { id, targetId: target.id, block, blocks };
                 if (block.opcode === constant || block.opcode === choices) {
                     const found = block.opcode === constant ? made.constants : made.choices;
                     const name = typedText(inputOf(placed, 'NAME'))?.trim();
                     if (name && !found.has(name))
                         found.set(name, placed);
+                }
+                else if (block.opcode === reader) {
+                    const name = String(block.fields.NAME?.value ?? '');
+                    made.reads.set(name, (made.reads.get(name) ?? 0) + 1);
                 }
                 else if (block.opcode === variable) {
                     const reporter = inputOf(placed, 'VARIABLE')?.block;
@@ -81,6 +85,13 @@ export function readDefinitions(runtime, opcodeOf) {
         return values;
     }
     return {
+        inspectConstants() {
+            const { constants, reads } = read();
+            return [...constants].map(([name, { id, targetId }]) => {
+                const value = constantValue(name, []);
+                return { name, ...(value === undefined ? {} : { value }), targetId, blockId: id, read: reads.get(name) ?? 0 };
+            });
+        },
         constantNames: () => [...read().constants.keys()],
         constant: (name) => constantValue(name, []),
         choiceNames: () => [...read().choices.keys()],

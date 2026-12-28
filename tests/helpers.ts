@@ -7,7 +7,7 @@ export type Script = [opcode: string, inputs: Record<string, Input>, fields?: Re
 type Target = ProjectRuntime['targets'][number];
 
 /** A target holding the given blocks of this extension. */
-export function target(scripts: Script[], {isOriginal = true, id = ID} = {}): Target {
+export function target(scripts: Script[], {isOriginal = true, id = ID, targetId = 'cat'} = {}): Target {
   const blocks: Record<string, ProjectBlock> = {};
   const add = (opcode: string, fields: ProjectBlock['fields'] = {}, inputs: ProjectBlock['inputs'] = {}) => {
     const key = String(Object.keys(blocks).length);
@@ -23,7 +23,7 @@ export function target(scripts: Script[], {isOriginal = true, id = ID} = {}): Ta
       Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, {value}])),
       Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, {block: input(value)}])));
   }
-  return {isOriginal, blocks: {_blocks: blocks}};
+  return {id: targetId, isOriginal, blocks: {_blocks: blocks}};
 }
 
 export function runtime(...targets: Target[]) {

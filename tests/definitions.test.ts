@@ -61,3 +61,16 @@ it('reads the project again after a change', () => {
   project.changed();
   expect(read.constant('a')).toBe('2');
 });
+
+it('tells the editor where each constant is defined and how often it is read', () => {
+  const read = readDefinitions(runtime(
+    target([[...define('a', '1')], [...define('late', {running: true})]], {targetId: 'stage'}),
+    target([[...define('b', {constant: 'a'})], [...define('c', {constant: 'a'})]], {targetId: 'cat'})
+  ), opcodeOf);
+  expect(read.inspectConstants()).toEqual([
+    {name: 'a', value: '1', targetId: 'stage', blockId: '2', read: 2},
+    {name: 'late', targetId: 'stage', blockId: '5', read: 0},
+    {name: 'b', value: '1', targetId: 'cat', blockId: '2', read: 0},
+    {name: 'c', value: '1', targetId: 'cat', blockId: '5', read: 0}
+  ]);
+});

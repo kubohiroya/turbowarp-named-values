@@ -158,10 +158,12 @@ function splitChoices(text, separator) {
 	const parts = separator ? text.split(separator) : [text];
 	return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
 }
-function inputOf({ block, blocks }, name) {
+function inputOf({ block, blocks, targetId }, name) {
 	const id = block.inputs[name]?.block;
 	const found = id ? blocks[id] : void 0;
 	return found && {
+		id,
+		targetId,
 		block: found,
 		blocks
 	};
@@ -183,22 +185,26 @@ function readDefinitions(runtime, opcodeOf) {
 		if (index) return index;
 		const made = {
 			constants: /* @__PURE__ */ new Map(),
+			reads: /* @__PURE__ */ new Map(),
 			choices: /* @__PURE__ */ new Map(),
 			variables: /* @__PURE__ */ new Map(),
 			constantValues: /* @__PURE__ */ new Map(),
 			choiceValues: /* @__PURE__ */ new Map()
 		};
-		const [constant, choices, variable] = [
+		const [constant, choices, variable, reader] = [
 			"defineConstant",
 			"defineChoices",
-			"declareVariable"
+			"declareVariable",
+			"constant"
 		].map(opcodeOf);
 		for (const target of runtime.targets) {
 			if (!target.isOriginal) continue;
 			const blocks = target.blocks._blocks;
-			for (const block of Object.values(blocks)) {
+			for (const [id, block] of Object.entries(blocks)) {
 				if (!block) continue;
 				const placed = {
+					id,
+					targetId: target.id,
 					block,
 					blocks
 				};
@@ -206,6 +212,9 @@ function readDefinitions(runtime, opcodeOf) {
 					const found = block.opcode === constant ? made.constants : made.choices;
 					const name = typedText(inputOf(placed, "NAME"))?.trim();
 					if (name && !found.has(name)) found.set(name, placed);
+				} else if (block.opcode === reader) {
+					const name = String(block.fields.NAME?.value ?? "");
+					made.reads.set(name, (made.reads.get(name) ?? 0) + 1);
 				} else if (block.opcode === variable) {
 					const reporter = inputOf(placed, "VARIABLE")?.block;
 					const id = reporter?.opcode === "data_variable" ? reporter.fields.VARIABLE?.id : void 0;
@@ -240,6 +249,19 @@ function readDefinitions(runtime, opcodeOf) {
 		return values;
 	}
 	return {
+		inspectConstants() {
+			const { constants, reads } = read();
+			return [...constants].map(([name, { id, targetId }]) => {
+				const value = constantValue(name, []);
+				return {
+					name,
+					...value === void 0 ? {} : { value },
+					targetId,
+					blockId: id,
+					read: reads.get(name) ?? 0
+				};
+			});
+		},
 		constantNames: () => [...read().constants.keys()],
 		constant: (name) => constantValue(name, []),
 		choiceNames: () => [...read().choices.keys()],
@@ -284,6 +306,7 @@ var NamedValuesExtension = class {
 		this.scratch = scratch;
 		const runtime = scratch.vm?.runtime;
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
+		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
 		this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
 	}
 	getInfo() {
@@ -318,6 +341,10 @@ var NamedValuesExtension = class {
 	}
 	choiceCount(args) {
 		return this.choicesOf(args).length;
+	}
+	/** TurboWarp Plus Editor lists these in its Properties panel. */
+	getInspectorConstants() {
+		return this.definitions.inspectConstants();
 	}
 	constantMenu() {
 		return this.menu(this.definitions.constantNames().map((name) => ({

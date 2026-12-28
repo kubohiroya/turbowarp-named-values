@@ -1,3 +1,4 @@
+import { type InspectorConstant } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
@@ -17,6 +18,8 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     isChoice(args: Args): boolean;
     choiceAt(args: Args): string;
     choiceCount(args: Args): number;
+    /** TurboWarp Plus Editor lists these in its Properties panel. */
+    getInspectorConstants(): InspectorConstant[];
     constantMenu(): MenuItem[];
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];

@@ -62,6 +62,8 @@ const stage = {name: 'Stage', isStage: true, variables: {heading: ['向き', '�
   };
   (globalThis as any).values = {
     run,
+    // The editor finds the extension on the runtime by this name.
+    inspected: () => vm.runtime[`ext_${ID}`].getInspectorConstants().map(({name, value, blockId, read}: any) => ({name, value, blockId, read})),
     label: (id: string) => workspace.getBlockById(id).toString(),
     menuPoint: (id: string, field: string) => {
       const {x, y, width, height} = workspace.getBlockById(id).getField(field).getSvgRoot().getBoundingClientRect();

@@ -14,6 +14,7 @@ export interface ProjectBlock {
 }
 export interface ProjectRuntime {
     targets: readonly {
+        id: string;
         isOriginal: boolean;
         blocks: {
             _blocks: Record<string, ProjectBlock | undefined>;
@@ -21,7 +22,20 @@ export interface ProjectRuntime {
     }[];
     on(event: string, listener: () => void): unknown;
 }
+/**
+ * A constant as TurboWarp Plus Editor lists it among the variables of a sprite or the stage. The editor finds the
+ * extension by its `getInspectorConstants`, so the shape is shared with its sprite panes.
+ */
+export interface InspectorConstant {
+    name: string;
+    value?: string;
+    targetId: string;
+    blockId: string;
+    read: number;
+}
 export interface Definitions {
+    /** Every constant with the block that defines it and the number of blocks that read it. */
+    inspectConstants(): InspectorConstant[];
     constantNames(): string[];
     /** The value of a constant. Undefined without a definition that can be read before the project runs. */
     constant(name: string): string | undefined;

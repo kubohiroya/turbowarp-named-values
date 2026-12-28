@@ -31,6 +31,7 @@ test('definitions reach running scripts and menus, follow edits, and survive sav
     if (process.env.SCREENSHOT) await page.screenshot({path: process.env.SCREENSHOT});
     const first = {constant: '北,東,南,西', choice: '東', inside: true, outside: false, item: '西', count: 4};
     for (const compiled of [false, true]) assert.deepEqual(await call('run', compiled), first);
+    assert.deepEqual(await call('inspected'), [{name: '全方向', value: '北,東,南,西', blockId: 'defineConstant', read: 2}]);
     assert.match(String(await call('label', 'declare')), /向き.*の値は.*方向.*から選ぶ/);
 
     // An edited constant reaches the choices made from it; a choice that is gone reads as empty text.

@@ -21,6 +21,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Pick one choice from a menu, so scripts need no typed copies of the value.
 - Check whether a value is one of the choices, count them, or take one by position.
 - Declare which set of choices a variable takes its values from.
+- See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
 
 ## Requirements and safety
 
