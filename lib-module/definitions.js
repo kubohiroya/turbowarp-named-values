@@ -8,6 +8,8 @@ export function splitChoices(text, separator) {
  * that a constant can hold it. The block itself only works while the project runs.
  */
 export const FUNCTION_VALUES_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/function-values/v1');
+/** Where the Named Functions extension offers the JSON Schema that a name or JSON text stands for. */
+export const SCHEMAS_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/schemas/v1');
 function inputOf({ block, blocks, targetId }, name) {
     const id = block.inputs[name]?.block;
     const found = id ? blocks[id] : undefined;
@@ -29,9 +31,10 @@ export function readDefinitions(runtime, opcodeOf) {
         if (index)
             return index;
         const made = {
-            constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
+            constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), lists: new Map(), listSchemas: new Map(),
+            constantValues: new Map(), choiceValues: new Map()
         };
-        const [constant, choices, variable, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'constant'].map(opcodeOf);
+        const [constant, choices, variable, list, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'constant'].map(opcodeOf);
         for (const target of runtime.targets) {
             if (!target.isOriginal)
                 continue;
@@ -55,6 +58,12 @@ export function readDefinitions(runtime, opcodeOf) {
                     const id = reporter?.opcode === 'data_variable' ? reporter.fields.VARIABLE?.id : undefined;
                     if (id && !made.variables.has(id))
                         made.variables.set(id, String(block.fields.CHOICES?.value ?? ''));
+                }
+                else if (block.opcode === list) {
+                    const reporter = inputOf(placed, 'LIST')?.block;
+                    const id = reporter?.opcode === 'data_listcontents' ? reporter.fields.LIST?.id : undefined;
+                    if (id)
+                        made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
                 }
             }
         }
@@ -95,6 +104,29 @@ export function readDefinitions(runtime, opcodeOf) {
         known.set(name, values);
         return values;
     }
+    function listDeclaration(placed) {
+        const { listSchemas } = read();
+        // Named Functions may be loaded later, so its answer is kept only while it is the same.
+        const port = runtime[SCHEMAS_PORT];
+        const known = listSchemas.get(placed);
+        if (known && known.port === port)
+            return known.declaration;
+        const text = textOf(inputOf(placed, 'SCHEMA'));
+        const at = { text: text ?? '', targetId: placed.targetId, blockId: placed.id };
+        let declaration = at;
+        if (port) {
+            try {
+                if (text === undefined)
+                    throw new Error('schema must be typed text or a constant');
+                declaration = { ...at, schema: port.schema(text) };
+            }
+            catch (error) {
+                declaration = { ...at, error: error instanceof Error ? error.message : String(error) };
+            }
+        }
+        listSchemas.set(placed, { port, declaration });
+        return declaration;
+    }
     return {
         inspectConstants() {
             const { constants, reads } = read();
@@ -110,6 +142,11 @@ export function readDefinitions(runtime, opcodeOf) {
         choicesOfVariable(variableId) {
             const name = read().variables.get(variableId);
             return name === undefined ? undefined : choiceValues(name);
+        },
+        schemaOfList(targetId, listId) {
+            const placed = read().lists.get(listId);
+            const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+            return own && listDeclaration(own);
         }
     };
 }

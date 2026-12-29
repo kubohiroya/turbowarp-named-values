@@ -54,6 +54,22 @@
             }
         },
         {
+            "opcode": "declareList",
+            "blockType": "COMMAND",
+            "text": "each item of [LIST] follows schema [SCHEMA]",
+            "description": "Declares the shape of the items of a list. Put the list's own block in LIST. SCHEMA is the name of a `define schema` block of Named Functions, optionally pinned as Name@1.0.0, or JSON Schema text; typed text or a constant. The declaration is read, not run, and does not stop the list from taking other items. TurboWarp Plus Editor uses it when it shows the list as a table.",
+            "arguments": {
+                "LIST": {
+                    "type": "STRING",
+                    "defaultValue": "list"
+                },
+                "SCHEMA": {
+                    "type": "STRING",
+                    "defaultValue": "Player"
+                }
+            }
+        },
+        {
             "opcode": "constant",
             "blockType": "REPORTER",
             "text": "constant [NAME]",

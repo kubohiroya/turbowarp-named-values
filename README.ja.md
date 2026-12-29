@@ -21,6 +21,7 @@
 - 選択肢の値をメニューから選ぶ（スクリプトに同じ文字を何度も書かずに済む）
 - 値が選択肢に含まれるかを調べる、個数を数える、番号で取り出す
 - 変数の値をどの選択肢から選ぶかを宣言する
+- リストの各項目の形を、[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)（0.20.0以降）のSchemaで宣言する（TurboWarp Plus Editorのリストの表で使う）
 - TurboWarp Plus Editorの「プロパティ」パネルで、定数の値を変数と並べて見る
 
 ## 動作条件と安全上の注意
@@ -41,7 +42,7 @@
 npmパッケージとして使う場合は、版を固定します。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.2.1
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
 ```
 
 ## クイックスタート
@@ -66,6 +67,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.2.1
 | 定義の名前を変えた | 前の名前を選んだブロックはそのまま残ります。メニューで新しい名前を選び直します。 |
 | メニューで選んだ選択肢の値 | 名前と値で保存します。その値を選択肢から消すと、ブロックは空の文字を返します。 |
 | 宣言した変数 | 宣言は選択肢を記録するだけで、ほかの値を入れることは止めません。確かめるには`のどれか`を使います。 |
+| 宣言したリスト | 1項目のSchemaを記録し、TurboWarp Plus Editorのリストの表で使います。ほかの項目を入れることは止めません。Named Functionsがないと、Schemaは読み取られません。同じリストに宣言が2つあれば、同じスプライトの最初の1つを使います。 |
 | 値の種類 | 普通の文字です。ほかのブロック、リスト、保存した作品でそのまま使えます。 |
 
 ## ブロックリファレンス
@@ -77,6 +79,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.2.1
 | `定数 [NAME] = [VALUE]` | `define constant [NAME] as [VALUE]` |
 | `選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る` | `define choices [NAME] as [TEXT] split by [SEPARATOR]` |
 | `[VARIABLE] の値は [CHOICES] から選ぶ` | `value of [VARIABLE] is one of [CHOICES]` |
+| `[LIST] の各項目は Schema [SCHEMA] に従う` | `each item of [LIST] follows schema [SCHEMA]` |
 | `定数 [NAME]` | `constant [NAME]` |
 | `[CHOICE]` | `[CHOICE]` |
 | `[VALUE] は [CHOICES] のどれか` | `[VALUE] is one of [CHOICES]?` |

@@ -32,6 +32,7 @@ export class NamedValuesExtension {
     defineConstant() { }
     defineChoices() { }
     declareVariable() { }
+    declareList() { }
     constant(args) {
         return this.definitions.constant(this.text(args.NAME)) ?? '';
     }
@@ -52,6 +53,10 @@ export class NamedValuesExtension {
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants() {
         return this.definitions.inspectConstants();
+    }
+    /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
+    getListDeclaration(targetId, listId) {
+        return this.definitions.schemaOfList(targetId, listId);
     }
     constantMenu() {
         return this.menu(this.definitions.constantNames().map((name) => ({ text: name, value: name })));
