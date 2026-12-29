@@ -74,6 +74,13 @@ it('holds everything after loading, and later only the lists that hold values', 
   expect(String(items[3])).toBe('{"b":2}');
   expect(items[4]).toBe(loop);
   expect([(variables.other!.value as unknown[])[1], variables.best!.value, Object.isFrozen(mine)]).toEqual([mine, mine, false]);
+
+  // Another tab with the same project gives the lists new arrays.
+  variables.players!.value = [{c: 3}, 'x'];
+  variables.other!.value = [mine];
+  events.frame();
+  expect((variables.players!.value as unknown[]).map(String)).toEqual(['{"c":3}', 'x']);
+  expect((variables.other!.value as unknown[])[0]).toBe(mine);
 });
 
 it('leaves a project alone that does not use values', () => {
