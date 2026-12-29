@@ -91,6 +91,23 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "holdList",
+			"blockType": "COMMAND",
+			"text": "hold the items of [LIST] as [STORAGE]",
+			"description": "Says how a list holds objects and arrays. Put the list's own block in LIST. As `JSON text`, which is also what a list without this block uses, an item is text such as {\"score\":10}. As `values`, an item is the object or array itself, and text is only ever text. The block is read, not run. It does not change the items that are already there; TurboWarp Plus Editor follows it when it edits the list as a table.",
+			"arguments": {
+				"LIST": {
+					"type": "STRING",
+					"defaultValue": "list"
+				},
+				"STORAGE": {
+					"type": "STRING",
+					"menu": "storages",
+					"defaultValue": "native"
+				}
+			}
+		},
+		{
 			"opcode": "constant",
 			"blockType": "REPORTER",
 			"text": "constant [NAME]",
@@ -151,6 +168,16 @@ var block_definitions_default = {
 				"type": "STRING",
 				"menu": "choiceSets"
 			} }
+		},
+		{
+			"opcode": "jsonValue",
+			"blockType": "REPORTER",
+			"text": "value of JSON [TEXT]",
+			"description": "Returns the object, array or other value that JSON text stands for, to put it in a list or a variable as it is. Where a block needs text, the value is its JSON again. Returns empty text when TEXT is not JSON, or has a whole number too large to keep all its digits.",
+			"arguments": { "TEXT": {
+				"type": "STRING",
+				"defaultValue": "{\"name\":\"A\",\"score\":10}"
+			} }
 		}
 	],
 	menus: {
@@ -165,6 +192,10 @@ var block_definitions_default = {
 		"choices": {
 			"acceptReporters": false,
 			"items": "choiceMenu"
+		},
+		"storages": {
+			"acceptReporters": false,
+			"items": "storageMenu"
 		}
 	}
 };
@@ -213,14 +244,18 @@ function readDefinitions(runtime, opcodeOf) {
 			variables: /* @__PURE__ */ new Map(),
 			lists: /* @__PURE__ */ new Map(),
 			listSchemas: /* @__PURE__ */ new Map(),
+			storages: /* @__PURE__ */ new Map(),
+			usesValues: false,
 			constantValues: /* @__PURE__ */ new Map(),
 			choiceValues: /* @__PURE__ */ new Map()
 		};
-		const [constant, choices, variable, list, reader] = [
+		const [constant, choices, variable, list, storage, maker, reader] = [
 			"defineConstant",
 			"defineChoices",
 			"declareVariable",
 			"declareList",
+			"holdList",
+			"jsonValue",
 			"constant"
 		].map(opcodeOf);
 		for (const target of runtime.targets) {
@@ -245,10 +280,13 @@ function readDefinitions(runtime, opcodeOf) {
 					const reporter = inputOf(placed, "VARIABLE")?.block;
 					const id = reporter?.opcode === "data_variable" ? reporter.fields.VARIABLE?.id : void 0;
 					if (id && !made.variables.has(id)) made.variables.set(id, String(block.fields.CHOICES?.value ?? ""));
-				} else if (block.opcode === list) {
+				} else if (block.opcode === maker) made.usesValues = true;
+				else if (block.opcode === list || block.opcode === storage) {
 					const reporter = inputOf(placed, "LIST")?.block;
 					const id = reporter?.opcode === "data_listcontents" ? reporter.fields.LIST?.id : void 0;
-					if (id) made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
+					const found = block.opcode === list ? made.lists : made.storages;
+					if (id) found.set(id, [...found.get(id) ?? [], placed]);
+					if (block.opcode === storage) made.usesValues || (made.usesValues = block.fields.STORAGE?.value === "native");
 				}
 			}
 		}
@@ -280,6 +318,8 @@ function readDefinitions(runtime, opcodeOf) {
 		known.set(name, values);
 		return values;
 	}
+	/** The block of the sprite's own code, or else the first one. */
+	const ownOf = (placed, targetId) => placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
 	function listDeclaration(placed) {
 		const { listSchemas } = read();
 		const port = runtime[SCHEMAS_PORT];
@@ -333,11 +373,84 @@ function readDefinitions(runtime, opcodeOf) {
 			return name === void 0 ? void 0 : choiceValues(name);
 		},
 		schemaOfList(targetId, listId) {
-			const placed = read().lists.get(listId);
-			const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+			const own = ownOf(read().lists.get(listId), targetId);
 			return own && listDeclaration(own);
-		}
+		},
+		storageOfList(targetId, listId) {
+			const value = ownOf(read().storages.get(listId), targetId)?.block.fields.STORAGE?.value;
+			return value === "native" || value === "json-text" ? value : void 0;
+		},
+		usesValues: () => read().usesValues
 	};
+}
+// src/held-values.ts
+/** Only what JSON has: an extension may keep objects of its own in a list, and rely on changing them. */
+function isPlain(value) {
+	if (typeof value !== "object" || value === null) return false;
+	if (Array.isArray(value)) return true;
+	const prototype = Object.getPrototypeOf(value);
+	return prototype === Object.prototype || prototype === null;
+}
+function asJsonText() {
+	return JSON.stringify(this);
+}
+/** The same value, as a list may hold it. It is frozen, because clones and other lists share it. */
+function holdValue(value) {
+	if (!isPlain(value) || Symbol.toPrimitive in value) return value;
+	const copy = Array.isArray(value) ? value.map(holdValue) : Object.fromEntries(Object.entries(value).map(([key, part]) => [key, holdValue(part)]));
+	Object.defineProperty(copy, Symbol.toPrimitive, { value: asJsonText });
+	return Object.freeze(copy);
+}
+/** Whether JSON.parse would silently round a number, such as a 20-digit id. */
+var losesDigits = (text) => (text.replace(/"(?:[^"\\]|\\.)*"/g, "\"\"").match(/-?\d[\d.eE+-]*/g) ?? []).some((token) => /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token)));
+/** The value that JSON text stands for. Undefined when it cannot be read as it is written. */
+function readValue(text) {
+	try {
+		const value = JSON.parse(text);
+		return losesDigits(text) ? void 0 : holdValue(value);
+	} catch {
+		return;
+	}
+}
+/**
+* Keeps the values of a project held. The project is looked through before the scripts of a frame run, and only after
+* it changed. Right after loading, everything is held. Later that is only so for the lists that the project says hold
+* values, since anything else may belong to another extension.
+*/
+function keepHeld(runtime, project) {
+	let loaded = true;
+	let changed = true;
+	runtime.on("PROJECT_LOADED", () => {
+		loaded = true;
+	});
+	runtime.on("PROJECT_CHANGED", () => {
+		changed = true;
+	});
+	runtime.on("BEFORE_EXECUTE", () => {
+		if (!loaded && !changed) return;
+		const all = loaded;
+		loaded = changed = false;
+		if (!project.usesValues()) return;
+		for (const { id, variables = {} } of runtime.targets) for (const [variableId, variable] of Object.entries(variables)) {
+			if (!variable) continue;
+			const items = variable.value;
+			if (variable.type === "list" && Array.isArray(items)) {
+				if (!all && !project.holdsValues(id, variableId)) continue;
+				items.forEach((item, index) => {
+					const held = holdSafely(item);
+					if (held !== item) items[index] = held;
+				});
+			} else if (all && variable.type === "") variable.value = holdSafely(items);
+		}
+	});
+}
+/** A value that contains itself is not from a file, and stays as it is. */
+function holdSafely(value) {
+	try {
+		return holdValue(value);
+	} catch {
+		return value;
+	}
 }
 // src/japanese-labels.ts
 /**
@@ -349,11 +462,13 @@ var japaneseLabels = {
 	defineChoices: "選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る",
 	declareVariable: "[VARIABLE] の値は [CHOICES] から選ぶ",
 	declareList: "[LIST] の各項目は Schema [SCHEMA] に従う",
+	holdList: "[LIST] の項目を [STORAGE] 持つ",
 	constant: "定数 [NAME]",
 	choice: "[CHOICE]",
 	isChoice: "[VALUE] は [CHOICES] のどれか",
 	choiceAt: "[CHOICES] の [INDEX] 番目",
-	choiceCount: "[CHOICES] の個数"
+	choiceCount: "[CHOICES] の個数",
+	jsonValue: "JSON [TEXT] の値"
 };
 /** The Japanese default of an argument, by opcode and name. */
 var japaneseDefaults = {
@@ -364,6 +479,7 @@ var japaneseDefaults = {
 	},
 	declareVariable: { VARIABLE: "変数" },
 	declareList: { LIST: "リスト" },
+	holdList: { LIST: "リスト" },
 	isChoice: { VALUE: "北" }
 };
 // src/extension.ts
@@ -377,6 +493,10 @@ var NamedValuesExtension = class {
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
 		this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+		keepHeld(runtime, {
+			usesValues: () => this.definitions.usesValues(),
+			holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === "native"
+		});
 	}
 	getInfo() {
 		return {
@@ -395,6 +515,7 @@ var NamedValuesExtension = class {
 	defineChoices() {}
 	declareVariable() {}
 	declareList() {}
+	holdList() {}
 	constant(args) {
 		return this.definitions.constant(this.text(args.NAME)) ?? "";
 	}
@@ -412,6 +533,10 @@ var NamedValuesExtension = class {
 	choiceCount(args) {
 		return this.choicesOf(args).length;
 	}
+	jsonValue(args) {
+		const value = readValue(this.text(args.TEXT));
+		return value === void 0 ? "" : value;
+	}
 	/** TurboWarp Plus Editor lists these in its Properties panel. */
 	getInspectorConstants() {
 		return this.definitions.inspectConstants();
@@ -419,6 +544,25 @@ var NamedValuesExtension = class {
 	/** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
 	getListDeclaration(targetId, listId) {
 		return this.definitions.schemaOfList(targetId, listId);
+	}
+	/** TurboWarp Plus Editor follows this when it edits a list. Undefined when the project does not say. */
+	getListStorage(targetId, listId) {
+		return this.definitions.storageOfList(targetId, listId);
+	}
+	storageMenu() {
+		return this.isJapanese() ? [{
+			text: "値のまま",
+			value: "native"
+		}, {
+			text: "JSONの文字列で",
+			value: "json-text"
+		}] : [{
+			text: this.scratch.translate("values"),
+			value: "native"
+		}, {
+			text: this.scratch.translate("JSON text"),
+			value: "json-text"
+		}];
 	}
 	constantMenu() {
 		return this.menu(this.definitions.constantNames().map((name) => ({

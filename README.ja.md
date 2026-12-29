@@ -22,6 +22,7 @@
 - 値が選択肢に含まれるかを調べる、個数を数える、番号で取り出す
 - 変数の値をどの選択肢から選ぶかを宣言する
 - リストの各項目の形を、[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)（0.20.0以降）のSchemaで宣言する（TurboWarp Plus Editorのリストの表で使う）
+- 配列やオブジェクトを、JSONの文字列にせず、そのままリストや変数に入れる
 - TurboWarp Plus Editorの「プロパティ」パネルで、定数の値を変数と並べて見る
 
 ## 動作条件と安全上の注意
@@ -42,7 +43,7 @@
 npmパッケージとして使う場合は、版を固定します。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.4.0
 ```
 
 ## クイックスタート
@@ -68,7 +69,30 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
 | メニューで選んだ選択肢の値 | 名前と値で保存します。その値を選択肢から消すと、ブロックは空の文字を返します。 |
 | 宣言した変数 | 宣言は選択肢を記録するだけで、ほかの値を入れることは止めません。確かめるには`のどれか`を使います。 |
 | 宣言したリスト | 1項目のSchemaを記録し、TurboWarp Plus Editorのリストの表で使います。ほかの項目を入れることは止めません。Named Functionsがないと、Schemaは読み取られません。同じリストに宣言が2つあれば、同じスプライトの最初の1つを使います。 |
-| 値の種類 | 普通の文字です。ほかのブロック、リスト、保存した作品でそのまま使えます。 |
+| 定数と選択肢の値 | 普通の文字です。ほかのブロック、リスト、保存した作品でそのまま使えます。 |
+
+## 配列やオブジェクトの持ち方
+
+リストの項目に配列やオブジェクトを入れる方法は2つあり、リストごとに選べます。
+
+| 持ち方 | 項目 | 向いている場合 |
+|---|---|---|
+| JSONの文字列で（ブロックを置かないときも同じ） | `{"score":10}` という文字 | ふつうはこちら。文字だけなので、どのブロックでもそのまま使えます |
+| 値のまま | オブジェクトや配列そのもの | 項目がとても多いとき。`{` で始まる文字と、オブジェクトを区別したいとき |
+
+```text
+[名簿] の項目を [値のまま] 持つ
+
+緑の旗が押されたとき
+(JSON [{"name":"A","score":10}] の値) を [名簿] に追加する
+```
+
+- 「値のまま」のリストに `{"score":10}` という文字を追加すると、文字として入ります。値を入れるには「JSON [TEXT] の値」を使います。
+- 値は、文字が必要なブロック（「と」「=」「が含まれる」など）ではJSONとして扱われます。キーの順番が違うオブジェクトは、等しくなりません。
+- 値の中身だけを書き換えることはできません。新しい値に置き換えてください。クローンや別のリストが、同じ値を共有しているためです。
+- 「JSON [TEXT] の値」は、JSONとして読めない文字と、桁が大きすぎて正しく保てない整数には、空の文字を返します。
+- 持ち方を選ぶブロックは、すでに入っている項目を変えません。
+- この機能拡張がない環境で実行すると、値は `[object Object]` という文字として扱われます。
 
 ## ブロックリファレンス
 
@@ -80,11 +104,13 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
 | `選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る` | `define choices [NAME] as [TEXT] split by [SEPARATOR]` |
 | `[VARIABLE] の値は [CHOICES] から選ぶ` | `value of [VARIABLE] is one of [CHOICES]` |
 | `[LIST] の各項目は Schema [SCHEMA] に従う` | `each item of [LIST] follows schema [SCHEMA]` |
+| `[LIST] の項目を [STORAGE] 持つ` | `hold the items of [LIST] as [STORAGE]` |
 | `定数 [NAME]` | `constant [NAME]` |
 | `[CHOICE]` | `[CHOICE]` |
 | `[VALUE] は [CHOICES] のどれか` | `[VALUE] is one of [CHOICES]?` |
 | `[CHOICES] の [INDEX] 番目` | `item [INDEX] of [CHOICES]` |
 | `[CHOICES] の個数` | `number of choices in [CHOICES]` |
+| `JSON [TEXT] の値` | `value of JSON [TEXT]` |
 
 ## 開発
 

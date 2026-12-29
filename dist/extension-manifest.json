@@ -112,6 +112,21 @@
       ]
     },
     {
+      "opcode": "holdList",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "LIST",
+          "type": "STRING"
+        },
+        {
+          "id": "STORAGE",
+          "type": "STRING",
+          "menu": "storages"
+        }
+      ]
+    },
+    {
       "opcode": "isChoice",
       "blockType": "BOOLEAN",
       "arguments": [
@@ -122,6 +137,16 @@
         },
         {
           "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "jsonValue",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "TEXT",
           "type": "STRING"
         }
       ]
@@ -138,6 +163,10 @@
     },
     {
       "id": "constants",
+      "acceptReporters": false
+    },
+    {
+      "id": "storages",
       "acceptReporters": false
     }
   ]

@@ -1,4 +1,4 @@
-import { type InspectorConstant, type ListDeclaration } from './definitions.js';
+import { type InspectorConstant, type ListDeclaration, type ListStorage } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
@@ -14,15 +14,20 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     defineChoices(): void;
     declareVariable(): void;
     declareList(): void;
+    holdList(): void;
     constant(args: Args): string;
     choice(args: Args): string;
     isChoice(args: Args): boolean;
     choiceAt(args: Args): string;
     choiceCount(args: Args): number;
+    jsonValue(args: Args): unknown;
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants(): InspectorConstant[];
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
     getListDeclaration(targetId: string, listId: string): ListDeclaration | undefined;
+    /** TurboWarp Plus Editor follows this when it edits a list. Undefined when the project does not say. */
+    getListStorage(targetId: string, listId: string): ListStorage | undefined;
+    storageMenu(): MenuItem[];
     constantMenu(): MenuItem[];
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];

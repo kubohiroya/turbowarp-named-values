@@ -32,9 +32,10 @@ export function readDefinitions(runtime, opcodeOf) {
             return index;
         const made = {
             constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), lists: new Map(), listSchemas: new Map(),
+            storages: new Map(), usesValues: false,
             constantValues: new Map(), choiceValues: new Map()
         };
-        const [constant, choices, variable, list, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'constant'].map(opcodeOf);
+        const [constant, choices, variable, list, storage, maker, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'holdList', 'jsonValue', 'constant'].map(opcodeOf);
         for (const target of runtime.targets) {
             if (!target.isOriginal)
                 continue;
@@ -59,11 +60,17 @@ export function readDefinitions(runtime, opcodeOf) {
                     if (id && !made.variables.has(id))
                         made.variables.set(id, String(block.fields.CHOICES?.value ?? ''));
                 }
-                else if (block.opcode === list) {
+                else if (block.opcode === maker) {
+                    made.usesValues = true;
+                }
+                else if (block.opcode === list || block.opcode === storage) {
                     const reporter = inputOf(placed, 'LIST')?.block;
                     const id = reporter?.opcode === 'data_listcontents' ? reporter.fields.LIST?.id : undefined;
+                    const found = block.opcode === list ? made.lists : made.storages;
                     if (id)
-                        made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
+                        found.set(id, [...found.get(id) ?? [], placed]);
+                    if (block.opcode === storage)
+                        made.usesValues || (made.usesValues = block.fields.STORAGE?.value === 'native');
                 }
             }
         }
@@ -104,6 +111,8 @@ export function readDefinitions(runtime, opcodeOf) {
         known.set(name, values);
         return values;
     }
+    /** The block of the sprite's own code, or else the first one. */
+    const ownOf = (placed, targetId) => placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
     function listDeclaration(placed) {
         const { listSchemas } = read();
         // Named Functions may be loaded later, so its answer is kept only while it is the same.
@@ -144,9 +153,13 @@ export function readDefinitions(runtime, opcodeOf) {
             return name === undefined ? undefined : choiceValues(name);
         },
         schemaOfList(targetId, listId) {
-            const placed = read().lists.get(listId);
-            const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+            const own = ownOf(read().lists.get(listId), targetId);
             return own && listDeclaration(own);
-        }
+        },
+        storageOfList(targetId, listId) {
+            const value = ownOf(read().storages.get(listId), targetId)?.block.fields.STORAGE?.value;
+            return value === 'native' || value === 'json-text' ? value : undefined;
+        },
+        usesValues: () => read().usesValues
     };
 }

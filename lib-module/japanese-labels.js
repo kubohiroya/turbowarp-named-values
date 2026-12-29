@@ -7,11 +7,13 @@ export const japaneseLabels = {
     defineChoices: '選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る',
     declareVariable: '[VARIABLE] の値は [CHOICES] から選ぶ',
     declareList: '[LIST] の各項目は Schema [SCHEMA] に従う',
+    holdList: '[LIST] の項目を [STORAGE] 持つ',
     constant: '定数 [NAME]',
     choice: '[CHOICE]',
     isChoice: '[VALUE] は [CHOICES] のどれか',
     choiceAt: '[CHOICES] の [INDEX] 番目',
-    choiceCount: '[CHOICES] の個数'
+    choiceCount: '[CHOICES] の個数',
+    jsonValue: 'JSON [TEXT] の値'
 };
 /** The Japanese default of an argument, by opcode and name. */
 export const japaneseDefaults = {
@@ -19,5 +21,6 @@ export const japaneseDefaults = {
     defineChoices: { NAME: '方向', TEXT: '北,東,南,西' },
     declareVariable: { VARIABLE: '変数' },
     declareList: { LIST: 'リスト' },
+    holdList: { LIST: 'リスト' },
     isChoice: { VALUE: '北' }
 };
