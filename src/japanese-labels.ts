@@ -6,6 +6,7 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   defineConstant: '定数 [NAME] = [VALUE]',
   defineChoices: '選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る',
   declareVariable: '[VARIABLE] の値は [CHOICES] から選ぶ',
+  declareList: '[LIST] の各項目は Schema [SCHEMA] に従う',
   constant: '定数 [NAME]',
   choice: '[CHOICE]',
   isChoice: '[VALUE] は [CHOICES] のどれか',
@@ -18,5 +19,6 @@ export const japaneseDefaults: Readonly<Record<string, Readonly<Record<string, s
   defineConstant: {NAME: '最大人数'},
   defineChoices: {NAME: '方向', TEXT: '北,東,南,西'},
   declareVariable: {VARIABLE: '変数'},
+  declareList: {LIST: 'リスト'},
   isChoice: {VALUE: '北'}
 };

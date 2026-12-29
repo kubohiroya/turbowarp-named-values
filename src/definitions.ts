@@ -35,6 +35,19 @@ export interface Definitions {
   choices(name: string): readonly string[] | undefined;
   /** The declared choices of a variable, by the variable's id. */
   choicesOfVariable(variableId: string): readonly string[] | undefined;
+  /** The schema declared for the items of a list. Undefined without a declaration. */
+  schemaOfList(targetId: string, listId: string): ListDeclaration | undefined;
+}
+
+/** What a project declares for the items of one list. */
+export interface ListDeclaration {
+  /** The schema as the block names it: a `define schema` name or JSON text. Empty when it is known only when running. */
+  readonly text: string;
+  readonly targetId: string;
+  readonly blockId: string;
+  readonly schema?: Readonly<Record<string, unknown>>;
+  /** Why there is no schema. Without either, the Named Functions extension that reads schemas is missing. */
+  readonly error?: string;
 }
 
 /** The choices in a text: trimmed, without empty or repeated ones. */
@@ -54,6 +67,9 @@ interface Index {
   reads: Map<string, number>;
   choices: Map<string, Placed>;
   variables: Map<string, string>;
+  /** The declarations of each list id. Sprites from the same file have lists of the same id. */
+  lists: Map<string, Placed[]>;
+  listSchemas: Map<Placed, {port: SchemasPort | undefined; declaration: ListDeclaration}>;
   constantValues: Map<string, string | undefined>;
   choiceValues: Map<string, readonly string[] | undefined>;
 }
@@ -68,6 +84,13 @@ interface FunctionValuesPort {
   readonly opcode: string;
   /** The value of a function that scripts of this sprite or stage can call. */
   functionValue(targetId: string, name: string): string | undefined;
+}
+
+/** Where the Named Functions extension offers the JSON Schema that a name or JSON text stands for. */
+export const SCHEMAS_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/schemas/v1');
+interface SchemasPort {
+  /** Throws with the reason when the text stands for no schema. */
+  schema(text: string): Record<string, unknown>;
 }
 
 function inputOf({block, blocks, targetId}: Placed, name: string): Placed | undefined {
@@ -93,9 +116,11 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
   function read(): Index {
     if (index) return index;
     const made: Index = {
-      constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), constantValues: new Map(), choiceValues: new Map()
+      constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), lists: new Map(), listSchemas: new Map(),
+      constantValues: new Map(), choiceValues: new Map()
     };
-    const [constant, choices, variable, reader] = ['defineConstant', 'defineChoices', 'declareVariable', 'constant'].map(opcodeOf);
+    const [constant, choices, variable, list, reader] =
+      ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'constant'].map(opcodeOf);
     for (const target of runtime.targets) {
       if (!target.isOriginal) continue;
       const blocks = target.blocks._blocks;
@@ -113,6 +138,10 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
           const reporter = inputOf(placed, 'VARIABLE')?.block;
           const id = reporter?.opcode === 'data_variable' ? reporter.fields.VARIABLE?.id : undefined;
           if (id && !made.variables.has(id)) made.variables.set(id, String(block.fields.CHOICES?.value ?? ''));
+        } else if (block.opcode === list) {
+          const reporter = inputOf(placed, 'LIST')?.block;
+          const id = reporter?.opcode === 'data_listcontents' ? reporter.fields.LIST?.id : undefined;
+          if (id) made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
         }
       }
     }
@@ -153,6 +182,27 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
     return values;
   }
 
+  function listDeclaration(placed: Placed): ListDeclaration {
+    const {listSchemas} = read();
+    // Named Functions may be loaded later, so its answer is kept only while it is the same.
+    const port = (runtime as {[SCHEMAS_PORT]?: SchemasPort})[SCHEMAS_PORT];
+    const known = listSchemas.get(placed);
+    if (known && known.port === port) return known.declaration;
+    const text = textOf(inputOf(placed, 'SCHEMA'));
+    const at = {text: text ?? '', targetId: placed.targetId, blockId: placed.id};
+    let declaration: ListDeclaration = at;
+    if (port) {
+      try {
+        if (text === undefined) throw new Error('schema must be typed text or a constant');
+        declaration = {...at, schema: port.schema(text)};
+      } catch (error) {
+        declaration = {...at, error: error instanceof Error ? error.message : String(error)};
+      }
+    }
+    listSchemas.set(placed, {port, declaration});
+    return declaration;
+  }
+
   return {
     inspectConstants() {
       const {constants, reads} = read();
@@ -168,6 +218,11 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
     choicesOfVariable(variableId) {
       const name = read().variables.get(variableId);
       return name === undefined ? undefined : choiceValues(name);
+    },
+    schemaOfList(targetId, listId) {
+      const placed = read().lists.get(listId);
+      const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+      return own && listDeclaration(own);
     }
   };
 }

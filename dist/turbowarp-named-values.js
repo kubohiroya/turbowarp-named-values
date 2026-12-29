@@ -75,6 +75,22 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "declareList",
+			"blockType": "COMMAND",
+			"text": "each item of [LIST] follows schema [SCHEMA]",
+			"description": "Declares the shape of the items of a list. Put the list's own block in LIST. SCHEMA is the name of a `define schema` block of Named Functions, optionally pinned as Name@1.0.0, or JSON Schema text; typed text or a constant. The declaration is read, not run, and does not stop the list from taking other items. TurboWarp Plus Editor uses it when it shows the list as a table.",
+			"arguments": {
+				"LIST": {
+					"type": "STRING",
+					"defaultValue": "list"
+				},
+				"SCHEMA": {
+					"type": "STRING",
+					"defaultValue": "Player"
+				}
+			}
+		},
+		{
 			"opcode": "constant",
 			"blockType": "REPORTER",
 			"text": "constant [NAME]",
@@ -163,6 +179,8 @@ function splitChoices(text, separator) {
 * that a constant can hold it. The block itself only works while the project runs.
 */
 var FUNCTION_VALUES_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-values/v1");
+/** Where the Named Functions extension offers the JSON Schema that a name or JSON text stands for. */
+var SCHEMAS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/schemas/v1");
 function inputOf({ block, blocks, targetId }, name) {
 	const id = block.inputs[name]?.block;
 	const found = id ? blocks[id] : void 0;
@@ -193,13 +211,16 @@ function readDefinitions(runtime, opcodeOf) {
 			reads: /* @__PURE__ */ new Map(),
 			choices: /* @__PURE__ */ new Map(),
 			variables: /* @__PURE__ */ new Map(),
+			lists: /* @__PURE__ */ new Map(),
+			listSchemas: /* @__PURE__ */ new Map(),
 			constantValues: /* @__PURE__ */ new Map(),
 			choiceValues: /* @__PURE__ */ new Map()
 		};
-		const [constant, choices, variable, reader] = [
+		const [constant, choices, variable, list, reader] = [
 			"defineConstant",
 			"defineChoices",
 			"declareVariable",
+			"declareList",
 			"constant"
 		].map(opcodeOf);
 		for (const target of runtime.targets) {
@@ -224,6 +245,10 @@ function readDefinitions(runtime, opcodeOf) {
 					const reporter = inputOf(placed, "VARIABLE")?.block;
 					const id = reporter?.opcode === "data_variable" ? reporter.fields.VARIABLE?.id : void 0;
 					if (id && !made.variables.has(id)) made.variables.set(id, String(block.fields.CHOICES?.value ?? ""));
+				} else if (block.opcode === list) {
+					const reporter = inputOf(placed, "LIST")?.block;
+					const id = reporter?.opcode === "data_listcontents" ? reporter.fields.LIST?.id : void 0;
+					if (id) made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
 				}
 			}
 		}
@@ -255,6 +280,36 @@ function readDefinitions(runtime, opcodeOf) {
 		known.set(name, values);
 		return values;
 	}
+	function listDeclaration(placed) {
+		const { listSchemas } = read();
+		const port = runtime[SCHEMAS_PORT];
+		const known = listSchemas.get(placed);
+		if (known && known.port === port) return known.declaration;
+		const text = textOf(inputOf(placed, "SCHEMA"));
+		const at = {
+			text: text ?? "",
+			targetId: placed.targetId,
+			blockId: placed.id
+		};
+		let declaration = at;
+		if (port) try {
+			if (text === void 0) throw new Error("schema must be typed text or a constant");
+			declaration = {
+				...at,
+				schema: port.schema(text)
+			};
+		} catch (error) {
+			declaration = {
+				...at,
+				error: error instanceof Error ? error.message : String(error)
+			};
+		}
+		listSchemas.set(placed, {
+			port,
+			declaration
+		});
+		return declaration;
+	}
 	return {
 		inspectConstants() {
 			const { constants, reads } = read();
@@ -276,6 +331,11 @@ function readDefinitions(runtime, opcodeOf) {
 		choicesOfVariable(variableId) {
 			const name = read().variables.get(variableId);
 			return name === void 0 ? void 0 : choiceValues(name);
+		},
+		schemaOfList(targetId, listId) {
+			const placed = read().lists.get(listId);
+			const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+			return own && listDeclaration(own);
 		}
 	};
 }
@@ -288,6 +348,7 @@ var japaneseLabels = {
 	defineConstant: "定数 [NAME] = [VALUE]",
 	defineChoices: "選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る",
 	declareVariable: "[VARIABLE] の値は [CHOICES] から選ぶ",
+	declareList: "[LIST] の各項目は Schema [SCHEMA] に従う",
 	constant: "定数 [NAME]",
 	choice: "[CHOICE]",
 	isChoice: "[VALUE] は [CHOICES] のどれか",
@@ -302,6 +363,7 @@ var japaneseDefaults = {
 		TEXT: "北,東,南,西"
 	},
 	declareVariable: { VARIABLE: "変数" },
+	declareList: { LIST: "リスト" },
 	isChoice: { VALUE: "北" }
 };
 // src/extension.ts
@@ -332,6 +394,7 @@ var NamedValuesExtension = class {
 	defineConstant() {}
 	defineChoices() {}
 	declareVariable() {}
+	declareList() {}
 	constant(args) {
 		return this.definitions.constant(this.text(args.NAME)) ?? "";
 	}
@@ -352,6 +415,10 @@ var NamedValuesExtension = class {
 	/** TurboWarp Plus Editor lists these in its Properties panel. */
 	getInspectorConstants() {
 		return this.definitions.inspectConstants();
+	}
+	/** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
+	getListDeclaration(targetId, listId) {
+		return this.definitions.schemaOfList(targetId, listId);
 	}
 	constantMenu() {
 		return this.menu(this.definitions.constantNames().map((name) => ({

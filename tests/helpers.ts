@@ -2,7 +2,7 @@ import type {ProjectBlock, ProjectRuntime} from '../src/definitions.js';
 import type {ScratchApi, TurboWarpExtension} from '../src/runtime-api.js';
 
 export const ID = 'kubohiroyanamedvalues';
-export type Input = string | {constant: string} | {variable: string} | {function: string} | {running: true};
+export type Input = string | {constant: string} | {variable: string} | {list: string} | {function: string} | {running: true};
 export type Script = [opcode: string, inputs: Record<string, Input>, fields?: Record<string, string>];
 type Target = ProjectRuntime['targets'][number];
 
@@ -18,6 +18,7 @@ export function target(scripts: Script[], {isOriginal = true, id = ID, targetId 
     typeof value === 'string' ? add('text', {TEXT: {value}}) :
     'constant' in value ? add(`${id}_constant`, {NAME: {value: value.constant}}) :
     'function' in value ? add('functions_functionReference', {FUNCTION: {value: value.function}}) :
+    'list' in value ? add('data_listcontents', {LIST: {id: value.list, value: 'x'}}) :
     'variable' in value ? add('data_variable', {VARIABLE: {id: value.variable, value: 'x'}}) : add('sensing_answer');
   for (const [opcode, inputs, fields = {}] of scripts) {
     add(`${id}_${opcode}`,

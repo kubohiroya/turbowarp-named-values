@@ -1,6 +1,8 @@
 import definitions from './block-definitions.json' with {type: 'json'};
 import {extensionConfig} from './config.js';
-import {readDefinitions, type Definitions, type InspectorConstant, type ProjectRuntime} from './definitions.js';
+import {
+  readDefinitions, type Definitions, type InspectorConstant, type ListDeclaration, type ProjectRuntime
+} from './definitions.js';
 import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
 
@@ -56,6 +58,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
   public defineConstant(): void {}
   public defineChoices(): void {}
   public declareVariable(): void {}
+  public declareList(): void {}
 
   public constant(args: Args): string {
     return this.definitions.constant(this.text(args.NAME)) ?? '';
@@ -82,6 +85,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
   /** TurboWarp Plus Editor lists these in its Properties panel. */
   public getInspectorConstants(): InspectorConstant[] {
     return this.definitions.inspectConstants();
+  }
+
+  /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
+  public getListDeclaration(targetId: string, listId: string): ListDeclaration | undefined {
+    return this.definitions.schemaOfList(targetId, listId);
   }
 
   public constantMenu(): MenuItem[] {

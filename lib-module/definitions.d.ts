@@ -44,6 +44,18 @@ export interface Definitions {
     choices(name: string): readonly string[] | undefined;
     /** The declared choices of a variable, by the variable's id. */
     choicesOfVariable(variableId: string): readonly string[] | undefined;
+    /** The schema declared for the items of a list. Undefined without a declaration. */
+    schemaOfList(targetId: string, listId: string): ListDeclaration | undefined;
+}
+/** What a project declares for the items of one list. */
+export interface ListDeclaration {
+    /** The schema as the block names it: a `define schema` name or JSON text. Empty when it is known only when running. */
+    readonly text: string;
+    readonly targetId: string;
+    readonly blockId: string;
+    readonly schema?: Readonly<Record<string, unknown>>;
+    /** Why there is no schema. Without either, the Named Functions extension that reads schemas is missing. */
+    readonly error?: string;
 }
 /** The choices in a text: trimmed, without empty or repeated ones. */
 export declare function splitChoices(text: string, separator: string): string[];
@@ -52,5 +64,7 @@ export declare function splitChoices(text: string, separator: string): string[];
  * that a constant can hold it. The block itself only works while the project runs.
  */
 export declare const FUNCTION_VALUES_PORT: unique symbol;
+/** Where the Named Functions extension offers the JSON Schema that a name or JSON text stands for. */
+export declare const SCHEMAS_PORT: unique symbol;
 /** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
 export declare function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: string) => string): Definitions;

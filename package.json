@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-named-values",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Named constants and named sets of choices (enums) for TurboWarp scripts and variables.",
   "author": {
     "name": "Hiroya Kubo",

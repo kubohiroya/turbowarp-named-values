@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {FUNCTION_VALUES_PORT, readDefinitions, splitChoices} from '../src/definitions.js';
+import {FUNCTION_VALUES_PORT, SCHEMAS_PORT, readDefinitions, splitChoices} from '../src/definitions.js';
 import {ID, runtime, target} from './helpers.js';
 
 const opcodeOf = (opcode: string) => `${ID}_${opcode}`;
@@ -87,4 +87,38 @@ it('tells the editor where each constant is defined and how often it is read', (
     {name: 'b', value: '1', targetId: 'cat', blockId: '2', read: 0},
     {name: 'c', value: '1', targetId: 'cat', blockId: '5', read: 0}
   ]);
+});
+
+it('gives a list the schema declared for its items', () => {
+  const project = runtime(
+    target([
+      ['declareList', {LIST: {list: 'players'}, SCHEMA: 'Player'}],
+      ['declareList', {LIST: {list: 'players'}, SCHEMA: 'Later'}],
+      ['declareList', {LIST: 'list', SCHEMA: 'Player'}],
+      ['declareList', {LIST: {list: 'grid'}, SCHEMA: {constant: 'row'}}],
+      ['declareList', {LIST: {list: 'late'}, SCHEMA: {running: true}}],
+      [...define('row', '{"type":"array"}')]
+    ]),
+    target([['declareList', {LIST: {list: 'players'}, SCHEMA: 'Gone'}]], {targetId: 'dog'})
+  );
+  const read = readDefinitions(project, opcodeOf);
+  // Without Named Functions there is neither a schema nor an error.
+  expect(read.schemaOfList('cat', 'players')).toEqual({text: 'Player', targetId: 'cat', blockId: '2'});
+  const asked: string[] = [];
+  Object.assign(project, {[SCHEMAS_PORT]: {schema: (text: string) => {
+    asked.push(text);
+    if (text === 'Gone') throw new Error('unknown');
+    return {title: text};
+  }}});
+  const players = read.schemaOfList('cat', 'players');
+  expect(players?.schema).toEqual({title: 'Player'});
+  expect(read.schemaOfList('bird', 'players')).toBe(players);
+  expect(read.schemaOfList('dog', 'players')).toMatchObject({text: 'Gone', targetId: 'dog', error: 'unknown'});
+  expect(read.schemaOfList('dog', 'players')).toBe(read.schemaOfList('dog', 'players'));
+  expect(asked).toEqual(['Player', 'Gone']);
+  expect(read.schemaOfList('cat', 'grid')?.schema).toEqual({title: '{"type":"array"}'});
+  expect(read.schemaOfList('cat', 'late')).toMatchObject({text: '', error: 'schema must be typed text or a constant'});
+  expect(read.schemaOfList('cat', 'other')).toBeUndefined();
+  project.changed();
+  expect(read.schemaOfList('cat', 'players')).not.toBe(players);
 });

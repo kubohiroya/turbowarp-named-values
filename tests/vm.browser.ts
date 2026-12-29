@@ -33,6 +33,10 @@ test('definitions reach running scripts and menus, follow edits, and survive sav
     for (const compiled of [false, true]) assert.deepEqual(await call('run', compiled), first);
     assert.deepEqual(await call('inspected'), [{name: '全方向', value: '北,東,南,西', blockId: 'defineConstant', read: 2}]);
     assert.match(String(await call('label', 'declare')), /向き.*の値は.*方向.*から選ぶ/);
+    assert.match(String(await call('label', 'declareList')), /名簿.*の各項目は Schema.*Player.*に従う/);
+    assert.deepEqual(await call('listSchema'), {schema: {title: 'Player'}, blockId: 'declareList'});
+    await call('edit', 'declareList', 'SCHEMA', 'Member');
+    await expect.poll(() => call('listSchema')).toEqual({schema: {title: 'Member'}, blockId: 'declareList'});
 
     // An edited constant reaches the choices made from it; a choice that is gone reads as empty text.
     await call('edit', 'defineConstant', 'VALUE', '上,下');
@@ -49,6 +53,8 @@ test('definitions reach running scripts and menus, follow edits, and survive sav
 
     assert.deepEqual(await call('reload'), ['kubohiroyanamedvalues']);
     for (const compiled of [false, true]) assert.deepEqual(await call('run', compiled), {...edited, choice: '下'});
+    // Saving gives the blocks shorter ids.
+    assert.deepEqual((await call('listSchema') as {schema: unknown}).schema, {title: 'Member'});
     assert.deepEqual(await call('sample'), manifest.samples[0]!.expected);
     assert.deepEqual(errors, []);
   } finally {

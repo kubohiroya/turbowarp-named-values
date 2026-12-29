@@ -21,6 +21,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Pick one choice from a menu, so scripts need no typed copies of the value.
 - Check whether a value is one of the choices, count them, or take one by position.
 - Declare which set of choices a variable takes its values from.
+- Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
 
 ## Requirements and safety
@@ -41,7 +42,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.2.1
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
 ```
 
 ## Quick start
@@ -66,6 +67,7 @@ if <(heading) is one of [direction]?> then
 | Renaming a definition | Blocks that chose the old name keep it. Choose the new name in their menus. |
 | A choice picked from the menu | Saved by its name and value. When that value is edited out of the set, the block returns empty text. |
 | A declared variable | The declaration records the choices. It does not stop scripts from setting another value; use `is one of` to check. |
+| A declared list | The declaration records the schema of one item, for the list table of TurboWarp Plus Editor. It does not stop scripts from adding other items. Without Named Functions the schema is not read. If a list is declared twice, the first declaration in the same sprite counts. |
 | Values | Plain text, so they work with every other block, and in lists and saved projects. |
 
 ## Block reference
@@ -107,6 +109,17 @@ Declares that a variable takes its values from a set of choices. Put the variabl
 | Opcode | `declareVariable` |
 | `VARIABLE` | String, default: `variable` |
 | `CHOICES` | String, menu |
+
+### `each item of [LIST] follows schema [SCHEMA]`
+
+Declares the shape of the items of a list. Put the list's own block in LIST. SCHEMA is the name of a `define schema` block of Named Functions, optionally pinned as Name@1.0.0, or JSON Schema text; typed text or a constant. The declaration is read, not run, and does not stop the list from taking other items. TurboWarp Plus Editor uses it when it shows the list as a table.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `declareList` |
+| `LIST` | String, default: `list` |
+| `SCHEMA` | String, default: `Player` |
 
 ### `constant [NAME]`
 

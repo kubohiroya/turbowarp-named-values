@@ -51,6 +51,20 @@
       ]
     },
     {
+      "opcode": "declareList",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "LIST",
+          "type": "STRING"
+        },
+        {
+          "id": "SCHEMA",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "declareVariable",
       "blockType": "COMMAND",
       "arguments": [
