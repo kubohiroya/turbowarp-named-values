@@ -16,6 +16,10 @@ export interface ProjectRuntime {
     targets: readonly {
         id: string;
         isOriginal: boolean;
+        variables?: Record<string, {
+            type?: string;
+            value?: unknown;
+        } | undefined>;
         blocks: {
             _blocks: Record<string, ProjectBlock | undefined>;
         };
@@ -46,7 +50,13 @@ export interface Definitions {
     choicesOfVariable(variableId: string): readonly string[] | undefined;
     /** The schema declared for the items of a list. Undefined without a declaration. */
     schemaOfList(targetId: string, listId: string): ListDeclaration | undefined;
+    /** How the project says a list holds objects and arrays. */
+    storageOfList(targetId: string, listId: string): ListStorage | undefined;
+    /** Whether a block of the project makes or keeps objects and arrays as they are. */
+    usesValues(): boolean;
 }
+/** As JSON text, or as the objects and arrays themselves. */
+export type ListStorage = 'json-text' | 'native';
 /** What a project declares for the items of one list. */
 export interface ListDeclaration {
     /** The schema as the block names it: a `define schema` name or JSON text. Empty when it is known only when running. */

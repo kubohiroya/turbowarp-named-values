@@ -29,13 +29,16 @@ export function target(scripts: Script[], {isOriginal = true, id = ID, targetId 
 }
 
 export function runtime(...targets: Target[]) {
-  const listeners: Record<string, () => void> = {};
+  const listeners: Record<string, (() => void)[]> = {};
+  const emit = (event: string) => listeners[event]?.forEach((listener) => listener());
   return {
     targets,
     on(event: string, listener: () => void) {
-      listeners[event] = listener;
+      (listeners[event] ??= []).push(listener);
     },
-    changed: () => listeners.PROJECT_CHANGED?.()
+    changed: () => emit('PROJECT_CHANGED'),
+    loaded: () => emit('PROJECT_LOADED'),
+    frame: () => emit('BEFORE_EXECUTE')
   };
 }
 

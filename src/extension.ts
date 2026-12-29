@@ -1,8 +1,9 @@
 import definitions from './block-definitions.json' with {type: 'json'};
 import {extensionConfig} from './config.js';
 import {
-  readDefinitions, type Definitions, type InspectorConstant, type ListDeclaration, type ProjectRuntime
+  readDefinitions, type Definitions, type InspectorConstant, type ListDeclaration, type ListStorage, type ProjectRuntime
 } from './definitions.js';
+import {keepHeld, readValue} from './held-values.js';
 import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
 
@@ -36,6 +37,10 @@ export class NamedValuesExtension implements TurboWarpExtension {
     this.definitions = readDefinitions(runtime, (opcode) =>
       scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`
     );
+    keepHeld(runtime, {
+      usesValues: () => this.definitions.usesValues(),
+      holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
+    });
   }
 
   public getInfo(): Record<string, unknown> {
@@ -59,6 +64,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
   public defineChoices(): void {}
   public declareVariable(): void {}
   public declareList(): void {}
+  public holdList(): void {}
 
   public constant(args: Args): string {
     return this.definitions.constant(this.text(args.NAME)) ?? '';
@@ -82,6 +88,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
     return this.choicesOf(args).length;
   }
 
+  public jsonValue(args: Args): unknown {
+    const value = readValue(this.text(args.TEXT));
+    return value === undefined ? '' : value;
+  }
+
   /** TurboWarp Plus Editor lists these in its Properties panel. */
   public getInspectorConstants(): InspectorConstant[] {
     return this.definitions.inspectConstants();
@@ -90,6 +101,17 @@ export class NamedValuesExtension implements TurboWarpExtension {
   /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
   public getListDeclaration(targetId: string, listId: string): ListDeclaration | undefined {
     return this.definitions.schemaOfList(targetId, listId);
+  }
+
+  /** TurboWarp Plus Editor follows this when it edits a list. Undefined when the project does not say. */
+  public getListStorage(targetId: string, listId: string): ListStorage | undefined {
+    return this.definitions.storageOfList(targetId, listId);
+  }
+
+  public storageMenu(): MenuItem[] {
+    return this.isJapanese()
+      ? [{text: '値のまま', value: 'native'}, {text: 'JSONの文字列で', value: 'json-text'}]
+      : [{text: this.scratch.translate('values'), value: 'native'}, {text: this.scratch.translate('JSON text'), value: 'json-text'}];
   }
 
   public constantMenu(): MenuItem[] {

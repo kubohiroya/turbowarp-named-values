@@ -22,6 +22,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Check whether a value is one of the choices, count them, or take one by position.
 - Declare which set of choices a variable takes its values from.
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
+- Put arrays and objects in lists and variables as they are, instead of as JSON text.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
 
 ## Requirements and safety
@@ -42,7 +43,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.3.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.4.0
 ```
 
 ## Quick start
@@ -68,7 +69,30 @@ if <(heading) is one of [direction]?> then
 | A choice picked from the menu | Saved by its name and value. When that value is edited out of the set, the block returns empty text. |
 | A declared variable | The declaration records the choices. It does not stop scripts from setting another value; use `is one of` to check. |
 | A declared list | The declaration records the schema of one item, for the list table of TurboWarp Plus Editor. It does not stop scripts from adding other items. Without Named Functions the schema is not read. If a list is declared twice, the first declaration in the same sprite counts. |
-| Values | Plain text, so they work with every other block, and in lists and saved projects. |
+| Constants and choices | Plain text, so they work with every other block, and in lists and saved projects. |
+
+## How a list holds arrays and objects
+
+A list can hold arrays and objects in two ways. Choose one for each list.
+
+| Held as | An item is | Use it |
+|---|---|---|
+| JSON text (also without the block) | text such as `{"score":10}` | Usually. It is only text, so every block can use it |
+| values | the object or array itself | For very many items, or to tell text that starts with `{` from an object |
+
+```text
+hold the items of [players] as [values]
+
+when green flag clicked
+add (value of JSON [{"name":"A","score":10}]) to [players]
+```
+
+- Adding the text `{"score":10}` to a list that holds values adds text. Use `value of JSON [TEXT]` to add a value.
+- Blocks that need text, such as `join`, `=` and `contains`, use the JSON of a value. Objects with their keys in another order are not equal.
+- A value cannot be changed in part. Replace it with a new one, because clones and other lists share it.
+- `value of JSON [TEXT]` returns empty text for text that is not JSON, and for a whole number too large to keep all its digits.
+- The block that chooses does not change the items that are already in the list.
+- Where this extension is missing, blocks use the text `[object Object]` for a value.
 
 ## Block reference
 
@@ -121,6 +145,17 @@ Declares the shape of the items of a list. Put the list's own block in LIST. SCH
 | `LIST` | String, default: `list` |
 | `SCHEMA` | String, default: `Player` |
 
+### `hold the items of [LIST] as [STORAGE]`
+
+Says how a list holds objects and arrays. Put the list's own block in LIST. As `JSON text`, which is also what a list without this block uses, an item is text such as {"score":10}. As `values`, an item is the object or array itself, and text is only ever text. The block is read, not run. It does not change the items that are already there; TurboWarp Plus Editor follows it when it edits the list as a table.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `holdList` |
+| `LIST` | String, default: `list` |
+| `STORAGE` | String, menu |
+
 ### `constant [NAME]`
 
 Returns the value of a constant, or empty text when it has no definition.
@@ -172,6 +207,16 @@ Returns how many choices a set has, or 0 when it has no definition.
 | Type | Reporter |
 | Opcode | `choiceCount` |
 | `CHOICES` | String, menu |
+
+### `value of JSON [TEXT]`
+
+Returns the object, array or other value that JSON text stands for, to put it in a list or a variable as it is. Where a block needs text, the value is its JSON again. Returns empty text when TEXT is not JSON, or has a whole number too large to keep all its digits.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `jsonValue` |
+| `TEXT` | String, default: `{"name":"A","score":10}` |
 
 <!-- END GENERATED BLOCKS -->
 

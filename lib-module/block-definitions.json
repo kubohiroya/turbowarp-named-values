@@ -70,6 +70,23 @@
             }
         },
         {
+            "opcode": "holdList",
+            "blockType": "COMMAND",
+            "text": "hold the items of [LIST] as [STORAGE]",
+            "description": "Says how a list holds objects and arrays. Put the list's own block in LIST. As `JSON text`, which is also what a list without this block uses, an item is text such as {\"score\":10}. As `values`, an item is the object or array itself, and text is only ever text. The block is read, not run. It does not change the items that are already there; TurboWarp Plus Editor follows it when it edits the list as a table.",
+            "arguments": {
+                "LIST": {
+                    "type": "STRING",
+                    "defaultValue": "list"
+                },
+                "STORAGE": {
+                    "type": "STRING",
+                    "menu": "storages",
+                    "defaultValue": "native"
+                }
+            }
+        },
+        {
             "opcode": "constant",
             "blockType": "REPORTER",
             "text": "constant [NAME]",
@@ -136,6 +153,18 @@
                     "menu": "choiceSets"
                 }
             }
+        },
+        {
+            "opcode": "jsonValue",
+            "blockType": "REPORTER",
+            "text": "value of JSON [TEXT]",
+            "description": "Returns the object, array or other value that JSON text stands for, to put it in a list or a variable as it is. Where a block needs text, the value is its JSON again. Returns empty text when TEXT is not JSON, or has a whole number too large to keep all its digits.",
+            "arguments": {
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "{\"name\":\"A\",\"score\":10}"
+                }
+            }
         }
     ],
     "menus": {
@@ -150,6 +179,10 @@
         "choices": {
             "acceptReporters": false,
             "items": "choiceMenu"
+        },
+        "storages": {
+            "acceptReporters": false,
+            "items": "storageMenu"
         }
     }
 }

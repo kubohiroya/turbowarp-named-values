@@ -1,6 +1,7 @@
 import definitions from './block-definitions.json' with { type: 'json' };
 import { extensionConfig } from './config.js';
 import { readDefinitions } from './definitions.js';
+import { keepHeld, readValue } from './held-values.js';
 import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
 const blockDefinitions = definitions.blocks;
 /** One choice as the block saves it, the same in every language. */
@@ -14,6 +15,10 @@ export class NamedValuesExtension {
         // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
         Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
         this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+        keepHeld(runtime, {
+            usesValues: () => this.definitions.usesValues(),
+            holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
+        });
     }
     getInfo() {
         return {
@@ -33,6 +38,7 @@ export class NamedValuesExtension {
     defineChoices() { }
     declareVariable() { }
     declareList() { }
+    holdList() { }
     constant(args) {
         return this.definitions.constant(this.text(args.NAME)) ?? '';
     }
@@ -50,6 +56,10 @@ export class NamedValuesExtension {
     choiceCount(args) {
         return this.choicesOf(args).length;
     }
+    jsonValue(args) {
+        const value = readValue(this.text(args.TEXT));
+        return value === undefined ? '' : value;
+    }
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants() {
         return this.definitions.inspectConstants();
@@ -57,6 +67,15 @@ export class NamedValuesExtension {
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
     getListDeclaration(targetId, listId) {
         return this.definitions.schemaOfList(targetId, listId);
+    }
+    /** TurboWarp Plus Editor follows this when it edits a list. Undefined when the project does not say. */
+    getListStorage(targetId, listId) {
+        return this.definitions.storageOfList(targetId, listId);
+    }
+    storageMenu() {
+        return this.isJapanese()
+            ? [{ text: '値のまま', value: 'native' }, { text: 'JSONの文字列で', value: 'json-text' }]
+            : [{ text: this.scratch.translate('values'), value: 'native' }, { text: this.scratch.translate('JSON text'), value: 'json-text' }];
     }
     constantMenu() {
         return this.menu(this.definitions.constantNames().map((name) => ({ text: name, value: name })));

@@ -86,6 +86,50 @@ const stage = {name: 'Stage', isStage: true, variables: {heading: ['向き', '�
       const {variables} = vm.runtime.getTargetForStage();
       return Object.fromEntries(Object.entries<any>(variables).map(([id, variable]) => [id, variable.value]));
     },
+    /** The blocks of Scratch with values in a list, as loaded from a file and as made by the block. */
+    held: async () => {
+      const list = [13, '名簿', 'players'];
+      const item = (index: string) => block('data_itemoflist', {inputs: {INDEX: [1, [7, index]]}, fields: {LIST: ['名簿', 'players']}});
+      const asks: Record<string, [string, object]> = {
+        joined: ['operator_join', {STRING1: [3, 'j', [10, '']], STRING2: text('!')}],
+        same: ['operator_equals', {OPERAND1: [3, 's1', [10, '']], OPERAND2: [3, 's2', [10, '']]}],
+        different: ['operator_equals', {OPERAND1: [3, 'd1', [10, '']], OPERAND2: [3, 'd2', [10, '']]}],
+        contains: ['data_listcontainsitem', {ITEM: text('{"a":[2]}')}]
+      };
+      const names = Object.keys(asks);
+      const made: Record<string, object> = {
+        hold: own('holdList', {topLevel: true, x: 0, y: 0, inputs: {LIST: [3, list, [10, '']]}, ...menu('STORAGE', 'native')}),
+        run: block('event_whenflagclicked', {topLevel: true, x: 0, y: 200, next: 'add'}),
+        add: block('data_addtolist', {parent: 'run', next: 'keep', inputs: {ITEM: [3, 'value', [10, '']]}, fields: {LIST: ['名簿', 'players']}}),
+        value: own('jsonValue', {parent: 'add', inputs: {TEXT: text('{"a":[1]}')}}),
+        keep: set('add', 'set-joined', 'best', 'k'),
+        k: item('1'), j: item('2'), s1: item('1'), s2: item('3'), d1: item('1'), d2: item('2')
+      };
+      names.forEach((name, index) => {
+        made[`set-${name}`] = set(index ? `set-${names[index - 1]}` : 'keep', names[index + 1] ? `set-${names[index + 1]}` : null, name, name);
+        made[name] = block(asks[name]![0], {parent: `set-${name}`, inputs: asks[name]![1], ...(name === 'contains' ? {fields: {LIST: ['名簿', 'players']}} : {})});
+      });
+      const project = {...stage, blocks: made, lists: {players: ['名簿', [{a: [1]}, {a: [2]}]]},
+        variables: Object.fromEntries(['best', ...names].map((name) => [name, [name, '']]))};
+      await host.loadProject({targets: [project], monitors: [], extensions: [ID], meta: {semver: '3.0.0', vm: '0.2.0', agent: 'test'}});
+      const state = (): any => {
+        const {variables} = vm.runtime.getTargetForStage();
+        return {...Object.fromEntries(names.map((name) => [name, variables[name].value])), best: String(variables.best.value), items: variables.players.value};
+      };
+      const answers: any[] = [];
+      for (const compiled of [false, true]) {
+        vm.setCompilerOptions({enabled: compiled});
+        vm.runtime.getTargetForStage().variables.players.value.length = 2;
+        vm.runtime.greenFlag();
+        for (let step = 0; step < 3; step++) vm.runtime._step();
+        answers.push(state());
+      }
+      await host.loadProject(vm.toJSON());
+      vm.runtime._step();
+      const {id} = vm.runtime.getTargetForStage();
+      return {answers, reloaded: {...state(), storage: vm.runtime[`ext_${ID}`].getListStorage(id, Object.keys(vm.runtime.getTargetForStage().variables)
+        .find((key) => vm.runtime.getTargetForStage().variables[key].type === 'list'))}};
+    },
     reload: async () => {
       const saved = vm.toJSON();
       await host.loadProject(saved);

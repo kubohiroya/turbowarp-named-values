@@ -8,7 +8,7 @@ export interface ProjectBlock {
   inputs: Record<string, {block: string | null} | undefined>;
 }
 export interface ProjectRuntime {
-  targets: readonly {id: string; isOriginal: boolean; blocks: {_blocks: Record<string, ProjectBlock | undefined>}}[];
+  targets: readonly {id: string; isOriginal: boolean; variables?: Record<string, {type?: string; value?: unknown} | undefined>; blocks: {_blocks: Record<string, ProjectBlock | undefined>}}[];
   on(event: string, listener: () => void): unknown;
 }
 
@@ -37,7 +37,14 @@ export interface Definitions {
   choicesOfVariable(variableId: string): readonly string[] | undefined;
   /** The schema declared for the items of a list. Undefined without a declaration. */
   schemaOfList(targetId: string, listId: string): ListDeclaration | undefined;
+  /** How the project says a list holds objects and arrays. */
+  storageOfList(targetId: string, listId: string): ListStorage | undefined;
+  /** Whether a block of the project makes or keeps objects and arrays as they are. */
+  usesValues(): boolean;
 }
+
+/** As JSON text, or as the objects and arrays themselves. */
+export type ListStorage = 'json-text' | 'native';
 
 /** What a project declares for the items of one list. */
 export interface ListDeclaration {
@@ -69,6 +76,8 @@ interface Index {
   variables: Map<string, string>;
   /** The declarations of each list id. Sprites from the same file have lists of the same id. */
   lists: Map<string, Placed[]>;
+  storages: Map<string, Placed[]>;
+  usesValues: boolean;
   listSchemas: Map<Placed, {port: SchemasPort | undefined; declaration: ListDeclaration}>;
   constantValues: Map<string, string | undefined>;
   choiceValues: Map<string, readonly string[] | undefined>;
@@ -117,10 +126,11 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
     if (index) return index;
     const made: Index = {
       constants: new Map(), reads: new Map(), choices: new Map(), variables: new Map(), lists: new Map(), listSchemas: new Map(),
+      storages: new Map(), usesValues: false,
       constantValues: new Map(), choiceValues: new Map()
     };
-    const [constant, choices, variable, list, reader] =
-      ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'constant'].map(opcodeOf);
+    const [constant, choices, variable, list, storage, maker, reader] =
+      ['defineConstant', 'defineChoices', 'declareVariable', 'declareList', 'holdList', 'jsonValue', 'constant'].map(opcodeOf);
     for (const target of runtime.targets) {
       if (!target.isOriginal) continue;
       const blocks = target.blocks._blocks;
@@ -138,10 +148,14 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
           const reporter = inputOf(placed, 'VARIABLE')?.block;
           const id = reporter?.opcode === 'data_variable' ? reporter.fields.VARIABLE?.id : undefined;
           if (id && !made.variables.has(id)) made.variables.set(id, String(block.fields.CHOICES?.value ?? ''));
-        } else if (block.opcode === list) {
+        } else if (block.opcode === maker) {
+          made.usesValues = true;
+        } else if (block.opcode === list || block.opcode === storage) {
           const reporter = inputOf(placed, 'LIST')?.block;
           const id = reporter?.opcode === 'data_listcontents' ? reporter.fields.LIST?.id : undefined;
-          if (id) made.lists.set(id, [...made.lists.get(id) ?? [], placed]);
+          const found = block.opcode === list ? made.lists : made.storages;
+          if (id) found.set(id, [...found.get(id) ?? [], placed]);
+          if (block.opcode === storage) made.usesValues ||= block.fields.STORAGE?.value === 'native';
         }
       }
     }
@@ -182,6 +196,9 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
     return values;
   }
 
+  /** The block of the sprite's own code, or else the first one. */
+  const ownOf = (placed: Placed[] | undefined, targetId: string) => placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+
   function listDeclaration(placed: Placed): ListDeclaration {
     const {listSchemas} = read();
     // Named Functions may be loaded later, so its answer is kept only while it is the same.
@@ -220,9 +237,13 @@ export function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: stri
       return name === undefined ? undefined : choiceValues(name);
     },
     schemaOfList(targetId, listId) {
-      const placed = read().lists.get(listId);
-      const own = placed?.find((item) => item.targetId === targetId) ?? placed?.[0];
+      const own = ownOf(read().lists.get(listId), targetId);
       return own && listDeclaration(own);
-    }
+    },
+    storageOfList(targetId, listId) {
+      const value = ownOf(read().storages.get(listId), targetId)?.block.fields.STORAGE?.value;
+      return value === 'native' || value === 'json-text' ? value : undefined;
+    },
+    usesValues: () => read().usesValues
   };
 }

@@ -56,6 +56,8 @@ test('definitions reach running scripts and menus, follow edits, and survive sav
     // Saving gives the blocks shorter ids.
     assert.deepEqual((await call('listSchema') as {schema: unknown}).schema, {title: 'Member'});
     assert.deepEqual(await call('sample'), manifest.samples[0]!.expected);
+    const answer = {joined: '{"a":[2]}!', same: true, different: false, contains: true, best: '{"a":[1]}', items: [{a: [1]}, {a: [2]}, {a: [1]}]};
+    assert.deepEqual(await call('held'), {answers: [answer, answer], reloaded: {...answer, storage: 'native'}});
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
