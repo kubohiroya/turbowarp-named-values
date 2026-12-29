@@ -38,11 +38,13 @@ export function readValue(text) {
 /**
  * Keeps the values of a project held. The project is looked through before the scripts of a frame run, and only after
  * it changed. Right after loading, everything is held. Later that is only so for the lists that the project says hold
- * values, since anything else may belong to another extension.
+ * values, since anything else may belong to another extension. Such a list may also get other items without the project
+ * changing, for example from the same project in another tab. That gives it another array, which is looked at each frame.
  */
 export function keepHeld(runtime, project) {
     let loaded = true;
     let changed = true;
+    let watched = [];
     runtime.on('PROJECT_LOADED', () => {
         loaded = true;
     });
@@ -50,10 +52,19 @@ export function keepHeld(runtime, project) {
         changed = true;
     });
     runtime.on('BEFORE_EXECUTE', () => {
-        if (!loaded && !changed)
+        if (!loaded && !changed) {
+            for (const list of watched) {
+                const { value } = list.variable;
+                if (value === list.items || !Array.isArray(value))
+                    continue;
+                list.items = value;
+                holdItems(value);
+            }
             return;
+        }
         const all = loaded;
         loaded = changed = false;
+        watched = [];
         if (!project.usesValues())
             return;
         for (const { id, variables = {} } of runtime.targets) {
@@ -62,19 +73,24 @@ export function keepHeld(runtime, project) {
                     continue;
                 const items = variable.value;
                 if (variable.type === 'list' && Array.isArray(items)) {
-                    if (!all && !project.holdsValues(id, variableId))
-                        continue;
-                    items.forEach((item, index) => {
-                        const held = holdSafely(item);
-                        if (held !== item)
-                            items[index] = held;
-                    });
+                    const holds = project.holdsValues(id, variableId);
+                    if (holds)
+                        watched.push({ variable, items });
+                    if (all || holds)
+                        holdItems(items);
                 }
                 else if (all && variable.type === '') {
                     variable.value = holdSafely(items);
                 }
             }
         }
+    });
+}
+function holdItems(items) {
+    items.forEach((item, index) => {
+        const held = holdSafely(item);
+        if (held !== item)
+            items[index] = held;
     });
 }
 /** A value that contains itself is not from a file, and stays as it is. */
