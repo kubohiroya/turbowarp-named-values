@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-named-values",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Named constants and named sets of choices (enums) for TurboWarp scripts and variables.",
   "author": {
     "name": "Hiroya Kubo",
@@ -65,6 +65,7 @@
     "dev": "vite build --watch --mode development",
     "typecheck": "tsc --noEmit",
     "build": "vite build && pnpm run build:module",
+    "prepublishOnly": "pnpm run build",
     "build:module": "tsc -p tsconfig.module.json",
     "lint": "eslint src tests scripts vite.config.ts eslint.config.ts",
     "test": "vitest run",
