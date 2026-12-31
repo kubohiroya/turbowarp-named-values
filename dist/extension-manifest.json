@@ -3,6 +3,21 @@
   "id": "kubohiroyanamedvalues",
   "blocks": [
     {
+      "opcode": "changeScopeVariable",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING",
+          "menu": "scopeVariables"
+        },
+        {
+          "id": "VALUE",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
       "opcode": "choice",
       "blockType": "REPORTER",
       "arguments": [
@@ -152,6 +167,37 @@
       ]
     },
     {
+      "opcode": "scope",
+      "blockType": "LOOP",
+      "arguments": []
+    },
+    {
+      "opcode": "scopeVariable",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING",
+          "menu": "scopeVariables"
+        }
+      ]
+    },
+    {
+      "opcode": "setScopeVariable",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING",
+          "menu": "scopeVariables"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "symbol",
       "blockType": "REPORTER",
       "arguments": [
@@ -195,6 +241,10 @@
     },
     {
       "id": "constants",
+      "acceptReporters": false
+    },
+    {
+      "id": "scopeVariables",
       "acceptReporters": false
     },
     {

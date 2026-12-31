@@ -38,6 +38,60 @@
             }
         },
         {
+            "opcode": "scope",
+            "blockType": "LOOP",
+            "text": "scope",
+            "description": "Runs the blocks inside it once, with variables of its own. The + and - on the block set how many there are; each has a name and a first value, which is worked out outside the scope. Nothing else can read or change them: not another script, not another clone, not a custom block called from inside. They are gone after the block.",
+            "arguments": {}
+        },
+        {
+            "opcode": "scopeVariable",
+            "blockType": "REPORTER",
+            "text": "[NAME]",
+            "description": "Returns the value of a variable of a scope around this block. The menu has the variables that can be used in that place. With the same name in two scopes, the inner one is meant. Without a scope that has the variable, the block is marked and the script stops.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
+                }
+            }
+        },
+        {
+            "opcode": "setScopeVariable",
+            "blockType": "COMMAND",
+            "text": "set [NAME] to [VALUE]",
+            "description": "Sets a variable of a scope around this block.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
+                },
+                "VALUE": {
+                    "type": "STRING",
+                    "defaultValue": "0"
+                }
+            }
+        },
+        {
+            "opcode": "changeScopeVariable",
+            "blockType": "COMMAND",
+            "text": "change [NAME] by [VALUE]",
+            "description": "Adds a number to a variable of a scope around this block.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
+                },
+                "VALUE": {
+                    "type": "NUMBER",
+                    "defaultValue": 1
+                }
+            }
+        },
+        {
             "opcode": "defineChoices",
             "blockType": "COMMAND",
             "text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
@@ -227,6 +281,10 @@
         "symbolConstants": {
             "acceptReporters": false,
             "items": "symbolConstantMenu"
+        },
+        "scopeVariables": {
+            "acceptReporters": false,
+            "items": "scopeVariableMenu"
         }
     }
 }

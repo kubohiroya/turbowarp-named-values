@@ -1,5 +1,6 @@
 import { type InspectorConstant, type ListDeclaration, type ListStorage } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
+import { type ScopeUtility } from './scopes.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
     text: string;
@@ -9,6 +10,8 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly definitions;
     private readonly made;
+    private readonly scopes;
+    private readonly opcodeOf;
     constructor(scratch: ScratchApi);
     getInfo(): Record<string, unknown>;
     defineConstant(): void;
@@ -25,6 +28,10 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     jsonValue(args: Args): unknown;
     symbol(args: Args): string;
     symbolName(args: Args): string;
+    scope(args: Args, util: ScopeUtility): void;
+    scopeVariable(args: Args, util: ScopeUtility): unknown;
+    setScopeVariable(args: Args, util: ScopeUtility): void;
+    changeScopeVariable(args: Args, util: ScopeUtility): void;
     /** For the button in the palette. */
     makeSymbol(): void;
     /** For the button in the palette. */
@@ -44,8 +51,12 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];
     symbolMenu(): MenuItem[];
+    /** The editor fills the menu from the scopes around each block. */
+    scopeVariableMenu(): MenuItem[];
     symbolConstantMenu(): MenuItem[];
     private buttons;
+    /** The block needs its first variable, which only XML can give it. */
+    private scopeInPalette;
     /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
     private namedConstantLabel;
     private choiceItems;

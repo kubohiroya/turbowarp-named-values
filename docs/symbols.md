@@ -33,7 +33,7 @@ A symbol is one kind of definition. A definition has five parts:
 | Event | None. It is a symbol whose use is "event" | Only the use is implemented. The blocks that send and receive are planned |
 | Constant | A value that does not change (text) | Implemented |
 | Choices | A row of values | Made with definition blocks today. Making them in a dialog is planned |
-| Variable | A value that changes | Still the variables of Scratch. Choosing across sprites is planned |
+| Variable | A value that changes | Still the variables of Scratch. Choosing across sprites is planned. [Scope variables](scopes.md) are not definitions in this sense: their block is the definition |
 | Function | Blocks | Still the definitions of Named Functions |
 
 A variable or function is not "a symbol that holds a value or blocks". All of them are definitions, and only the content differs. The dialogs, the check for a repeated name, the menu by owner, renaming and what happens on duplication do not depend on the kind, so they are shared parts.

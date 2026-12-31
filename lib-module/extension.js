@@ -5,6 +5,8 @@ import { keepHeld, readValue } from './held-values.js';
 import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
 import { CONSTANT_KIND } from './constants.js';
 import { DefinitionTools } from './definition-tools.js';
+import { installScopeBlocks, scopeTexts, scopeXml } from './scope-editor.js';
+import { Scopes } from './scopes.js';
 import { SYMBOL_KIND } from './symbols.js';
 const blockDefinitions = definitions.blocks;
 /** One choice as the block saves it, the same in every language. */
@@ -18,10 +20,14 @@ export class NamedValuesExtension {
         // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
         Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
         const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+        this.opcodeOf = opcodeOf;
         this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
         this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
         this.made.registerMenu(SYMBOL_KIND, opcodeOf('symbol'), 'SYMBOL');
         this.made.registerMenu(CONSTANT_KIND, opcodeOf('symbolConstant'), 'CONSTANT');
+        const uses = ['scopeVariable', 'setScopeVariable', 'changeScopeVariable'].map(opcodeOf);
+        this.scopes = new Scopes(opcodeOf('scope'), (name) => console.error(`${extensionConfig.name}: a script stopped, as no scope around the block has the variable ${JSON.stringify(name)}.`));
+        scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, { scope: opcodeOf('scope'), uses }, () => scopeTexts(this.isJapanese()))).catch(() => undefined);
         keepHeld(runtime, {
             usesValues: () => this.definitions.usesValues(),
             holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
@@ -39,7 +45,8 @@ export class NamedValuesExtension {
             blocks: blockDefinitions.flatMap((block) => [
                 ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
                 ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
-                ...(block.opcode === 'defineChoices' ? ['---'] : []),
+                ...(block.opcode === 'scope' || block.opcode === 'defineChoices' ? ['---'] : []),
+                ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
                 ...(block.opcode === 'defineConstant' ? ['---', ...this.namedConstantLabel()] : []),
                 this.toScratchBlock(block)
             ]),
@@ -81,6 +88,19 @@ export class NamedValuesExtension {
     }
     symbolName(args) {
         return this.made.nameOf(args.VALUE);
+    }
+    scope(args, util) {
+        this.scopes.run(args, util);
+    }
+    scopeVariable(args, util) {
+        return this.scopes.get(this.text(args.NAME), util);
+    }
+    setScopeVariable(args, util) {
+        this.scopes.update(this.text(args.NAME), util, () => args.VALUE);
+    }
+    changeScopeVariable(args, util) {
+        const { toNumber } = this.scratch.Cast;
+        this.scopes.update(this.text(args.NAME), util, (value) => toNumber(value) + toNumber(args.VALUE));
     }
     /** For the button in the palette. */
     makeSymbol() {
@@ -131,6 +151,10 @@ export class NamedValuesExtension {
     symbolMenu() {
         return this.menu(this.made.menu(SYMBOL_KIND));
     }
+    /** The editor fills the menu from the scopes around each block. */
+    scopeVariableMenu() {
+        return [{ text: 'x', value: 'x' }];
+    }
     symbolConstantMenu() {
         return this.menu(this.made.menu(CONSTANT_KIND));
     }
@@ -143,6 +167,11 @@ export class NamedValuesExtension {
             { blockType: BUTTON, text: make, func: makeFunc },
             { blockType: BUTTON, text: manage, func: manageFunc }
         ];
+    }
+    /** The block needs its first variable, which only XML can give it. */
+    scopeInPalette() {
+        const { XML } = this.scratch.BlockType;
+        return XML ? [{ blockType: XML, xml: scopeXml(this.opcodeOf('scope')) }] : [];
     }
     /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
     namedConstantLabel() {
@@ -175,6 +204,8 @@ export class NamedValuesExtension {
             blockType: this.scratch.BlockType[block.blockType],
             text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
             ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
+            ...(block.opcode === 'scopeVariable' ? { allowDropAnywhere: true } : {}),
+            ...(block.opcode === 'scope' ? { branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined } : {}),
             arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
                 const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
                     (argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :

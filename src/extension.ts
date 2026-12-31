@@ -8,6 +8,8 @@ import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
 import {CONSTANT_KIND} from './constants.js';
 import {DefinitionTools, type EditedRuntime} from './definition-tools.js';
+import {installScopeBlocks, scopeTexts, scopeXml} from './scope-editor.js';
+import {Scopes, type ScopeUtility} from './scopes.js';
 import {SYMBOL_KIND} from './symbols.js';
 
 interface BlockArgument {
@@ -17,7 +19,7 @@ interface BlockArgument {
 }
 interface BlockDefinition {
   opcode: string;
-  blockType: 'COMMAND' | 'REPORTER' | 'BOOLEAN';
+  blockType: 'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'LOOP';
   text: string;
   arguments: Record<string, BlockArgument>;
 }
@@ -32,6 +34,8 @@ const choiceKey = (name: string, value: string) => `${name}: ${value}`;
 export class NamedValuesExtension implements TurboWarpExtension {
   private readonly definitions: Definitions;
   private readonly made: DefinitionTools;
+  private readonly scopes: Scopes;
+  private readonly opcodeOf: (opcode: string) => string;
 
   public constructor(private readonly scratch: ScratchApi) {
     const runtime = scratch.vm?.runtime as ProjectRuntime | undefined;
@@ -39,10 +43,16 @@ export class NamedValuesExtension implements TurboWarpExtension {
     // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
     Object.assign(runtime, {[`ext_${extensionConfig.id}`]: this});
     const opcodeOf = (opcode: string) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+    this.opcodeOf = opcodeOf;
     this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
     this.made = new DefinitionTools(scratch, runtime as EditedRuntime, extensionConfig.id, () => this.isJapanese());
     this.made.registerMenu(SYMBOL_KIND, opcodeOf('symbol'), 'SYMBOL');
     this.made.registerMenu(CONSTANT_KIND, opcodeOf('symbolConstant'), 'CONSTANT');
+    const uses = ['scopeVariable', 'setScopeVariable', 'changeScopeVariable'].map(opcodeOf);
+    this.scopes = new Scopes(opcodeOf('scope'), (name) =>
+      console.error(`${extensionConfig.name}: a script stopped, as no scope around the block has the variable ${JSON.stringify(name)}.`));
+    scratch.gui?.getBlockly?.().then((blockly) =>
+      installScopeBlocks(blockly, {scope: opcodeOf('scope'), uses}, () => scopeTexts(this.isJapanese()))).catch(() => undefined);
     keepHeld(runtime, {
       usesValues: () => this.definitions.usesValues(),
       holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
@@ -61,7 +71,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
       blocks: blockDefinitions.flatMap((block) => [
         ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
         ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
-        ...(block.opcode === 'defineChoices' ? ['---'] : []),
+        ...(block.opcode === 'scope' || block.opcode === 'defineChoices' ? ['---'] : []),
+        ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
         ...(block.opcode === 'defineConstant' ? ['---', ...this.namedConstantLabel()] : []),
         this.toScratchBlock(block)
       ]),
@@ -113,6 +124,23 @@ export class NamedValuesExtension implements TurboWarpExtension {
 
   public symbolName(args: Args): string {
     return this.made.nameOf(args.VALUE);
+  }
+
+  public scope(args: Args, util: ScopeUtility): void {
+    this.scopes.run(args, util);
+  }
+
+  public scopeVariable(args: Args, util: ScopeUtility): unknown {
+    return this.scopes.get(this.text(args.NAME), util);
+  }
+
+  public setScopeVariable(args: Args, util: ScopeUtility): void {
+    this.scopes.update(this.text(args.NAME), util, () => args.VALUE);
+  }
+
+  public changeScopeVariable(args: Args, util: ScopeUtility): void {
+    const {toNumber} = this.scratch.Cast;
+    this.scopes.update(this.text(args.NAME), util, (value) => toNumber(value) + toNumber(args.VALUE));
   }
 
   /** For the button in the palette. */
@@ -176,6 +204,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
     return this.menu(this.made.menu(SYMBOL_KIND));
   }
 
+  /** The editor fills the menu from the scopes around each block. */
+  public scopeVariableMenu(): MenuItem[] {
+    return [{text: 'x', value: 'x'}];
+  }
+
   public symbolConstantMenu(): MenuItem[] {
     return this.menu(this.made.menu(CONSTANT_KIND));
   }
@@ -188,6 +221,12 @@ export class NamedValuesExtension implements TurboWarpExtension {
       {blockType: BUTTON, text: make, func: makeFunc},
       {blockType: BUTTON, text: manage, func: manageFunc}
     ];
+  }
+
+  /** The block needs its first variable, which only XML can give it. */
+  private scopeInPalette(): Record<string, unknown>[] {
+    const {XML} = this.scratch.BlockType;
+    return XML ? [{blockType: XML, xml: scopeXml(this.opcodeOf('scope'))}] : [];
   }
 
   /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
@@ -229,6 +268,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
       blockType: this.scratch.BlockType[block.blockType],
       text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
       ...(block.blockType === 'REPORTER' ? {disableMonitor: true} : {}),
+      ...(block.opcode === 'scopeVariable' ? {allowDropAnywhere: true} : {}),
+      ...(block.opcode === 'scope' ? {branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined} : {}),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => {
           const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??

@@ -21,6 +21,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Pick one choice from a menu, so scripts need no typed copies of the value.
 - Check whether a value is one of the choices, count them, or take one by position.
 - Declare which set of choices a variable takes its values from.
+- Use [scope variables](#scope-variables): variables that exist only inside one block of a script, so nothing else can change them.
 - Make [symbols](#symbols) in a dialog of the editor. Two never mix, also with the same name.
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - Put arrays and objects in lists and variables as they are, instead of as JSON text.
@@ -117,6 +118,34 @@ A symbol is a value that stands only for itself, to mark a kind of event or a st
 
 The saved format, the use from other extensions and the reasons for the design are in [Symbols and definitions](docs/symbols.md).
 
+## Scope variables
+
+A `scope` block has variables that exist only inside it. Use them for values that one script needs while it works.
+
+```text
+scope [total] = [0] [count] = [0] (+)(-)
+  repeat (10)
+    change [count] by (1)
+    change [total] by (count)
+  say (total)
+```
+
+- **+** adds a variable. **-** removes the last one. To remove another, right-click the block, or hold a finger on it. Click a name to change it: the blocks that use the variable follow.
+- The menus of the other blocks have only the variables of the scopes around them. With the same name in two scopes, the inner one is meant.
+- Every run has its own values: two scripts at the same time, every clone, and every call of a custom block, also when it calls itself.
+- A custom block that is called from inside a scope cannot see its variables. Pass the values as inputs.
+- First values are worked out outside the scope, so `[x] = (x)` takes the `x` of the scope around it.
+- A block without a scope that has its variable gets a dashed yellow frame. When a script reaches it, that script stops, and the console of the browser says why.
+- The inside of an anonymous function of Named Functions cannot use the scopes around the function. It runs later, on its own.
+
+| Value | Use |
+|---|---|
+| Needed only while one script works | Scope variable |
+| Kept by a sprite, or shared by the project | Variable of Scratch |
+| Never changes | [Constant](#constants) |
+
+The details are in [Scope variables: design](docs/scopes.md).
+
 ## Block reference
 
 This section is generated from [`src/block-definitions.json`](src/block-definitions.json). Do not edit it by hand.
@@ -152,6 +181,47 @@ Returns the name that a symbol has now, or empty text when the value is not a sy
 | Type | Reporter |
 | Opcode | `symbolName` |
 | `VALUE` | String, default: empty text |
+
+### `scope`
+
+Runs the blocks inside it once, with variables of its own. The + and - on the block set how many there are; each has a name and a first value, which is worked out outside the scope. Nothing else can read or change them: not another script, not another clone, not a custom block called from inside. They are gone after the block.
+
+| Property | Value |
+|---|---|
+| Type | Loop |
+| Opcode | `scope` |
+
+### `[NAME]`
+
+Returns the value of a variable of a scope around this block. The menu has the variables that can be used in that place. With the same name in two scopes, the inner one is meant. Without a scope that has the variable, the block is marked and the script stops.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `scopeVariable` |
+| `NAME` | String, menu |
+
+### `set [NAME] to [VALUE]`
+
+Sets a variable of a scope around this block.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `setScopeVariable` |
+| `NAME` | String, menu |
+| `VALUE` | String, default: `0` |
+
+### `change [NAME] by [VALUE]`
+
+Adds a number to a variable of a scope around this block.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `changeScopeVariable` |
+| `NAME` | String, menu |
+| `VALUE` | Number, default: `1` |
 
 ### `define choices [NAME] as [TEXT] split by [SEPARATOR]`
 

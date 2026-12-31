@@ -53,6 +53,58 @@ var block_definitions_default = {
 			} }
 		},
 		{
+			"opcode": "scope",
+			"blockType": "LOOP",
+			"text": "scope",
+			"description": "Runs the blocks inside it once, with variables of its own. The + and - on the block set how many there are; each has a name and a first value, which is worked out outside the scope. Nothing else can read or change them: not another script, not another clone, not a custom block called from inside. They are gone after the block.",
+			"arguments": {}
+		},
+		{
+			"opcode": "scopeVariable",
+			"blockType": "REPORTER",
+			"text": "[NAME]",
+			"description": "Returns the value of a variable of a scope around this block. The menu has the variables that can be used in that place. With the same name in two scopes, the inner one is meant. Without a scope that has the variable, the block is marked and the script stops.",
+			"arguments": { "NAME": {
+				"type": "STRING",
+				"menu": "scopeVariables",
+				"defaultValue": "x"
+			} }
+		},
+		{
+			"opcode": "setScopeVariable",
+			"blockType": "COMMAND",
+			"text": "set [NAME] to [VALUE]",
+			"description": "Sets a variable of a scope around this block.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"menu": "scopeVariables",
+					"defaultValue": "x"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "0"
+				}
+			}
+		},
+		{
+			"opcode": "changeScopeVariable",
+			"blockType": "COMMAND",
+			"text": "change [NAME] by [VALUE]",
+			"description": "Adds a number to a variable of a scope around this block.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"menu": "scopeVariables",
+					"defaultValue": "x"
+				},
+				"VALUE": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			}
+		},
+		{
 			"opcode": "defineChoices",
 			"blockType": "COMMAND",
 			"text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
@@ -234,6 +286,10 @@ var block_definitions_default = {
 		"symbolConstants": {
 			"acceptReporters": false,
 			"items": "symbolConstantMenu"
+		},
+		"scopeVariables": {
+			"acceptReporters": false,
+			"items": "scopeVariableMenu"
 		}
 	}
 };
@@ -528,7 +584,11 @@ var japaneseLabels = {
 	choiceCount: "[CHOICES] の個数",
 	jsonValue: "JSON [TEXT] の値",
 	symbol: "シンボル [SYMBOL]",
-	symbolName: "シンボル [VALUE] の名前"
+	symbolName: "シンボル [VALUE] の名前",
+	scope: "スコープ",
+	scopeVariable: "[NAME]",
+	setScopeVariable: "[NAME] を [VALUE] にする",
+	changeScopeVariable: "[NAME] を [VALUE] ずつ変える"
 };
 /** The Japanese default of an argument, by opcode and name. */
 var japaneseDefaults = {
@@ -1685,6 +1745,438 @@ var DefinitionTools = class {
 		else show();
 	}
 };
+// src/scope-shape.ts
+var SCOPE_BODY = "SUBSTACK";
+var isObject = (value) => typeof value === "object" && value !== null;
+/** The variables that the mutation of a block saves, as two JSON lists. A broken one has none. */
+function readVariables(ids, names) {
+	const texts = readTexts(names);
+	return readTexts(ids).flatMap((id, index) => {
+		const name = texts[index];
+		return name === void 0 ? [] : [{
+			id,
+			name
+		}];
+	});
+}
+var writeVariables = (variables) => ({
+	ids: JSON.stringify(variables.map(({ id }) => id)),
+	names: JSON.stringify(variables.map(({ name }) => name))
+});
+function readTexts(text) {
+	if (typeof text !== "string") return [];
+	try {
+		const list = JSON.parse(text);
+		return Array.isArray(list) && list.every((item) => typeof item === "string") ? list : [];
+	} catch {
+		return [];
+	}
+}
+// src/scope-editor.ts
+/**
+* The `scope` block in the editor: a C block that takes any number of variables, and the menus of the blocks that
+* use them. The block definitions of the editor are extended here, so neither TurboWarp nor TurboWarp Plus Editor
+* has to know about them.
+*/
+var scopeTexts = (inJapanese) => inJapanese ? {
+	noScope: "（スコープの中で選べます）",
+	missing: "この場所を囲むスコープに、この名前の変数がありません。ここに来るとスクリプトが止まります。",
+	remove: (name) => `変数「${name}」を消す`
+} : {
+	noScope: "(choose inside a scope)",
+	missing: "No scope around this block has a variable of this name. The script stops when it gets here.",
+	remove: (name) => `Delete the variable "${name}"`
+};
+var BUTTONS = "SCOPE_BUTTONS";
+var FIELD = "NAME";
+var SHADOW = "<shadow type=\"text\"><field name=\"TEXT\">0</field></shadow>";
+/** The definition that the editor gave, kept on the extended one. */
+var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
+var escapeXml = (text) => text.replace(/[&<>"']/g, (found) => `&#${found.charCodeAt(0)};`);
+/** The `scope` block in the palette. */
+function scopeXml(opcode) {
+	const { ids, names } = writeVariables([{
+		id: "v1",
+		name: "x"
+	}]);
+	return `<block type="${escapeXml(opcode)}"><mutation ids="${escapeXml(ids)}" names="${escapeXml(names)}"></mutation><value name="v1">${SHADOW}</value></block>`;
+}
+var picture = (sign) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="1.5"/><path d="M7 12h10${sign === "+" ? "M12 7v10" : ""}" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>`)}`;
+/** Extends the blocks in this editor. Does nothing where ScratchBlocks does not have what this needs. */
+function installScopeBlocks(blockly, opcodes, texts) {
+	const editor = blockly;
+	if (!editor?.Blocks || !editor.FieldTextInput || !editor.FieldImage || !editor.Events || !editor.Xml) return;
+	const { Blocks, Events, Xml } = editor;
+	const quietly = (run) => {
+		Events.disable();
+		try {
+			run();
+		} finally {
+			Events.enable();
+		}
+	};
+	/** One step for undo. */
+	const together = (run, group = true) => {
+		const outer = Events.getGroup();
+		if (!outer) Events.setGroup(group);
+		try {
+			run();
+		} finally {
+			if (!outer) Events.setGroup(false);
+		}
+	};
+	/** The scopes around a block from the inside out. */
+	const scopesAround = (block) => {
+		const scopes = [];
+		let child = block;
+		for (let parent = child.getParent(); parent; child = parent, parent = child.getParent()) {
+			if (parent.getInput("SUBSTACK")?.connection.targetBlock() !== child) continue;
+			if (parent.type.endsWith("_anonymousFunction")) break;
+			if (parent.type === opcodes.scope) scopes.push(parent);
+		}
+		return scopes;
+	};
+	const has = (scope, name) => scope.scopeVariables.some((variable) => variable.name === name);
+	const isUse = (block) => opcodes.uses.includes(block.type);
+	const usesIn = (scope) => scope.getDescendants(false).filter(isUse);
+	/** The blocks that use a variable, without those that mean an inner one of the same name. */
+	const usesOf = (scope, name) => usesIn(scope).filter((block) => block.getFieldValue(FIELD) === name && scopesAround(block).find((around) => has(around, name)) === scope);
+	/** Whether a new name would make a block mean another variable than before. */
+	const confuses = (scope, variable, name) => {
+		if (scope.scopeVariables.some((other) => other !== variable && other.name === name)) return true;
+		const inner = (block) => {
+			const scopes = scopesAround(block);
+			return scopes.slice(0, scopes.indexOf(scope));
+		};
+		return usesOf(scope, variable.name).some((block) => inner(block).some((other) => has(other, name))) || usesIn(scope).some((block) => {
+			const scopes = scopesAround(block);
+			const at = scopes.indexOf(scope);
+			return at >= 0 && block.getFieldValue(FIELD) === name && variable.name !== name && !scopes.slice(0, at).some((other) => has(other, name)) && scopes.slice(at + 1).some((other) => has(other, name));
+		});
+	};
+	/** Changes the variables, and tells the VM and undo. */
+	const change = (block, run) => {
+		const before = Xml.domToText(block.mutationToDom());
+		run();
+		const after = Xml.domToText(block.mutationToDom());
+		if (before !== after && Events.isEnabled()) Events.fire(new Events.BlockChange(block, "mutation", null, before, after));
+	};
+	const nameField = (block, variable) => {
+		const field = new editor.FieldTextInput(variable.name);
+		const { setText, showEditor_, widgetDispose_ } = field;
+		let editing = false;
+		field.setText = function(text) {
+			if (text !== null) quietly(() => setText.call(this, text));
+			if (text === null || editing || !this.sourceBlock_ || String(text) === variable.name) return;
+			together(() => {
+				const uses = usesOf(block, variable.name);
+				change(block, () => {
+					variable.name = String(text);
+				});
+				for (const use of uses) use.setFieldValue(variable.name, FIELD);
+			});
+		};
+		field.setValidator((text) => {
+			const name = String(text).trim();
+			return name && (name === variable.name || !confuses(block, variable, name)) ? name : null;
+		});
+		field.showEditor_ = function(...args) {
+			if (block.isInFlyout) return;
+			editing = true;
+			showEditor_.apply(this, args);
+		};
+		field.widgetDispose_ = function() {
+			const dispose = widgetDispose_.call(this);
+			return () => {
+				editing = false;
+				dispose();
+			};
+		};
+		return field;
+	};
+	const button = (sign, press) => {
+		const field = new editor.FieldImage(picture(sign), 24, 24, sign);
+		const { init } = field;
+		field.EDITABLE = true;
+		field.SERIALIZABLE = false;
+		field.CURSOR = "pointer";
+		field.init = function() {
+			if (this.fieldGroup_) return;
+			init.call(this);
+			if (!this.fieldGroup_) return;
+			this.fieldGroup_.setAttribute("data-scope-button", sign);
+			this.updateEditable();
+			this.mouseDownWrapper_ = editor.bindEventWithChecks_(this.fieldGroup_, "mousedown", this, this.onMouseDown_);
+		};
+		field.showEditor_ = function() {
+			const block = this.sourceBlock_;
+			if (block && !block.isInFlyout) together(() => press(block));
+		};
+		return field;
+	};
+	/** Makes the inputs follow the variables. What is in the others stays. */
+	const show = (block) => {
+		const { rendered } = block;
+		block.rendered = false;
+		const wanted = block.scopeVariables.map(({ id }) => id);
+		for (const id of block.scopeInputs) if (!wanted.includes(id)) block.removeInput(id);
+		for (const variable of block.scopeVariables) {
+			if (block.scopeInputs.includes(variable.id)) quietly(() => block.getInput(variable.id).fieldRow[0].setValue(variable.name));
+			else block.appendValueInput(variable.id).appendField(nameField(block, variable)).appendField("=");
+			block.moveInputBefore(variable.id, BUTTONS);
+		}
+		block.scopeInputs = wanted;
+		block.rendered = rendered;
+		if (rendered && !block.isInsertionMarker()) {
+			block.initSvg();
+			block.render();
+		}
+	};
+	const add = (block) => {
+		const inside = block.getDescendants(false);
+		const taken = /* @__PURE__ */ new Set([...[
+			block,
+			...scopesAround(block),
+			...inside.filter(({ type }) => type === opcodes.scope)
+		].flatMap(({ scopeVariables }) => scopeVariables.map(({ name }) => name)), ...inside.filter(isUse).map((use) => use.getFieldValue(FIELD))]);
+		let name = [
+			"x",
+			"y",
+			"z"
+		].find((candidate) => !taken.has(candidate));
+		for (let number = 1; !name; number += 1) if (!taken.has(`v${number}`)) name = `v${number}`;
+		const id = `v${Math.max(0, ...block.scopeVariables.map((variable) => Number(variable.id.slice(1)) || 0)) + 1}`;
+		const added = {
+			id,
+			name
+		};
+		change(block, () => {
+			block.scopeVariables = [...block.scopeVariables, added];
+			show(block);
+		});
+		const { connection } = block.getInput(id);
+		connection.setShadowDom(Xml.textToDom(`<xml>${SHADOW}</xml>`).firstElementChild);
+		connection.respawnShadow_();
+	};
+	const remove = (block, id) => {
+		if (id === void 0 || block.scopeVariables.length < 2) return;
+		const { connection } = block.getInput(id);
+		const child = connection.targetBlock();
+		connection.setShadowDom(null);
+		if (child?.isShadow()) child.dispose();
+		else if (child) {
+			child.unplug();
+			child.bumpNeighbours_?.();
+		}
+		Events.fireNow_?.();
+		change(block, () => {
+			block.scopeVariables = block.scopeVariables.filter((variable) => variable.id !== id);
+			show(block);
+		});
+	};
+	const extendScope = (given) => ({
+		...given,
+		init() {
+			given.init.call(this);
+			this.scopeVariables = [];
+			this.scopeInputs = [];
+			this.appendDummyInput(BUTTONS).appendField(button("+", add)).appendField(button("-", (block) => remove(block, block.scopeVariables.at(-1)?.id)));
+			this.moveInputBefore(BUTTONS, SCOPE_BODY);
+		},
+		mutationToDom() {
+			const mutation = document.createElement("mutation");
+			for (const [name, value] of Object.entries(writeVariables(this.scopeVariables))) mutation.setAttribute(name, value);
+			return mutation;
+		},
+		domToMutation(mutation) {
+			const known = new Map(this.scopeVariables.map((variable) => [variable.id, variable]));
+			this.scopeVariables = readVariables(mutation.getAttribute("ids"), mutation.getAttribute("names")).map((variable) => Object.assign(known.get(variable.id) ?? {}, variable));
+			show(this);
+		},
+		customContextMenu(options) {
+			if (this.isInFlyout || this.scopeVariables.length < 2) return;
+			for (const { id, name } of this.scopeVariables) options.push({
+				text: texts().remove(name),
+				enabled: true,
+				callback: () => together(() => remove(this, id))
+			});
+		}
+	});
+	const extendUse = (given) => ({
+		...given,
+		init() {
+			given.init.call(this);
+			const field = this.getField(FIELD);
+			if (!field) return;
+			const { showEditor_ } = field;
+			let opening = false;
+			field.showEditor_ = function(...args) {
+				opening = true;
+				try {
+					showEditor_.apply(this, args);
+				} finally {
+					opening = false;
+				}
+			};
+			field.menuGenerator_ = () => {
+				const name = field.getValue();
+				if (!opening) return [[name, name]];
+				const names = [...new Set(scopesAround(this).flatMap((scope) => scope.scopeVariables.map((variable) => variable.name)))];
+				return names.length ? names.map((item) => [item, item]) : [[texts().noScope, name]];
+			};
+		},
+		onchange(event) {
+			if (this.isInFlyout || this.isInsertionMarker() || !this.rendered) return;
+			if (event.type === "create" && event.ids?.includes(this.id) && !this.getParent()) this.scopeFresh = true;
+			const scopes = scopesAround(this);
+			const name = this.getFieldValue(FIELD);
+			let missing = !scopes.some((scope) => has(scope, name));
+			const first = scopes.find(({ scopeVariables }) => scopeVariables.length)?.scopeVariables[0];
+			if (this.scopeFresh && first) {
+				this.scopeFresh = false;
+				if (missing) together(() => this.setFieldValue(first.name, FIELD), event.group || true);
+				missing = false;
+			}
+			if (this.scopeMissing === missing) return;
+			this.scopeMissing = missing;
+			const box = this.getField(FIELD)?.box_;
+			box?.setAttribute("stroke", missing ? "#ffeb3b" : this.getColourTertiary());
+			box?.setAttribute("stroke-width", missing ? "3" : "1");
+			box?.setAttribute("stroke-dasharray", missing ? "5 3" : "none");
+			this.setTooltip(missing ? texts().missing : "");
+		}
+	});
+	/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
+	const extend = (type, wrap) => {
+		const extended = (definition) => {
+			if (!definition) return void 0;
+			const given = definition[GIVEN] ?? definition;
+			return Object.assign(wrap(given), { [GIVEN]: given });
+		};
+		let current = extended(Blocks[type]);
+		Object.defineProperty(Blocks, type, {
+			configurable: true,
+			enumerable: true,
+			get: () => current,
+			set: (definition) => {
+				current = extended(definition);
+			}
+		});
+	};
+	extend(opcodes.scope, extendScope);
+	for (const type of opcodes.uses) extend(type, extendUse);
+}
+// src/scopes.ts
+/**
+* The variables of `scope` blocks while a project runs.
+*
+* A value belongs to one entry into one scope block by one thread. Nothing else can reach it: neither another
+* script, nor the same script in another clone, nor a custom block that is called from inside. The blocks save
+* only the name of a variable; which one it is follows from the scopes around the block.
+*/
+var Scopes = class {
+	constructor(opcode, undeclared) {
+		this.opcode = opcode;
+		this.undeclared = undeclared;
+		this.threads = /* @__PURE__ */ new WeakMap();
+		this.chains = /* @__PURE__ */ new WeakMap();
+	}
+	/** The `scope` block: it runs once before its blocks, and once after them. */
+	run(args, util) {
+		const { thread, stackFrame } = util;
+		const id = thread.peekStack();
+		const entries = this.entriesOf(thread, id);
+		if (stackFrame.scopeDepth !== void 0) {
+			entries.length = stackFrame.scopeDepth;
+			return;
+		}
+		const block = blocksOf(thread).getBlock(id);
+		const values = new Map(variablesOf(block).map((variable) => [variable.name, args[variable.id] ?? ""]));
+		stackFrame.scopeDepth = entries.length;
+		entries.push(thread.isCompiled ? { values } : {
+			values,
+			place: {
+				depth: thread.stackFrames?.length ?? 0,
+				context: stackFrame
+			}
+		});
+		util.startBranch(1, true);
+	}
+	get(name, util) {
+		return this.find(name, util)?.get(name) ?? "";
+	}
+	update(name, util, next) {
+		const values = this.find(name, util);
+		values?.set(name, next(values.get(name)));
+	}
+	find(name, { thread }) {
+		for (const { id, names } of this.chainOf(thread)) {
+			if (!names.has(name)) continue;
+			const entry = this.entriesOf(thread, id).at(-1);
+			if (entry) return entry.values;
+			break;
+		}
+		this.undeclared(name);
+		thread.target.runtime?.sequencer?.retireThread(thread);
+	}
+	entriesOf(thread, id) {
+		let all = this.threads.get(thread);
+		if (!all) {
+			this.threads.set(thread, all = /* @__PURE__ */ new Map());
+			if (thread.isCompiled) leaveWithCalls(thread, all);
+		}
+		let entries = all.get(id);
+		if (!entries) all.set(id, entries = []);
+		for (let last = entries.at(-1); last?.place; last = entries.at(-1)) {
+			if (thread.stackFrames?.[last.place.depth - 1]?.executionContext === last.place.context) break;
+			entries.pop();
+		}
+		return entries;
+	}
+	/** The scopes around the block that runs, from the inside out. The first values of a scope are outside it. */
+	chainOf(thread) {
+		const blocks = blocksOf(thread);
+		const id = thread.peekStack();
+		const key = blocks._cache?.inputs;
+		let known = key && this.chains.get(key);
+		if (key && !known) this.chains.set(key, known = /* @__PURE__ */ new Map());
+		const found = known?.get(id);
+		if (found) return found;
+		const chain = [];
+		for (let block = blocks.getBlock(id); block?.parent;) {
+			const parent = blocks.getBlock(block.parent);
+			if (parent?.inputs["SUBSTACK"]?.block === block.id) {
+				if (parent.opcode.endsWith("_anonymousFunction")) break;
+				if (parent.opcode === this.opcode) chain.push({
+					id: parent.id,
+					names: new Set(variablesOf(parent).map(({ name }) => name))
+				});
+			}
+			block = parent;
+		}
+		known?.set(id, chain);
+		return chain;
+	}
+};
+var blocksOf = (thread) => thread.blockContainer ?? thread.target.blocks;
+var variablesOf = (block) => isObject(block?.mutation) ? readVariables(block.mutation.ids, block.mutation.names) : [];
+/**
+* A compiled custom block that ends early skips the end of its scopes, and in a recursion the caller would then see
+* the values of the call that ended. So each call puts the scopes back to how they were. Only generators can hold a scope.
+*/
+function leaveWithCalls(thread, all) {
+	const { procedures } = thread;
+	for (const [name, procedure] of Object.entries(procedures ?? {})) {
+		if (typeof procedure !== "function" || procedure.constructor.name !== "GeneratorFunction") continue;
+		const run = procedure;
+		procedures[name] = function* (...args) {
+			const before = new Map([...all].map(([id, { length }]) => [id, length]));
+			const result = yield* run.apply(this, args);
+			for (const [id, entries] of all) entries.length = Math.min(entries.length, before.get(id) ?? 0);
+			return result;
+		};
+	}
+}
 // src/extension.ts
 var blockDefinitions = block_definitions_default.blocks;
 /** One choice as the block saves it, the same in every language. */
@@ -1696,10 +2188,21 @@ var NamedValuesExtension = class {
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
 		const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+		this.opcodeOf = opcodeOf;
 		this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
 		this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
 		this.made.registerMenu(SYMBOL_KIND, opcodeOf("symbol"), "SYMBOL");
 		this.made.registerMenu(CONSTANT_KIND, opcodeOf("symbolConstant"), "CONSTANT");
+		const uses = [
+			"scopeVariable",
+			"setScopeVariable",
+			"changeScopeVariable"
+		].map(opcodeOf);
+		this.scopes = new Scopes(opcodeOf("scope"), (name) => console.error(`${extensionConfig.name}: a script stopped, as no scope around the block has the variable ${JSON.stringify(name)}.`));
+		scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, {
+			scope: opcodeOf("scope"),
+			uses
+		}, () => scopeTexts(this.isJapanese()))).catch(() => void 0);
 		keepHeld(runtime, {
 			usesValues: () => this.definitions.usesValues(),
 			holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === "native"
@@ -1717,7 +2220,8 @@ var NamedValuesExtension = class {
 			blocks: blockDefinitions.flatMap((block) => [
 				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
 				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
-				...block.opcode === "defineChoices" ? ["---"] : [],
+				...block.opcode === "scope" || block.opcode === "defineChoices" ? ["---"] : [],
+				...block.opcode === "scope" ? this.scopeInPalette() : [],
 				...block.opcode === "defineConstant" ? ["---", ...this.namedConstantLabel()] : [],
 				this.toScratchBlock(block)
 			]),
@@ -1758,6 +2262,19 @@ var NamedValuesExtension = class {
 	}
 	symbolName(args) {
 		return this.made.nameOf(args.VALUE);
+	}
+	scope(args, util) {
+		this.scopes.run(args, util);
+	}
+	scopeVariable(args, util) {
+		return this.scopes.get(this.text(args.NAME), util);
+	}
+	setScopeVariable(args, util) {
+		this.scopes.update(this.text(args.NAME), util, () => args.VALUE);
+	}
+	changeScopeVariable(args, util) {
+		const { toNumber } = this.scratch.Cast;
+		this.scopes.update(this.text(args.NAME), util, (value) => toNumber(value) + toNumber(args.VALUE));
 	}
 	/** For the button in the palette. */
 	makeSymbol() {
@@ -1826,6 +2343,13 @@ var NamedValuesExtension = class {
 	symbolMenu() {
 		return this.menu(this.made.menu(SYMBOL_KIND));
 	}
+	/** The editor fills the menu from the scopes around each block. */
+	scopeVariableMenu() {
+		return [{
+			text: "x",
+			value: "x"
+		}];
+	}
 	symbolConstantMenu() {
 		return this.menu(this.made.menu(CONSTANT_KIND));
 	}
@@ -1842,6 +2366,14 @@ var NamedValuesExtension = class {
 			text: manage,
 			func: manageFunc
 		}];
+	}
+	/** The block needs its first variable, which only XML can give it. */
+	scopeInPalette() {
+		const { XML } = this.scratch.BlockType;
+		return XML ? [{
+			blockType: XML,
+			xml: scopeXml(this.opcodeOf("scope"))
+		}] : [];
 	}
 	/** Tells when a named constant is the right one. The other kind is safer, and comes first. */
 	namedConstantLabel() {
@@ -1880,6 +2412,11 @@ var NamedValuesExtension = class {
 			blockType: this.scratch.BlockType[block.blockType],
 			text: (japanese ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
 			...block.blockType === "REPORTER" ? { disableMonitor: true } : {},
+			...block.opcode === "scopeVariable" ? { allowDropAnywhere: true } : {},
+			...block.opcode === "scope" ? {
+				branchIconURI: "",
+				hideFromPalette: this.scratch.BlockType.XML !== void 0
+			} : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
 				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
 				return [name, {
