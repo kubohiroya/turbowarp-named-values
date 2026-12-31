@@ -128,8 +128,9 @@ export class DefinitionTools {
     return KINDS[kind].texts(this.isJapanese());
   }
 
+  /** The VM shows the blocks of another sprite before it tells the runtime, so its own answer comes first. */
   private editedId(): string | undefined {
-    return this.runtime.getEditingTarget?.()?.id;
+    return (this.scratch.vm?.editingTarget ?? this.runtime.getEditingTarget?.())?.id;
   }
 
   private withOptions(kind: Kind, open: (options: DialogOptions) => void): void {

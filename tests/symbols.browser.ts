@@ -147,6 +147,33 @@ test('symbols are made in a dialog and chosen by their owner', () => editor(asyn
   await expect.poll(() => call('shown')).toEqual(['⚠ changed（定義なし）', '⚠ changed（定義なし）']);
 }));
 
+test('blocks show short names right after a change of sprite and after loading', () => editor(async (page, call) => {
+  const dialog = page.locator('dialog');
+  await call('edit', 'ねこ');
+  await call('press', 'makeSymbol');
+  await dialog.getByRole('textbox').fill('mine');
+  await dialog.getByLabel('このスプライトのみ').check();
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await call('press', 'makeConstant');
+  await dialog.getByLabel('名前').fill('speed');
+  await dialog.getByLabel('値').fill('5');
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  const [mine, speed] = (await call<Definitions>('definitions'))[1]![1].map(({id}) => id);
+  await call('script', `${mine}:mine`);
+  await call('constantScript', `${speed}:speed`);
+  // The VM shows the blocks before it tells the runtime which sprite is edited.
+  const shown = async () => [await call('shown'), await call('constantShown')];
+  await call('edit', '得点板');
+  await call('edit', 'ねこ');
+  assert.deepEqual(await shown(), [['mine', 'mine'], 'speed']);
+  await call('edit', 'Stage');
+  await call('reload');
+  await call('edit', 'ねこ');
+  await expect.poll(shown).toEqual([['mine', 'mine'], 'speed']);
+  await call('reload');
+  await expect.poll(shown).toEqual([['mine', 'mine'], 'speed']);
+}));
+
 test('sprites that are duplicated, added from a file or cloned keep symbols apart', () => editor(async (page, call) => {
   const dialog = page.locator('dialog');
   await call('edit', 'ねこ');

@@ -95,8 +95,9 @@ export class DefinitionTools {
     texts(kind) {
         return KINDS[kind].texts(this.isJapanese());
     }
+    /** The VM shows the blocks of another sprite before it tells the runtime, so its own answer comes first. */
     editedId() {
-        return this.runtime.getEditingTarget?.()?.id;
+        return (this.scratch.vm?.editingTarget ?? this.runtime.getEditingTarget?.())?.id;
     }
     withOptions(kind, open) {
         const target = this.runtime.targets.find(({ id }) => id === this.editedId());
