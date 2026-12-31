@@ -10,4 +10,3 @@ export const bundleModuleMetadata = Object.freeze({
 export function createExtension(scratch) {
     return new NamedValuesExtension(scratch);
 }
-export { PUBLIC_VARIABLES, setVariablePublic } from './public-variables.js';

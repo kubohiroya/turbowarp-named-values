@@ -1,7 +1,6 @@
 import {expect, it} from 'vitest';
 import {extensionConfig} from '../src/config.js';
 import {DefinitionStore, type StoreRuntime} from '../src/definition-store.js';
-import {setVariablePublic} from '../src/public-variables.js';
 import {stateTexts} from '../src/state-texts.js';
 import {countState, readState, STATE_KIND, States, type StateRuntime, type StateTarget, type Variable} from '../src/states.js';
 
@@ -318,16 +317,15 @@ it('marks go along with a duplicate, and menus with a new name', () => {
   expect(states.isTransient(asTarget(copy), 'COPY')).toBe(false);
 });
 
-it('keeps marks next to public variables, whichever was set first', () => {
-  for (const markFirst of [true, false]) {
-    const {project, cat, states} = game();
-    const steps = [() => states.setTransient(cat as unknown as StateTarget, ['LIFE'], true),
-      () => expect(setVariablePublic(project, 'Cat', 'LIFE', true)).toBe(true)];
-    for (const step of markFirst ? steps : steps.reverse()) step();
-    expect(cat.extensionStorage[extensionConfig.id]).toEqual({version: 1, transient: ['LIFE'], publicVariables: [{variableId: 'LIFE', access: 'read'}]});
-    states.setTransient(cat as unknown as StateTarget, ['LIFE'], false);
-    expect(cat.extensionStorage[extensionConfig.id]).toEqual({version: 1, publicVariables: [{variableId: 'LIFE', access: 'read'}]});
-  }
+it('preserves retired variable declarations as inert data when editing state marks', () => {
+  const {cat, states} = game();
+  const asTarget = (target: Target) => target as unknown as StateTarget;
+  const legacy = {version: 1, publicVariables: [{variableId: 'LIFE', access: 'read'}], extra: 1};
+  cat.extensionStorage[extensionConfig.id] = structuredClone(legacy);
+  states.setTransient(asTarget(cat), ['LIFE'], true);
+  expect(cat.extensionStorage[extensionConfig.id]).toEqual({...legacy, transient: ['LIFE']});
+  states.setTransient(asTarget(cat), ['LIFE'], false);
+  expect(cat.extensionStorage[extensionConfig.id]).toEqual(legacy);
 });
 
 it('tells what a prepared state lacks', () => {
