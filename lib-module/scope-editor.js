@@ -7,7 +7,7 @@ import { ANONYMOUS_FUNCTION, readVariables, SCOPE_BODY, writeVariables } from '.
 export const scopeTexts = (inJapanese) => inJapanese ? {
     noScope: '（スコープの中で選べます）',
     missing: 'この場所を囲むスコープに、この名前の変数がありません。ここに来るとスクリプトが止まります。',
-    remove: (name) => `変数「${name}」を消す`
+    remove: (name) => `変数「${name}」を削除する`
 } : {
     noScope: '(choose inside a scope)',
     missing: 'No scope around this block has a variable of this name. The script stops when it gets here.',

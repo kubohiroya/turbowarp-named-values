@@ -143,11 +143,11 @@ test('variables are added, renamed and removed on the block, and undone', () => 
   await is('合計,y,z', ['3', '0', '0']);
 
   // One in the middle, by the menu of the block.
-  assert.deepEqual(await act('options', 's'), ['変数「合計」を消す', '変数「y」を消す', '変数「z」を消す']);
+  assert.deepEqual(await act('options', 's'), ['変数「合計」を削除する', '変数「y」を削除する', '変数「z」を削除する']);
   const label = await act<{x: number; y: number}>('label', 's');
   await page.mouse.click(label.x, label.y, {button: 'right'});
   if (process.env.SCREENSHOT) await page.screenshot({path: process.env.SCREENSHOT.replace('.png', '-remove.png')});
-  await page.locator('.blocklyContextMenu .goog-menuitem').filter({hasText: '変数「y」を消す'}).click();
+  await page.locator('.blocklyContextMenu .goog-menuitem').filter({hasText: '変数「y」を削除する'}).click();
   await is('合計,z', ['3', '0']);
   await act('undo', false);
   await is('合計,y,z', ['3', '0', '0']);
@@ -225,7 +225,7 @@ test('a finger can use the buttons, the name and the menu, and a copy keeps its 
   const {x, y} = await act<{x: number; y: number}>('label', 's');
   const touch = await page.context().newCDPSession(page);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-  const removal = page.locator('.blocklyContextMenu .goog-menuitem').filter({hasText: '変数「合計」を消す'});
+  const removal = page.locator('.blocklyContextMenu .goog-menuitem').filter({hasText: '変数「合計」を削除する'});
   await expect(removal).toBeVisible();
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await removal.tap();
