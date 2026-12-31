@@ -62,13 +62,15 @@ export interface StateTarget {
     setEffect(name: string, value: number): void;
     goToFront(): void;
     makeClone(): StateTarget | null;
+    updateAllDrawableProperties?(): void;
+    dispose?(): void;
 }
 export interface StateRuntime {
     targets: StateTarget[];
     runtimeOptions?: {
         maxClones?: number;
     };
-    _cloneCounter?: number;
+    changeCloneCounter?(by: number): void;
     on(event: string, listener: () => void): unknown;
     addTarget(target: StateTarget): void;
     disposeTarget(target: StateTarget): void;
@@ -134,6 +136,9 @@ export declare class States {
     private names;
     /** The clones of these sprites have yet to come back. */
     private readonly pending;
+    /** To undo it all when something fails, until the clones are back. */
+    private before;
+    private layersBefore;
     private problems;
     /** By the id of their names. They end with the run, and are never saved. */
     private readonly records;
@@ -165,8 +170,12 @@ export declare class States {
     record(who: string, menuValue: unknown): void;
     isRecorded(menuValue: unknown): boolean;
     private begin;
-    /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
+    /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. False when it failed and all was undone. */
     private putBack;
+    private remember;
+    /** All or nothing: when something fails, also in another extension that is told of a new clone, everything is as it was. */
+    private attempt;
+    private undo;
     /** The clones, and what is in front of what. */
     private finish;
     private tell;

@@ -10,6 +10,7 @@ export const PROJECT = '_project_';
 export const STAGE = '_stage_';
 /** The use of a name for a state that scripts record while the project runs. It has no value in the project. */
 export const RECORD_USE = '_record_';
+const LOOK_FIELDS = ['x', 'y', 'direction', 'size', 'visible', 'draggable', 'rotationStyle', 'currentCostume', 'volume', 'tempo'];
 const KIND = 'project-state';
 const VERSION = 1;
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -115,6 +116,9 @@ export class States {
         this.names = new Map();
         /** The clones of these sprites have yet to come back. */
         this.pending = new Map();
+        /** To undo it all when something fails, until the clones are back. */
+        this.before = new Map();
+        this.layersBefore = [];
         this.problems = { refused: new Set(), absent: new Set(), reset: new Set(), kept: new Set() };
         /** By the id of their names. They end with the run, and are never saved. */
         this.records = new Map();
@@ -123,18 +127,20 @@ export class States {
             this.begin();
             for (const target of this.originals()) {
                 for (const block of Object.values(target.blocks._blocks)) {
-                    if (block?.opcode === options.atFlag)
-                        this.putBack(this.preparedText(block.fields?.STATE?.value));
+                    if (block?.opcode === options.atFlag && !this.putBack(this.preparedText(block.fields?.STATE?.value)))
+                        return;
                 }
             }
         });
         // The green flag stops all, too.
         runtime.on('PROJECT_STOP_ALL', () => {
             this.pending.clear();
+            this.before.clear();
             this.records.clear();
         });
         runtime.on('RUNTIME_DISPOSED', () => {
             this.pending.clear();
+            this.before.clear();
             this.records.clear();
             this.names.clear();
         });
@@ -288,10 +294,12 @@ export class States {
     }
     begin() {
         this.pending.clear();
+        this.before.clear();
+        this.layersBefore = this.layers();
         this.problems = { refused: new Set(), absent: new Set(), reset: new Set(), kept: new Set() };
         this.lastProblem = '';
     }
-    /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
+    /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. False when it failed and all was undone. */
     putBack(text, without = this.options.texts().noState) {
         const texts = this.options.texts();
         const saved = readState(text);
@@ -308,45 +316,117 @@ export class States {
             for (const item of saved)
                 if (!found.has(item))
                     this.problems.absent.add(item.name);
-            for (const [target, item] of matched) {
-                for (const clone of this.clonesOf(target)) {
-                    this.runtime.disposeTarget(clone);
-                    this.runtime.stopForTarget(clone);
+            const done = this.attempt(() => {
+                for (const [target, item] of matched) {
+                    this.remember(target);
+                    this.pending.set(target, item);
+                    this.apply(target, target, item, item);
                 }
-                this.apply(target, target, item, item);
-                this.pending.set(target, item);
-            }
+            });
+            if (!done)
+                return false;
         }
         this.tell();
+        return true;
+    }
+    remember(target) {
+        if (this.before.has(target))
+            return;
+        this.before.set(target, {
+            values: Object.values(target.variables).flatMap((variable) => variable ? [[variable, variable.value]] : []),
+            looks: Object.fromEntries(LOOK_FIELDS.map((name) => [name, target[name]])), effects: { ...target.effects }, clones: this.clonesOf(target)
+        });
+    }
+    /** All or nothing: when something fails, also in another extension that is told of a new clone, everything is as it was. */
+    attempt(change) {
+        try {
+            change();
+            return true;
+        }
+        catch (error) {
+            console.error('Named Values could not put back a state.', error);
+            this.undo();
+            this.problems = { refused: new Set([this.options.texts().failed(error instanceof Error ? error.message : String(error))]), absent: new Set(), reset: new Set(), kept: new Set() };
+            this.tell();
+            return false;
+        }
+    }
+    undo() {
+        // What failed can fail again, and must not keep the rest from coming back.
+        const each = (steps) => {
+            for (const step of steps) {
+                try {
+                    step();
+                }
+                catch (error) {
+                    console.error('Named Values could not undo all of a state.', error);
+                }
+            }
+        };
+        for (const [target, { values, looks, effects, clones }] of this.before) {
+            const known = new Set([target, ...clones]);
+            // One that failed while it was made is only known to its sprite.
+            const made = new Set([...this.clonesOf(target), ...target.sprite.clones ?? []].filter((clone) => !known.has(clone)));
+            each([...made].map((clone) => () => this.runtime.targets.includes(clone) ? this.runtime.disposeTarget(clone) : clone.dispose?.()));
+            for (const [variable, value] of values) {
+                variable.value = value;
+                if (variable.type === 'list')
+                    variable._monitorUpToDate = false;
+            }
+            // Not with the methods, as one of these may be what failed.
+            Object.assign(target, looks);
+            Object.assign(target.effects, effects);
+            each([() => target.updateAllDrawableProperties?.(), () => this.runtime.ext_scratch3_sound?._syncEffectsForTarget?.(target),
+                () => this.runtime.requestTargetsUpdate?.(target)]);
+        }
+        each(this.layersBefore.filter((target) => this.runtime.targets.includes(target)).map((target) => () => target.goToFront()));
+        this.before.clear();
+        this.pending.clear();
     }
     /** The clones, and what is in front of what. */
     finish() {
         const orders = new Map();
         const clones = [];
-        const pending = [...this.pending];
-        this.pending.clear();
-        for (const [target, item] of pending) {
-            if (item.order !== undefined)
-                orders.set(target, item.order);
-            for (const body of item.clones ?? []) {
-                const clone = target.makeClone();
-                if (!clone)
-                    break;
-                this.runtime.addTarget(clone);
-                // The VM starts "when I start as a clone", which would set up what is about to come back.
-                this.runtime.stopForTarget(clone);
-                this.apply(clone, target, body, item);
-                if (body.order !== undefined)
-                    orders.set(clone, body.order);
-                clones.push(clone);
+        // These stay until all new ones are there, and then go. They do not count for the limit.
+        const old = [...this.before.values()].flatMap((before) => before.clones);
+        const done = this.attempt(() => {
+            this.runtime.changeCloneCounter?.(-old.length);
+            try {
+                for (const [target, item] of this.pending) {
+                    if (item.order !== undefined)
+                        orders.set(target, item.order);
+                    for (const body of target.isStage ? [] : item.clones ?? []) {
+                        const clone = target.makeClone();
+                        if (!clone)
+                            throw new Error(this.options.texts().tooMany);
+                        this.runtime.addTarget(clone);
+                        // The VM starts "when I start as a clone", which would set up what is about to come back.
+                        this.runtime.stopForTarget(clone);
+                        this.apply(clone, target, body, item);
+                        if (body.order !== undefined)
+                            orders.set(clone, body.order);
+                        clones.push(clone);
+                    }
+                }
             }
-        }
-        if (orders.size) {
-            const layers = this.layers().filter((target) => !orders.has(target));
-            for (const [target, order] of [...orders].sort(([, one], [, other]) => one - other))
-                layers.splice(order, 0, target);
-            for (const target of layers)
-                target.goToFront();
+            finally {
+                this.runtime.changeCloneCounter?.(old.length);
+            }
+            if (orders.size) {
+                const layers = this.layers().filter((target) => !orders.has(target) && !old.includes(target));
+                for (const [target, order] of [...orders].sort(([, one], [, other]) => one - other))
+                    layers.splice(order, 0, target);
+                for (const target of layers)
+                    target.goToFront();
+            }
+        });
+        if (!done)
+            return;
+        this.pending.clear();
+        this.before.clear();
+        for (const clone of old) {
+            this.runtime.disposeTarget(clone);
+            this.runtime.stopForTarget(clone);
         }
         this.tell();
         for (const clone of clones)

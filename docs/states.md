@@ -28,10 +28,11 @@ The author writes data of other extensions as text, and saves it next to the sta
 | Sprites not in the state | Stay as they are |
 | Marked variables | Stay. A clone that comes back has the value of the sprite itself |
 | A text that is not a state, a state of a newer version, too many clones | Change nothing. `problem with the last state` returns the reason |
+| Something fails on the way, also in another extension | Everything is as it was, and the reason is returned. The clones that were there go on, with their scripts. Several blocks for the green flag are undone together |
 | The state of a sprite that is not there | Is empty text. The same block returns the reason |
 | Values that cannot be saved: functions, objects of other extensions, objects that contain themselves | The variable is not in the state, and its name is returned |
 | Scripts of the stage and sprites themselves | Go on. The author decides what to stop |
-| Clones | Those of now are deleted, with their scripts, and made again. They start with `when I come back as a clone`, not with "when I start as a clone" |
+| Clones | New ones are made, and then those of now are deleted, with their scripts. The new ones start with `when I come back as a clone`, not with "when I start as a clone" |
 | Records while the project runs | One for each name. Recording again replaces it, and one that cannot be taken leaves the earlier one. They end with the green flag, when all stops, and when a project is loaded |
 | Going back to a name without a record | Changes nothing. The same block returns the reason |
 | Recording under the name of a prepared state | Records nothing. The same block returns the reason |
@@ -76,6 +77,8 @@ The author writes data of other extensions as text, and saves it next to the sta
 | `src/state-texts.ts` | The words |
 
 The VM has no event for a duplicated sprite, and follows a rename only in the menus of its own blocks. Both are found by comparing names at `BEFORE_EXECUTE`.
+
+Variables, looks and layers are remembered before a state is put back. The clones of now are deleted only when all new ones are there, and do not count for the limit until then.
 
 ## Reasons
 

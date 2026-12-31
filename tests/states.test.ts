@@ -143,8 +143,8 @@ it('brings back variables, looks, layers and clones, but not what is marked', ()
   const [back] = project.clones();
   expect([back!.x, back!.visible, back!.get('life'), cat.get('life')]).toEqual([50, false, 1, 3]);
   expect(project.layers).toEqual([dog, back, cat]);
-  // Only scripts of clones are stopped. The new one does not start as a clone, but as one that came back.
-  expect(project.log).toEqual([`stopped ${clone.id}`, 'stopped clone2', `cloned ${back!.id}`, `stopped ${back!.id}`, `x_whenCloneRestored ${back!.id}`]);
+  // Only scripts of clones are stopped, and only when the new ones are there. A new one does not start as a clone, but as one that came back.
+  expect(project.log).toEqual([`cloned ${back!.id}`, `stopped ${back!.id}`, `stopped ${clone.id}`, 'stopped clone2', `x_whenCloneRestored ${back!.id}`]);
   expect(states.lastProblem).toBe('');
 });
 
@@ -402,4 +402,70 @@ it('leaves a variable as it is when the state had no value for it', () => {
   stage.set('best', 500);
   states.restore(marked);
   expect(stage.get('best')).toBe(500);
+});
+
+it('leaves everything as it was when putting back a state fails', () => {
+  const {project, stage, cat, states} = game();
+  project.clone(cat, {x: 40});
+  project.clone(cat, {x: 41});
+  const text = states.capture('_project_');
+  for (const clone of project.clones()) project.disposeTarget(clone as unknown as StateTarget);
+  const bag = ['now'];
+  stage.set('score', 1);
+  stage.set('bag', bag);
+  stage.currentCostume = 1;
+  Object.assign(cat, {x: -5, direction: 10, size: 50, visible: false, currentCostume: 1, volume: 3, effects: {ghost: 9}});
+  const old = project.clone(cat, {x: 77});
+  project.layers = [old, cat];
+  const now = () => JSON.stringify([stage, cat, old].map(({variables, x, y, direction, size, visible, currentCostume, volume, effects}) =>
+    [Object.values(variables).map((variable) => variable!.value), x, y, direction, size, visible, currentCostume, volume, effects]));
+  const before = now();
+  const {length} = project.log;
+
+  const failures: [string, () => () => void][] = [
+    ['the sprite itself', () => {
+      cat.setEffect = () => { throw new Error('no effect'); };
+      return () => delete (cat as Partial<Target>).setEffect;
+    }],
+    ['the second clone', () => {
+      const add = project.addTarget.bind(project);
+      let count = 0;
+      project.addTarget = (target) => {
+        add(target);
+        if ((count += 1) === 2) throw new Error('no clone');
+      };
+      return () => void (project.addTarget = add);
+    }],
+    ['the layers', () => {
+      let count = 0;
+      const front = cat.goToFront.bind(cat);
+      cat.goToFront = () => {
+        if ((count += 1) === 1) throw new Error('no layer');
+        front();
+      };
+      return () => delete (cat as Partial<Target>).goToFront;
+    }]
+  ];
+  for (const [what, fail] of failures) {
+    const repair = fail();
+    states.restore(text);
+    repair();
+    expect(states.lastProblem, what).toMatch(/^Putting back the state failed, so everything is as it was: no /);
+    expect(now(), what).toBe(before);
+    expect(stage.get('bag'), what).toBe(bag);
+    expect([project.clones(), project.layers], what).toEqual([[old], [old, cat]]);
+  }
+  // The script of the clone that was there goes on, and no new one starts.
+  expect(project.log.slice(length).filter((line) => line === `stopped ${old.id}` || line.startsWith('x_whenCloneRestored'))).toEqual([]);
+
+  // The green flag still starts.
+  cat.setEffect = () => { throw new Error('no effect'); };
+  const state = project.prepare('start');
+  cat.blocks._blocks.flag = {opcode: 'x_restoreAtFlag', fields: {STATE: {value: state}}};
+  project.flag();
+  expect([project.log.at(-1), states.lastProblem.includes('no effect')]).toEqual(['flag', true]);
+  delete cat.blocks._blocks.flag;
+  delete (cat as Partial<Target>).setEffect;
+  states.restore(text);
+  expect([states.lastProblem, stage.get('score'), project.clones().map(({x}) => x)]).toEqual(['', 7, [40, 41]]);
 });

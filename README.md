@@ -204,7 +204,7 @@ Recording again replaces the record. Records end with the green flag or when all
 - The scripts of the stage and the sprites themselves go on. To continue from a scene, broadcast a message after going back, and use "stop other scripts in sprite" where it is received.
 - Variables that are not in the state become 0 or empty. `problem with the last state` tells which.
 - A variable whose value could not be saved, such as an object of another extension, stays as it is. The same block tells which.
-- A text that is not a state changes nothing.
+- A text that is not a state changes nothing. When putting back a state fails on the way, everything stays as it was.
 
 **Named data, too.** Data of [Structured Data](https://github.com/kubohiroya/turbowarp-structured-data) is not in a state. Keep `to JSON [bag]` in another scope variable and save it, and read it with `parse JSON […] as [bag]` when you load.
 
