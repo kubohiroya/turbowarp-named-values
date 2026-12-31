@@ -202,6 +202,7 @@ Recording again replaces the record. Records end with the green flag or when all
 
 - Clones that come back start with `when I come back as a clone`, not with "when I start as a clone". Without that block they do nothing. Event receivers that a clone made for itself, and its key of Clones, do not come back, so make them again there.
 - The scripts of the stage and the sprites themselves go on. To continue from a scene, broadcast a message after going back, and use "stop other scripts in sprite" where it is received.
+- `the last state worked?` tells whether it was put back, for example to start a new game when it was not. It is also true when only some of it did not match.
 - Variables that are not in the state become 0 or empty. `problem with the last state` tells which.
 - A variable whose value could not be saved, such as an object of another extension, stays as it is. The same block tells which.
 - A text that is not a state changes nothing. When putting back a state fails on the way, everything stays as it was.
@@ -384,6 +385,15 @@ Tells whether a state was recorded under the name since the project started.
 | Type | Boolean |
 | Opcode | `isRecorded` |
 | `STATE` | String, menu |
+
+### `the last state worked?`
+
+Tells whether the last state was taken, recorded or put back. It is also true when some of it did not match: `problem with the last state` then has the names. When it is false, nothing was changed. After the green flag it tells about all blocks that ran for the flag: one that failed makes it false.
+
+| Property | Value |
+|---|---|
+| Type | Boolean |
+| Opcode | `didLastState` |
 
 ### `problem with the last state`
 

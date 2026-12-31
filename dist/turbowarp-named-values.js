@@ -180,6 +180,13 @@ var block_definitions_default = {
 			} }
 		},
 		{
+			"opcode": "didLastState",
+			"blockType": "BOOLEAN",
+			"text": "the last state worked?",
+			"description": "Tells whether the last state was taken, recorded or put back. It is also true when some of it did not match: `problem with the last state` then has the names. When it is false, nothing was changed. After the green flag it tells about all blocks that ran for the flag: one that failed makes it false.",
+			"arguments": {}
+		},
+		{
 			"opcode": "lastStateProblem",
 			"blockType": "REPORTER",
 			"text": "problem with the last state",
@@ -826,6 +833,7 @@ var japaneseLabels = {
 	whenCloneRestored: "クローンが復元されたとき",
 	recordState: "[WHO] の状態を [STATE] に記録する",
 	isRecorded: "[STATE] が記録されている",
+	didLastState: "直前の状態の操作ができた",
 	lastStateProblem: "直前の状態の問題",
 	whenEvent: "イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで",
 	eventData: "届いたイベントの [PATH]",
@@ -1958,6 +1966,7 @@ var States = class {
 		this.runtime = runtime;
 		this.options = options;
 		this.lastProblem = "";
+		this.lastWorked = true;
 		this.names = /* @__PURE__ */ new Map();
 		this.pending = /* @__PURE__ */ new Map();
 		this.before = /* @__PURE__ */ new Map();
@@ -2037,6 +2046,7 @@ var States = class {
 		const chosen = this.chosen(who);
 		if (!chosen.length) {
 			this.lastProblem = texts.noSprite(who);
+			this.lastWorked = false;
 			return "";
 		}
 		const layers = this.layers();
@@ -2083,6 +2093,7 @@ var States = class {
 				...target.isStage ? {} : { clones: this.clonesOf(target).map((clone) => body(clone, target)) }
 			};
 		});
+		this.lastWorked = true;
 		this.lastProblem = unsaved.size ? texts.unsaved([...unsaved].join(", ")) : "";
 		return JSON.stringify({
 			kind: KIND,
@@ -2140,6 +2151,7 @@ var States = class {
 		const name = this.definition(menuValue);
 		if (name?.use !== "_record_") {
 			this.lastProblem = this.options.texts().noRecordName;
+			this.lastWorked = false;
 			return;
 		}
 		const text = this.capture(who);
@@ -2159,6 +2171,7 @@ var States = class {
 			kept: /* @__PURE__ */ new Set()
 		};
 		this.lastProblem = "";
+		this.lastWorked = true;
 	}
 	/** The stage and sprites themselves. Of two states with the same sprite, the later one counts. False when it failed and all was undone. */
 	putBack(text, without = this.options.texts().noState) {
@@ -2279,6 +2292,7 @@ var States = class {
 	tell() {
 		const texts = this.options.texts();
 		const { refused, absent, reset, kept } = this.problems;
+		this.lastWorked = !refused.size;
 		this.lastProblem = [
 			...refused,
 			...absent.size ? [texts.absent([...absent].join(", "))] : [],
@@ -2328,9 +2342,10 @@ var States = class {
 	/** What to tell about a prepared state: the names of what differs from now, and of sprites whose clones would do nothing. */
 	review({ use, value }) {
 		const saved = savedTargets(value);
-		const problem = this.lastProblem;
+		const [problem, worked] = [this.lastProblem, this.lastWorked];
 		const now = savedTargets(this.capture(use === "_project_" || use === "_stage_" ? use : this.spriteOf(value) ?? ""));
 		this.lastProblem = problem;
+		this.lastWorked = worked;
 		const matched = this.match(saved);
 		const content = (item) => item && JSON.stringify([item, ...item.clones ?? []].map((body) => inOrder(Object.fromEntries(Object.entries(body).filter(([key]) => ![
 			"ids",
@@ -4022,6 +4037,9 @@ var NamedValuesExtension = class {
 	}
 	isRecorded(args) {
 		return this.states.isRecorded(args.STATE);
+	}
+	didLastState() {
+		return this.states.lastWorked;
 	}
 	lastStateProblem() {
 		return this.states.lastProblem;

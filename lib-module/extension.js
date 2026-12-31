@@ -195,6 +195,9 @@ export class NamedValuesExtension {
     isRecorded(args) {
         return this.states.isRecorded(args.STATE);
     }
+    didLastState() {
+        return this.states.lastWorked;
+    }
     lastStateProblem() {
         return this.states.lastProblem;
     }

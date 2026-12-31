@@ -166,6 +166,11 @@
       ]
     },
     {
+      "opcode": "didLastState",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
       "opcode": "eventData",
       "blockType": "REPORTER",
       "arguments": [

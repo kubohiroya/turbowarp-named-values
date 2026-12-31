@@ -133,6 +133,8 @@ export declare class States {
     private readonly options;
     /** Why the last state was not taken or put back, or what of it did not match. */
     lastProblem: string;
+    /** False when nothing was taken or put back. What did not match is a problem, but the rest was done. */
+    lastWorked: boolean;
     private names;
     /** The clones of these sprites have yet to come back. */
     private readonly pending;

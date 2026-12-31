@@ -386,6 +386,32 @@ it('records a state under a name for any script, until the flag or a stop', () =
   expect(states.isRecorded(gate)).toBe(false);
 });
 
+it('tells apart what did not work and what only did not match', () => {
+  const {project, stage, states} = game();
+  const both = () => [states.lastWorked, states.lastProblem !== ''];
+  expect(both()).toEqual([true, false]);
+  const saved = states.capture('_project_');
+  states.restore('broken');
+  expect(both()).toEqual([false, true]);
+  // Looking at a state in the dialog is no use of one.
+  states.review({use: '_project_', value: saved});
+  expect(both()).toEqual([false, true]);
+  states.restore(saved);
+  expect(both()).toEqual([true, false]);
+  states.capture('Nobody');
+  expect(both()).toEqual([false, true]);
+  stage.set('score', {toString: null, run: () => 1});
+  states.capture('_project_');
+  expect(both()).toEqual([true, true]);
+  states.record('_project_', 'none:none');
+  expect(both()).toEqual([false, true]);
+  states.restore(JSON.stringify({kind: 'project-state', version: 1, targets: [{...JSON.parse(saved).targets[1], name: 'Gone', ids: {variables: {}, lists: {}}}]}));
+  expect(both()).toEqual([true, true]);
+  states.restorePrepared('none:none');
+  project.flag();
+  expect(both()).toEqual([true, false]);
+});
+
 it('leaves a variable as it is when the state had no value for it', () => {
   const {stage, cat, states} = game();
   class Other { public readonly a = 1; }
@@ -451,6 +477,7 @@ it('leaves everything as it was when putting back a state fails', () => {
     states.restore(text);
     repair();
     expect(states.lastProblem, what).toMatch(/^Putting back the state failed, so everything is as it was: no /);
+    expect(states.lastWorked, what).toBe(false);
     expect(now(), what).toBe(before);
     expect(stage.get('bag'), what).toBe(bag);
     expect([project.clones(), project.layers], what).toEqual([[old], [old, cat]]);
@@ -463,7 +490,7 @@ it('leaves everything as it was when putting back a state fails', () => {
   const state = project.prepare('start');
   cat.blocks._blocks.flag = {opcode: 'x_restoreAtFlag', fields: {STATE: {value: state}}};
   project.flag();
-  expect([project.log.at(-1), states.lastProblem.includes('no effect')]).toEqual(['flag', true]);
+  expect([project.log.at(-1), states.lastWorked, states.lastProblem.includes('no effect')]).toEqual(['flag', false, true]);
   delete cat.blocks._blocks.flag;
   delete (cat as Partial<Target>).setEffect;
   states.restore(text);
