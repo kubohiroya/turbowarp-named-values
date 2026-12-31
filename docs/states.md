@@ -15,7 +15,7 @@ The stage and each sprite are like a class whose objects can be saved. The stage
 | Variables and lists of Scratch | Variables marked "Leave out of states", cloud variables |
 | Position, direction, size, rotation style, visibility, dragging, layer | Where scripts are |
 | Costume or backdrop, effects, volume, tempo | Playing sounds, pitch, speech bubbles, pen, video, timer |
-| All clones of a sprite | Scope variables, waiting events, data of other extensions |
+| All clones of a sprite | Scope variables, waiting events, event receivers that a clone made, data of other extensions |
 
 The author writes data of other extensions as text, and saves it next to the state.
 

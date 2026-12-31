@@ -51,7 +51,7 @@ Space adds points, an item and a star, S saves, and L loads. The green flag star
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.8.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.8.1
 ```
 
 ## Quick start
@@ -200,7 +200,7 @@ Recording again replaces the record. Records end with the green flag or when all
 
 **What happens then.**
 
-- Clones that come back start with `when I come back as a clone`, not with "when I start as a clone". Without that block they do nothing.
+- Clones that come back start with `when I come back as a clone`, not with "when I start as a clone". Without that block they do nothing. Event receivers that a clone made for itself, and its key of Clones, do not come back, so make them again there.
 - The scripts of the stage and the sprites themselves go on. To continue from a scene, broadcast a message after going back, and use "stop other scripts in sprite" where it is received.
 - Variables that are not in the state become 0 or empty. `problem with the last state` tells which.
 - A variable whose value could not be saved, such as an object of another extension, stays as it is. The same block tells which.
