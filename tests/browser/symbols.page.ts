@@ -109,10 +109,13 @@ const project = {
     preparedStates: () => (vm.runtime.getTargetForStage().extensionStorage[ID]?.definitions ?? []).map(({id, name}: any) => `${id}:${name}`),
     marked: (sprite: string) => (named(sprite).extensionStorage?.[ID]?.transient ?? []).map((id: string) => named(sprite).variables[id].name),
     /** A block for the green flag, and one that takes the state of a sprite. */
-    stateScripts: (state: string, who: string) => {
+    stateScripts: async (state: string, who: string) => {
       const blockly = (globalThis as any).Blockly;
       blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml><block type="${ID}_restoreAtFlag" x="60" y="60"><field name="STATE">${state}</field></block>
         <block type="${ID}_captureState" x="60" y="160"><field name="WHO">${who}</field></block></xml>`), workspace);
+      // The workspace tells the VM of new blocks a moment later.
+      const arrived = () => Object.values<any>(vm.editingTarget.blocks._blocks).some(({opcode}) => opcode === `${ID}_captureState`);
+      while (!arrived()) await new Promise((resolve) => setTimeout(resolve));
     },
     statesShown: () => workspace.getAllBlocks().filter(({type}: any) => /_(restoreAtFlag|captureState)$/.test(type)).map((block: any) =>
       [(block.getField('STATE') ?? block.getField('WHO')).getText(), Boolean(block.previousConnection)]),
