@@ -54,6 +54,21 @@ A variable or function is not "a symbol that holds a value or blocks". All of th
 - Symbols that are only for another sprite are not offered.
 - Where the editor cannot show two levels, the menu has one, with items like `Scoreboard: scoreChanged`. What is saved is the same.
 
+### Words and icons
+
+The dialogs and the menu by owner have the same icon beside each word. The word is never left out. New screens should use `drawIcon` of `src/icons.ts` too, with the same pairs.
+
+| English | Japanese | Icon (`IconName`) |
+|---|---|---|
+| General | 一般 | Tag (`general`) |
+| Event | イベント | Flash (`event`) |
+| For all sprites | すべて | Several figures (`all`). In the menu by owner, other sprites have it too |
+| For this sprite only | このスプライトのみ | One figure (`sprite`) |
+| Stage | ステージ | Screen (`stage`) |
+| Not defined | 定義なし | Warning triangle (`missing`) |
+
+The one-level menu and the text on a block are the ordinary dropdown of the editor, so they have words only.
+
 ### The value in scripts
 
 - `symbol [SYMBOL]` returns the text `{"$symbol":"<unique id>"}`. It can be kept in variables and lists and compared with `=`.
@@ -169,6 +184,7 @@ Rules:
 | `src/definition-store.ts` | Saving, finding, checking names, renaming, deleting, uses, repair after duplication | Yes |
 | `src/definition-menu.ts` | Items by owner, and in one level | Yes |
 | `src/cascading-menu.ts` | The menu by owner on screen | Yes |
+| `src/icons.ts` | The icons of uses and scopes | Yes |
 | `src/definition-dialogs.ts` | The dialogs that make and manage | Yes (its texts are `SymbolTexts`) |
 | `src/symbols.ts` | The kind, the uses and the value of symbols | No |
 | `src/symbol-tools.ts` | Joins the parts, and decides when to repair and to draw again | No |

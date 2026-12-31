@@ -113,7 +113,7 @@ export class SymbolTools {
     const texts = this.texts();
     open({
       store: this.store, kind: SYMBOL_KIND, texts, document,
-      uses: [{value: GENERAL_USE, label: texts.general}, {value: EVENT_USE, label: texts.event}],
+      uses: [{value: GENERAL_USE, label: texts.general, icon: 'general'}, {value: EVENT_USE, label: texts.event, icon: 'event'}],
       owner: {id: target.id, isStage: target.isStage === true, name: target.getName?.() ?? ''}
     });
   }
@@ -124,7 +124,7 @@ export class SymbolTools {
       const known = this.store.fieldFor(opcode, field);
       const id = this.editedId();
       return known?.kind === SYMBOL_KIND && id !== undefined ?
-        menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts()) : undefined;
+        menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts(), (use) => use === EVENT_USE ? 'event' : 'general') : undefined;
     });
   }
 

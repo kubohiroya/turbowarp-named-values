@@ -1,3 +1,4 @@
+import { drawIcon } from './icons.js';
 const STYLE = `
 .kubohiroya-definitions{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;border:0;border-radius:8px;background:#fff;color:#2e3440;color-scheme:light;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)}
 .kubohiroya-definitions::backdrop{background:rgba(0,0,0,.45)}
@@ -10,14 +11,16 @@ const STYLE = `
 .kubohiroya-definitions input[type=text]{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
 .kubohiroya-definitions fieldset{margin:12px 0;padding:0;border:0}
 .kubohiroya-definitions legend{padding:0;font-weight:bold}
-.kubohiroya-definitions fieldset label{display:inline-block;margin-inline-end:18px;padding:4px 0}
+.kubohiroya-definitions .marked{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.kubohiroya-definitions .marked svg{flex:none}
+.kubohiroya-definitions fieldset label{display:inline-flex;align-items:center;gap:6px;margin-inline-end:18px;padding:4px 0}
 .kubohiroya-definitions menu{display:flex;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0}
 .kubohiroya-definitions button{padding:7px 14px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}
 .kubohiroya-definitions button.main{border-color:#9c4725;background:#9c4725;color:#fff}
 .kubohiroya-definitions ul{margin:0;padding:0;list-style:none}
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
-.kubohiroya-definitions li small{display:block;color:#5b6472}
+.kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
 .kubohiroya-definitions li button{padding:4px 10px}`;
 function make(document, tag, set = {}, ...children) {
     const element = document.createElement(tag);
@@ -47,6 +50,8 @@ class Dialog {
     }
     close() {
         this.element.close();
+        // The event comes later, when another dialog may be open.
+        this.element.remove();
     }
 }
 export function openMakeDialog(options, onMade) {
@@ -54,7 +59,7 @@ export function openMakeDialog(options, onMade) {
     const dialog = new Dialog(document);
     const use = radios(document, texts.use, 'use', uses);
     const scope = radios(document, texts.scope, 'scope', [
-        { value: 'global', label: texts.everySprite }, { value: 'sprite', label: texts.onlyThisSprite }
+        scopeChoice('global', texts), scopeChoice('sprite', texts)
     ]);
     const extra = [
         use.element,
@@ -73,7 +78,7 @@ export function openManageDialog(options) {
     const { store, kind, texts, uses, document } = options;
     const dialog = new Dialog(document);
     const button = (text, onclick) => make(document, 'button', { type: 'button', onclick }, text);
-    const row = (name, detail, ...buttons) => make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {}, detail)), ...buttons);
+    const row = (name, detail, ...buttons) => make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {}, ...detail)), ...buttons);
     const showList = () => {
         const groups = new Map();
         for (const definition of store.all().filter((item) => item.kind === kind)) {
@@ -81,15 +86,15 @@ export function openManageDialog(options) {
             const group = groups.get(ownerId) ?? { title: ownerName ?? texts.stage, rows: [] };
             groups.set(ownerId, group);
             group.rows.push(row(name, [
-                uses.find(({ value }) => value === use)?.label ?? use,
-                texts.scopeOf(scope === 'global' ? texts.everySprite : texts.onlyThisSprite),
-                texts.uses(store.placesOf(id).length)
-            ].join(' / '), button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+                marked(document, uses.find(({ value }) => value === use) ?? { label: use, icon: 'general' }),
+                marked(document, { ...scopeChoice(scope, texts), label: texts.scopeOf(scopeChoice(scope, texts).label) }),
+                make(document, 'span', {}, texts.uses(store.placesOf(id).length))
+            ], button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
         }
         const sections = [...groups.values()].flatMap(({ title, rows }) => [make(document, 'h3', {}, title), make(document, 'ul', {}, ...rows)]);
         const missing = store.missing().filter((lost) => lost.kind === kind);
         if (missing.length) {
-            sections.push(make(document, 'h3', {}, texts.missingGroup), note(document, texts.missingNote), make(document, 'ul', {}, ...missing.map((lost) => row(lost.name, texts.uses(lost.places.length), button(texts.restore, () => {
+            sections.push(make(document, 'h3', {}, texts.missingGroup), note(document, texts.missingNote), make(document, 'ul', {}, ...missing.map((lost) => row(lost.name, [texts.uses(lost.places.length)], button(texts.restore, () => {
                 store.restore(lost.id);
                 showList();
             })))));
@@ -136,10 +141,14 @@ function nameForm(dialog, { store, kind, texts, owner, document }, title, initia
     input.select();
 }
 const note = (document, text) => make(document, 'p', { className: 'note' }, text);
+const scopeChoice = (scope, texts) => scope === 'global' ?
+    { value: scope, label: texts.everySprite, icon: 'all' } : { value: scope, label: texts.onlyThisSprite, icon: 'sprite' };
+/** Words with their picture, kept on one line. */
+const marked = (document, { label, icon }) => make(document, 'span', { className: 'marked' }, drawIcon(document, icon), label);
 function radios(document, label, name, choices) {
     const inputs = choices.map(({ value }, index) => make(document, 'input', { type: 'radio', name, value, checked: index === 0 }));
     return {
-        element: make(document, 'fieldset', {}, make(document, 'legend', {}, label), ...inputs.map((input, index) => make(document, 'label', {}, input, ` ${choices[index].label}`))),
+        element: make(document, 'fieldset', {}, make(document, 'legend', {}, label), ...inputs.map((input, index) => make(document, 'label', {}, input, marked(document, choices[index])))),
         value: () => inputs.find((input) => input.checked).value
     };
 }

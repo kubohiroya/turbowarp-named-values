@@ -1,8 +1,11 @@
 import {menuValue, readMenuValue, type DefinitionStore, type OwnedDefinition} from './definition-store.js';
+import type {IconName} from './icons.js';
 
 export interface MenuItem {text: string; value: string}
 /** The definitions of one owner, or those only for the edited sprite. */
-export interface MenuGroup {text: string; items: MenuItem[]}
+export interface MenuGroup {text: string; icon: IconName; items: (MenuItem & {icon?: IconName | undefined})[]}
+/** The picture for a use of a kind. */
+export type UseIcon = (use: string) => IconName | undefined;
 export interface MenuTexts {
   stage: string;
   onlyThisSprite: string;
@@ -15,16 +18,21 @@ export interface MenuTexts {
  * What a menu offers in a sprite, by owner: first the ones only for this sprite, then the global ones of the stage and
  * of each sprite that has any. `text` is the short name; the menu shows it under that of its owner.
  */
-export function menuGroups(store: DefinitionStore, targetId: string, kind: string, use: string | undefined, texts: MenuTexts): MenuGroup[] {
+export function menuGroups(
+  store: DefinitionStore, targetId: string, kind: string, use: string | undefined, texts: MenuTexts, useIcon?: UseIcon
+): MenuGroup[] {
   const visible = store.visibleTo(targetId, kind, use);
-  const item = (definition: OwnedDefinition) => ({text: definition.name, value: menuValue(definition)});
-  const groups: MenuGroup[] = [{text: texts.onlyThisSprite, items: visible.filter(({scope}) => scope === 'sprite').map(item)}];
+  const item = (definition: OwnedDefinition) => ({
+    text: definition.name, value: menuValue(definition), icon: useIcon?.(definition.use)
+  });
+  const groups: MenuGroup[] = [{text: texts.onlyThisSprite, icon: 'sprite', items: visible.filter(({scope}) => scope === 'sprite').map(item)}];
   const owners = new Map<string, MenuGroup>();
   for (const definition of visible) {
     if (definition.scope === 'sprite') continue;
     let group = owners.get(definition.ownerId);
     if (!group) {
-      group = {text: definition.ownerName ?? texts.stage, items: []};
+      group = definition.ownerName === undefined ? {text: texts.stage, icon: 'stage', items: []} :
+        {text: definition.ownerName, icon: 'all', items: []};
       owners.set(definition.ownerId, group);
       groups.push(group);
     }
@@ -33,7 +41,7 @@ export function menuGroups(store: DefinitionStore, targetId: string, kind: strin
   // Listed so that the block tells which one it is about, and keeps it.
   const missing = store.missing().filter((lost) =>
     lost.kind === kind && (use === undefined || lost.use === use) && lost.places.some((place) => place.targetId === targetId));
-  groups.push({text: texts.missingGroup, items: missing.flatMap((lost) =>
+  groups.push({text: texts.missingGroup, icon: 'missing', items: missing.flatMap((lost) =>
     store.savedValues(lost).map((value) => ({text: texts.missing(readMenuValue(value)!.name), value})))});
   return groups.filter(({items}) => items.length > 0);
 }

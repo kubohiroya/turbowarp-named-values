@@ -526,16 +526,57 @@ var japaneseDefaults = {
 	holdList: { LIST: "リスト" },
 	isChoice: { VALUE: "北" }
 };
+// src/icons.ts
+/** Drawn in a box of 16 by 16, in the colour of the text beside it. */
+var PATHS = {
+	general: { d: "M2.5 2.5h5l6 6-5 5-6-6zM5.4 5.4h.01" },
+	event: {
+		d: "M9.2 1.5 3.5 9h3.7l-.9 5.5L12.5 7H8.6z",
+		filled: true
+	},
+	all: { d: "M6 7.5a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6M1.7 13.2c0-2.6 1.8-4 4.3-4s4.3 1.4 4.3 4M10.4 3.1a2.3 2.3 0 0 1 0 4.2M11.7 9.5c1.6.5 2.6 1.8 2.6 3.7" },
+	sprite: { d: "M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M3.3 13.5c0-2.8 1.9-4.2 4.7-4.2s4.7 1.4 4.7 4.2" },
+	stage: { d: "M2 3h12v8H2zM5.5 13.7h5M8 11v2.7" },
+	missing: { d: "M8 2.2 14.3 13.3H1.7zM8 6.3v3.4M8 11.6h.01" }
+};
+var SVG = "http://www.w3.org/2000/svg";
+function drawIcon(document, name) {
+	const { d, filled } = PATHS[name];
+	const svg = document.createElementNS(SVG, "svg");
+	const path = document.createElementNS(SVG, "path");
+	const set = (element, attributes) => {
+		for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+	};
+	set(svg, {
+		viewBox: "0 0 16 16",
+		width: "16",
+		height: "16",
+		"aria-hidden": "true",
+		"data-icon": name
+	});
+	set(path, {
+		d,
+		fill: filled ? "currentColor" : "none",
+		stroke: "currentColor",
+		"stroke-width": "1.5",
+		"stroke-linecap": "round",
+		"stroke-linejoin": "round"
+	});
+	svg.append(path);
+	return svg;
+}
 // src/cascading-menu.ts
 var STYLE$1 = `
 .kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
 .kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
 .kubohiroya-cascade ul+ul{border-inline-start:1px solid rgba(255,255,255,.4)}
-.kubohiroya-cascade li{padding:7px 12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;outline:none}
-.kubohiroya-cascade li[aria-expanded]{display:flex;justify-content:space-between}
+.kubohiroya-cascade li{padding:7px 12px;cursor:pointer;white-space:nowrap;border-radius:4px;outline:none}
+.kubohiroya-cascade li{display:flex;align-items:center;gap:7px}
+.kubohiroya-cascade li span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.kubohiroya-cascade svg{flex:none}
 .kubohiroya-cascade li[aria-expanded]::after{content:"\\25B8";padding-inline-start:10px;opacity:.8}
 .kubohiroya-cascade li[aria-expanded=true],.kubohiroya-cascade li[aria-checked]:hover,.kubohiroya-cascade li[aria-checked]:focus{background:rgba(0,0,0,.22)}
-.kubohiroya-cascade li[aria-checked]::before{content:"";display:inline-block;width:16px}
+.kubohiroya-cascade li[aria-checked]::before{content:"";width:12px}
 .kubohiroya-cascade li[aria-checked=true]::before{content:"\\2713"}`;
 /**
 * Opens the menus that hold definitions by owner: the owners on one side, and beside them what the chosen one
@@ -580,14 +621,14 @@ function open(field, block, anchor, groups, { DropDownDiv, Events }) {
 		Events?.setGroup(false);
 	};
 	const ownerRows = groups.map((group) => {
-		const row = add(owners, group.text, "aria-expanded");
+		const row = add(owners, group.text, "aria-expanded", group.icon);
 		const show = () => {
 			if (row.getAttribute("aria-expanded") === "true") return;
 			for (const other of ownerRows) other.setAttribute("aria-expanded", String(other === row));
 			items.replaceChildren();
 			items.setAttribute("aria-label", group.text);
-			for (const { text, value } of group.items) {
-				const item = add(items, text, "aria-checked");
+			for (const { text, value, icon } of group.items) {
+				const item = add(items, text, "aria-checked", icon);
 				item.setAttribute("role", "menuitemradio");
 				item.setAttribute("aria-checked", String(value === current));
 				item.addEventListener("click", () => choose(value));
@@ -645,9 +686,12 @@ function list(document, menu) {
 	menu.append(element);
 	return element;
 }
-function add(parent, text, state) {
+function add(parent, text, state, icon) {
 	const row = parent.ownerDocument.createElement("li");
-	row.textContent = text;
+	const label = parent.ownerDocument.createElement("span");
+	label.textContent = text;
+	if (icon) row.append(drawIcon(parent.ownerDocument, icon));
+	row.append(label);
 	row.title = text;
 	row.tabIndex = -1;
 	row.setAttribute("role", "menuitem");
@@ -668,14 +712,16 @@ var STYLE = `
 .kubohiroya-definitions input[type=text]{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
 .kubohiroya-definitions fieldset{margin:12px 0;padding:0;border:0}
 .kubohiroya-definitions legend{padding:0;font-weight:bold}
-.kubohiroya-definitions fieldset label{display:inline-block;margin-inline-end:18px;padding:4px 0}
+.kubohiroya-definitions .marked{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.kubohiroya-definitions .marked svg{flex:none}
+.kubohiroya-definitions fieldset label{display:inline-flex;align-items:center;gap:6px;margin-inline-end:18px;padding:4px 0}
 .kubohiroya-definitions menu{display:flex;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0}
 .kubohiroya-definitions button{padding:7px 14px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}
 .kubohiroya-definitions button.main{border-color:#9c4725;background:#9c4725;color:#fff}
 .kubohiroya-definitions ul{margin:0;padding:0;list-style:none}
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
-.kubohiroya-definitions li small{display:block;color:#5b6472}
+.kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
 .kubohiroya-definitions li button{padding:4px 10px}`;
 function make(document, tag, set = {}, ...children) {
 	const element = document.createElement(tag);
@@ -706,19 +752,14 @@ var Dialog = class {
 	}
 	close() {
 		this.element.close();
+		this.element.remove();
 	}
 };
 function openMakeDialog(options, onMade) {
 	const { store, kind, texts, uses, owner, document } = options;
 	const dialog = new Dialog(document);
 	const use = radios(document, texts.use, "use", uses);
-	const scope = radios(document, texts.scope, "scope", [{
-		value: "global",
-		label: texts.everySprite
-	}, {
-		value: "sprite",
-		label: texts.onlyThisSprite
-	}]);
+	const scope = radios(document, texts.scope, "scope", [scopeChoice("global", texts), scopeChoice("sprite", texts)]);
 	const extra = [
 		use.element,
 		...owner.isStage ? [note(document, texts.stageScope)] : [scope.element, note(document, texts.scopeFixed)],
@@ -742,7 +783,7 @@ function openManageDialog(options) {
 		type: "button",
 		onclick
 	}, text);
-	const row = (name, detail, ...buttons) => make(document, "li", {}, make(document, "span", {}, name, make(document, "small", {}, detail)), ...buttons);
+	const row = (name, detail, ...buttons) => make(document, "li", {}, make(document, "span", {}, name, make(document, "small", {}, ...detail)), ...buttons);
 	const showList = () => {
 		const groups = /* @__PURE__ */ new Map();
 		for (const definition of store.all().filter((item) => item.kind === kind)) {
@@ -753,14 +794,20 @@ function openManageDialog(options) {
 			};
 			groups.set(ownerId, group);
 			group.rows.push(row(name, [
-				uses.find(({ value }) => value === use)?.label ?? use,
-				texts.scopeOf(scope === "global" ? texts.everySprite : texts.onlyThisSprite),
-				texts.uses(store.placesOf(id).length)
-			].join(" / "), button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+				marked(document, uses.find(({ value }) => value === use) ?? {
+					label: use,
+					icon: "general"
+				}),
+				marked(document, {
+					...scopeChoice(scope, texts),
+					label: texts.scopeOf(scopeChoice(scope, texts).label)
+				}),
+				make(document, "span", {}, texts.uses(store.placesOf(id).length))
+			], button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
 		}
 		const sections = [...groups.values()].flatMap(({ title, rows }) => [make(document, "h3", {}, title), make(document, "ul", {}, ...rows)]);
 		const missing = store.missing().filter((lost) => lost.kind === kind);
-		if (missing.length) sections.push(make(document, "h3", {}, texts.missingGroup), note(document, texts.missingNote), make(document, "ul", {}, ...missing.map((lost) => row(lost.name, texts.uses(lost.places.length), button(texts.restore, () => {
+		if (missing.length) sections.push(make(document, "h3", {}, texts.missingGroup), note(document, texts.missingNote), make(document, "ul", {}, ...missing.map((lost) => row(lost.name, [texts.uses(lost.places.length)], button(texts.restore, () => {
 			store.restore(lost.id);
 			showList();
 		})))));
@@ -824,6 +871,17 @@ function nameForm(dialog, { store, kind, texts, owner, document }, title, initia
 	input.select();
 }
 var note = (document, text) => make(document, "p", { className: "note" }, text);
+var scopeChoice = (scope, texts) => scope === "global" ? {
+	value: scope,
+	label: texts.everySprite,
+	icon: "all"
+} : {
+	value: scope,
+	label: texts.onlyThisSprite,
+	icon: "sprite"
+};
+/** Words with their picture, kept on one line. */
+var marked = (document, { label, icon }) => make(document, "span", { className: "marked" }, drawIcon(document, icon), label);
 function radios(document, label, name, choices) {
 	const inputs = choices.map(({ value }, index) => make(document, "input", {
 		type: "radio",
@@ -832,7 +890,7 @@ function radios(document, label, name, choices) {
 		checked: index === 0
 	}));
 	return {
-		element: make(document, "fieldset", {}, make(document, "legend", {}, label), ...inputs.map((input, index) => make(document, "label", {}, input, ` ${choices[index].label}`))),
+		element: make(document, "fieldset", {}, make(document, "legend", {}, label), ...inputs.map((input, index) => make(document, "label", {}, input, marked(document, choices[index])))),
 		value: () => inputs.find((input) => input.checked).value
 	};
 }
@@ -1226,14 +1284,16 @@ var DefinitionStore = class {
 * What a menu offers in a sprite, by owner: first the ones only for this sprite, then the global ones of the stage and
 * of each sprite that has any. `text` is the short name; the menu shows it under that of its owner.
 */
-function menuGroups(store, targetId, kind, use, texts) {
+function menuGroups(store, targetId, kind, use, texts, useIcon) {
 	const visible = store.visibleTo(targetId, kind, use);
 	const item = (definition) => ({
 		text: definition.name,
-		value: menuValue(definition)
+		value: menuValue(definition),
+		icon: useIcon?.(definition.use)
 	});
 	const groups = [{
 		text: texts.onlyThisSprite,
+		icon: "sprite",
 		items: visible.filter(({ scope }) => scope === "sprite").map(item)
 	}];
 	const owners = /* @__PURE__ */ new Map();
@@ -1241,8 +1301,13 @@ function menuGroups(store, targetId, kind, use, texts) {
 		if (definition.scope === "sprite") continue;
 		let group = owners.get(definition.ownerId);
 		if (!group) {
-			group = {
-				text: definition.ownerName ?? texts.stage,
+			group = definition.ownerName === void 0 ? {
+				text: texts.stage,
+				icon: "stage",
+				items: []
+			} : {
+				text: definition.ownerName,
+				icon: "all",
 				items: []
 			};
 			owners.set(definition.ownerId, group);
@@ -1253,6 +1318,7 @@ function menuGroups(store, targetId, kind, use, texts) {
 	const missing = store.missing().filter((lost) => lost.kind === kind && (use === void 0 || lost.use === use) && lost.places.some((place) => place.targetId === targetId));
 	groups.push({
 		text: texts.missingGroup,
+		icon: "missing",
 		items: missing.flatMap((lost) => store.savedValues(lost).map((value) => ({
 			text: texts.missing(readMenuValue(value).name),
 			value
@@ -1474,10 +1540,12 @@ var SymbolTools = class {
 			document,
 			uses: [{
 				value: GENERAL_USE,
-				label: texts.general
+				label: texts.general,
+				icon: "general"
 			}, {
 				value: EVENT_USE,
-				label: texts.event
+				label: texts.event,
+				icon: "event"
 			}],
 			owner: {
 				id: target.id,
@@ -1491,7 +1559,7 @@ var SymbolTools = class {
 		installCascadingMenus(blockly, (opcode, field) => {
 			const known = this.store.fieldFor(opcode, field);
 			const id = this.editedId();
-			return known?.kind === "symbol" && id !== void 0 ? menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts()) : void 0;
+			return known?.kind === "symbol" && id !== void 0 ? menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts(), (use) => use === "event" ? "event" : "general") : void 0;
 		});
 	}
 	step() {

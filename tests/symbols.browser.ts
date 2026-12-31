@@ -65,6 +65,9 @@ test('symbols are made in a dialog and chosen by their owner', () => editor(asyn
   await dialog.getByRole('textbox').fill('scoreChanged');
   await dialog.getByRole('button', {name: 'OK'}).click();
   await expect(dialog.getByRole('alert')).toContainText('もう定義されています');
+  const icons = (within: Page | typeof dialog, selector: string) =>
+    within.locator(`${selector} svg`).evaluateAll((all) => all.map((icon) => icon.getAttribute('data-icon')));
+  assert.deepEqual(await icons(dialog, 'fieldset'), ['general', 'event', 'all', 'sprite']);
   await shoot(page, 'dialog');
   await dialog.getByRole('button', {name: 'キャンセル'}).click();
   // The same name in another sprite is another symbol.
@@ -89,6 +92,7 @@ test('symbols are made in a dialog and chosen by their owner', () => editor(asyn
     await owners.filter({hasText: '得点板'}).hover();
     const items = page.locator('.kubohiroya-cascade ul').last().locator('li');
     await expect(items).toHaveText(['scoreChanged']);
+    assert.deepEqual(await icons(page, '.kubohiroya-cascade'), ['sprite', 'stage', 'all', 'event']);
     if (index === 0) {
       // Wait for the opening animation, for the picture.
       await page.waitForTimeout(400);
@@ -111,7 +115,7 @@ test('symbols are made in a dialog and chosen by their owner', () => editor(asyn
   // Renaming the symbol and the sprite changes what is shown, and no reference.
   await call('press', 'manageSymbols');
   await shoot(page, 'manage');
-  await expect(dialog.getByRole('listitem').filter({hasText: 'イベント'})).toContainText('イベント / 範囲：すべて / 2個のブロックで使用');
+  await expect(dialog.getByRole('listitem').filter({hasText: 'イベント'})).toContainText('イベント範囲：すべて2個のブロックで使用');
   await dialog.getByRole('listitem').filter({hasText: 'イベント'}).getByRole('button', {name: '名前を変える'}).click();
   await dialog.getByRole('textbox').fill('changed');
   await dialog.getByRole('button', {name: 'OK'}).click();

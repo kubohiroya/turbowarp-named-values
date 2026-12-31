@@ -1,12 +1,14 @@
 import type {DefinitionScope, DefinitionStore, DefinitionUse, OwnedDefinition} from './definition-store.js';
+import {drawIcon, type IconName} from './icons.js';
 import type {SymbolTexts} from './symbol-texts.js';
 
+export interface Choice {value: string; label: string; icon: IconName}
 export interface DialogOptions {
   store: DefinitionStore;
   kind: string;
   texts: SymbolTexts;
   /** The uses to choose from, and their labels. The first is chosen at the start. */
-  uses: readonly {value: string; label: string}[];
+  uses: readonly Choice[];
   /** The sprite or stage that is edited. */
   owner: {id: string; isStage: boolean; name: string};
   document: Document;
@@ -24,14 +26,16 @@ const STYLE = `
 .kubohiroya-definitions input[type=text]{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
 .kubohiroya-definitions fieldset{margin:12px 0;padding:0;border:0}
 .kubohiroya-definitions legend{padding:0;font-weight:bold}
-.kubohiroya-definitions fieldset label{display:inline-block;margin-inline-end:18px;padding:4px 0}
+.kubohiroya-definitions .marked{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.kubohiroya-definitions .marked svg{flex:none}
+.kubohiroya-definitions fieldset label{display:inline-flex;align-items:center;gap:6px;margin-inline-end:18px;padding:4px 0}
 .kubohiroya-definitions menu{display:flex;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0}
 .kubohiroya-definitions button{padding:7px 14px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}
 .kubohiroya-definitions button.main{border-color:#9c4725;background:#9c4725;color:#fff}
 .kubohiroya-definitions ul{margin:0;padding:0;list-style:none}
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
-.kubohiroya-definitions li small{display:block;color:#5b6472}
+.kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
 .kubohiroya-definitions li button{padding:4px 10px}`;
 
 type Child = Node | string;
@@ -70,6 +74,8 @@ class Dialog {
 
   public close(): void {
     this.element.close();
+    // The event comes later, when another dialog may be open.
+    this.element.remove();
   }
 }
 
@@ -78,7 +84,7 @@ export function openMakeDialog(options: DialogOptions, onMade: (definition: Owne
   const dialog = new Dialog(document);
   const use = radios(document, texts.use, 'use', uses);
   const scope = radios(document, texts.scope, 'scope', [
-    {value: 'global', label: texts.everySprite}, {value: 'sprite', label: texts.onlyThisSprite}
+    scopeChoice('global', texts), scopeChoice('sprite', texts)
   ]);
   const extra = [
     use.element,
@@ -98,8 +104,8 @@ export function openManageDialog(options: DialogOptions): void {
   const {store, kind, texts, uses, document} = options;
   const dialog = new Dialog(document);
   const button = (text: string, onclick: () => void) => make(document, 'button', {type: 'button', onclick}, text);
-  const row = (name: string, detail: string, ...buttons: HTMLElement[]) =>
-    make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {}, detail)), ...buttons);
+  const row = (name: string, detail: Child[], ...buttons: HTMLElement[]) =>
+    make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {}, ...detail)), ...buttons);
 
   const showList = () => {
     const groups = new Map<string, {title: string; rows: HTMLElement[]}>();
@@ -108,17 +114,17 @@ export function openManageDialog(options: DialogOptions): void {
       const group = groups.get(ownerId) ?? {title: ownerName ?? texts.stage, rows: []};
       groups.set(ownerId, group);
       group.rows.push(row(name, [
-        uses.find(({value}) => value === use)?.label ?? use,
-        texts.scopeOf(scope === 'global' ? texts.everySprite : texts.onlyThisSprite),
-        texts.uses(store.placesOf(id).length)
-      ].join(' / '), button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+        marked(document, uses.find(({value}) => value === use) ?? {label: use, icon: 'general'}),
+        marked(document, {...scopeChoice(scope, texts), label: texts.scopeOf(scopeChoice(scope, texts).label)}),
+        make(document, 'span', {}, texts.uses(store.placesOf(id).length))
+      ], button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
     }
     const sections: Child[] = [...groups.values()].flatMap(({title, rows}) =>
       [make(document, 'h3', {}, title), make(document, 'ul', {}, ...rows)]);
     const missing = store.missing().filter((lost) => lost.kind === kind);
     if (missing.length) {
       sections.push(make(document, 'h3', {}, texts.missingGroup), note(document, texts.missingNote),
-        make(document, 'ul', {}, ...missing.map((lost: DefinitionUse) => row(lost.name, texts.uses(lost.places.length),
+        make(document, 'ul', {}, ...missing.map((lost: DefinitionUse) => row(lost.name, [texts.uses(lost.places.length)],
           button(texts.restore, () => {
             store.restore(lost.id);
             showList();
@@ -177,11 +183,18 @@ function nameForm(
 
 const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
 
-function radios(document: Document, label: string, name: string, choices: readonly {value: string; label: string}[]) {
+const scopeChoice = (scope: DefinitionScope, texts: SymbolTexts): Choice => scope === 'global' ?
+  {value: scope, label: texts.everySprite, icon: 'all'} : {value: scope, label: texts.onlyThisSprite, icon: 'sprite'};
+
+/** Words with their picture, kept on one line. */
+const marked = (document: Document, {label, icon}: Omit<Choice, 'value'>) =>
+  make(document, 'span', {className: 'marked'}, drawIcon(document, icon), label);
+
+function radios(document: Document, label: string, name: string, choices: readonly Choice[]) {
   const inputs = choices.map(({value}, index) => make(document, 'input', {type: 'radio', name, value, checked: index === 0}));
   return {
     element: make(document, 'fieldset', {}, make(document, 'legend', {}, label),
-      ...inputs.map((input, index) => make(document, 'label', {}, input, ` ${choices[index]!.label}`))),
+      ...inputs.map((input, index) => make(document, 'label', {}, input, marked(document, choices[index]!)))),
     value: () => inputs.find((input) => input.checked)!.value
   };
 }

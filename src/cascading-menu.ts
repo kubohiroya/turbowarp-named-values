@@ -1,4 +1,5 @@
 import type {MenuGroup} from './definition-menu.js';
+import {drawIcon, type IconName} from './icons.js';
 
 /** The part of ScratchBlocks this uses. The names are those that ScratchBlocks itself uses for its own menus. */
 interface FieldLike {
@@ -44,11 +45,13 @@ const STYLE = `
 .kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
 .kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
 .kubohiroya-cascade ul+ul{border-inline-start:1px solid rgba(255,255,255,.4)}
-.kubohiroya-cascade li{padding:7px 12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;outline:none}
-.kubohiroya-cascade li[aria-expanded]{display:flex;justify-content:space-between}
+.kubohiroya-cascade li{padding:7px 12px;cursor:pointer;white-space:nowrap;border-radius:4px;outline:none}
+.kubohiroya-cascade li{display:flex;align-items:center;gap:7px}
+.kubohiroya-cascade li span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.kubohiroya-cascade svg{flex:none}
 .kubohiroya-cascade li[aria-expanded]::after{content:"\\25B8";padding-inline-start:10px;opacity:.8}
 .kubohiroya-cascade li[aria-expanded=true],.kubohiroya-cascade li[aria-checked]:hover,.kubohiroya-cascade li[aria-checked]:focus{background:rgba(0,0,0,.22)}
-.kubohiroya-cascade li[aria-checked]::before{content:"";display:inline-block;width:16px}
+.kubohiroya-cascade li[aria-checked]::before{content:"";width:12px}
 .kubohiroya-cascade li[aria-checked=true]::before{content:"\\2713"}`;
 
 /**
@@ -97,14 +100,14 @@ function open(field: FieldLike, block: BlockLike, anchor: Element, groups: MenuG
     Events?.setGroup(false);
   };
   const ownerRows = groups.map((group) => {
-    const row = add(owners, group.text, 'aria-expanded');
+    const row = add(owners, group.text, 'aria-expanded', group.icon);
     const show = () => {
       if (row.getAttribute('aria-expanded') === 'true') return;
       for (const other of ownerRows) other.setAttribute('aria-expanded', String(other === row));
       items.replaceChildren();
       items.setAttribute('aria-label', group.text);
-      for (const {text, value} of group.items) {
-        const item = add(items, text, 'aria-checked');
+      for (const {text, value, icon} of group.items) {
+        const item = add(items, text, 'aria-checked', icon);
         item.setAttribute('role', 'menuitemradio');
         item.setAttribute('aria-checked', String(value === current));
         item.addEventListener('click', () => choose(value));
@@ -163,9 +166,12 @@ function list(document: Document, menu: HTMLElement): HTMLUListElement {
   return element;
 }
 
-function add(parent: HTMLElement, text: string, state: string): HTMLLIElement {
+function add(parent: HTMLElement, text: string, state: string, icon: IconName | undefined): HTMLLIElement {
   const row = parent.ownerDocument.createElement('li');
-  row.textContent = text;
+  const label = parent.ownerDocument.createElement('span');
+  label.textContent = text;
+  if (icon) row.append(drawIcon(parent.ownerDocument, icon));
+  row.append(label);
   row.title = text;
   row.tabIndex = -1;
   row.setAttribute('role', 'menuitem');
