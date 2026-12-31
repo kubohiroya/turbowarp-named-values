@@ -24,6 +24,7 @@ export interface ScratchApi {
             id: string;
         } | null;
         refreshWorkspace?(): void;
+        on?(event: string, listener: () => void): unknown;
     };
     /** Only in an editor. */
     gui?: {

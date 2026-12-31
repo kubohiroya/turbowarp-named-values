@@ -8,6 +8,9 @@ import { DefinitionTools } from './definition-tools.js';
 import { installScopeBlocks, scopeTexts, scopeXml } from './scope-editor.js';
 import { Events } from './events.js';
 import { installReceiverShape, RECEIVER_SHAPE } from './event-shape.js';
+import { InitialValueEditor } from './initial-value-editor.js';
+import { initialValueTexts } from './initial-value-texts.js';
+import { InitialValues } from './initial-values.js';
 import { closuresOf, offerScopes } from './scopes-port.js';
 import { Scopes } from './scopes.js';
 import { EVENT_USE, SYMBOL_KIND } from './symbols.js';
@@ -42,10 +45,14 @@ export class NamedValuesExtension {
         this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
             'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
         offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+        const variables = runtime;
+        this.initial = new InitialValues(variables, opcodeOf('initialValues'));
+        this.initialEditor = new InitialValueEditor(this.initial, () => variables.targets, scratch.vm, () => initialValueTexts(this.isJapanese()));
         scratch.gui?.getBlockly?.().then((blockly) => {
             installScopeBlocks(blockly, {
                 scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
             }, () => scopeTexts(this.isJapanese()));
+            this.initialEditor.attach(blockly);
             this.shapesReceivers = installReceiverShape(blockly);
             if (this.shapesReceivers)
                 this.made.showAgain();
@@ -67,6 +74,7 @@ export class NamedValuesExtension {
             blocks: blockDefinitions.flatMap((block) => [
                 ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
                 ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
+                ...(block.opcode === 'resetVariables' ? ['---', ...this.initialValuesButton()] : []),
                 ...(block.opcode === 'whenEvent' ? ['---', ...this.eventButton()] : []),
                 ...(SECTION_STARTS.has(block.opcode) ? ['---'] : []),
                 ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
@@ -150,6 +158,17 @@ export class NamedValuesExtension {
     lastEventError() {
         return this.events.lastError;
     }
+    resetVariables(args, util) {
+        this.initial.resetIn(this.text(args.SCOPE), util.target);
+    }
+    /** The green flag does this. Here it is for a click on the block. */
+    initialValues(_args, util) {
+        this.initial.reset(util.target);
+    }
+    /** For the button in the palette. */
+    setInitialValues() {
+        this.initialEditor.open();
+    }
     /** For the button in the palette. */
     makeEvent() {
         this.made.openMake(SYMBOL_KIND, EVENT_USE);
@@ -210,6 +229,15 @@ export class NamedValuesExtension {
         return this.isJapanese() ? [{ text: '毎回', value: 'always' }, { text: '一度だけ', value: 'once' }] :
             [{ text: this.scratch.translate('each time'), value: 'always' }, { text: this.scratch.translate('once'), value: 'once' }];
     }
+    resetScopeMenu() {
+        const { translate } = this.scratch;
+        return this.isJapanese() ? [
+            { text: 'このスプライトの変数', value: 'sprite' }, { text: 'すべてのスプライト用の変数', value: 'stage' }, { text: '作品のすべての変数', value: 'all' }
+        ] : [
+            { text: translate('variables of this sprite'), value: 'sprite' }, { text: translate('variables for all sprites'), value: 'stage' },
+            { text: translate('all variables in the project'), value: 'all' }
+        ];
+    }
     /** The editor fills the menu from the scopes around each block. */
     scopeVariableMenu() {
         return [{ text: 'x', value: 'x' }];
@@ -226,6 +254,12 @@ export class NamedValuesExtension {
             { blockType: BUTTON, text: make, func: makeFunc },
             { blockType: BUTTON, text: manage, func: manageFunc }
         ];
+    }
+    initialValuesButton() {
+        const { BUTTON } = this.scratch.BlockType;
+        return BUTTON ? [{
+                blockType: BUTTON, text: this.isJapanese() ? '変数の初期値を決める' : this.scratch.translate('Set Initial Values'), func: 'setInitialValues'
+            }] : [];
     }
     eventButton() {
         const { BUTTON } = this.scratch.BlockType;
@@ -269,6 +303,7 @@ export class NamedValuesExtension {
             ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
             ...(block.opcode === 'scopeVariable' ? { allowDropAnywhere: true } : {}),
             ...(block.opcode === 'scope' ? { branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined } : {}),
+            ...(block.opcode === 'initialValues' ? { isTerminal: true, hideFromPalette: true } : {}),
             ...(block.opcode === 'whenEvent' ?
                 { branchIconURI: '', isTerminal: true, ...(this.shapesReceivers ? { extensions: [RECEIVER_SHAPE] } : {}) } : {}),
             arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {

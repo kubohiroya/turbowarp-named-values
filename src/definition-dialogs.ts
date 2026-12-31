@@ -39,10 +39,19 @@ const STYLE = `
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
-.kubohiroya-definitions li button{padding:4px 10px}`;
+.kubohiroya-definitions li button{padding:4px 10px}
+.kubohiroya-definitions:has(.initial-values){width:min(560px,calc(100vw - 32px))}
+.kubohiroya-definitions .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:4px 10px;padding:6px 0;border-top:1px solid #dde1e8}
+.kubohiroya-definitions .row label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.kubohiroya-definitions .row label span{min-width:0}
+.kubohiroya-definitions .row small{color:#5b6472}
+.kubohiroya-definitions .row input[type=text]{margin:0}
+.kubohiroya-definitions .row button{white-space:nowrap}
+.kubohiroya-definitions .row :disabled{opacity:.5}
+.kubohiroya-definitions textarea{box-sizing:border-box;width:100%;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;resize:vertical}`;
 
 type Child = Node | string;
-function make<K extends keyof HTMLElementTagNameMap>(
+export function make<K extends keyof HTMLElementTagNameMap>(
   document: Document, tag: K, set: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]
 ): HTMLElementTagNameMap[K] {
   const element: HTMLElement = document.createElement(tag);
@@ -52,7 +61,7 @@ function make<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** A dialog that takes its content again and again, so that steps do not lie over each other. */
-class Dialog {
+export class Dialog {
   private readonly element: HTMLDialogElement;
   private readonly style: HTMLStyleElement;
 
@@ -196,7 +205,7 @@ function nameForm(
   input.select();
 }
 
-const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
+export const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
 
 const scopeChoice = (scope: DefinitionScope, texts: DefinitionTexts): Choice => scope === 'global' ?
   {value: scope, label: texts.everySprite, icon: 'all'} : {value: scope, label: texts.onlyThisSprite, icon: 'sprite'};

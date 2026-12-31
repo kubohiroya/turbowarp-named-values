@@ -17,7 +17,7 @@ export interface ScratchApi {
     /** Only in a bundle made by sb3-toolchain: the opcode a block of this extension has in the project. */
     projectOpcode?(opcode: string): string;
   };
-  vm?: {runtime?: unknown; editingTarget?: {id: string} | null; refreshWorkspace?(): void};
+  vm?: {runtime?: unknown; editingTarget?: {id: string} | null; refreshWorkspace?(): void; on?(event: string, listener: () => void): unknown};
   /** Only in an editor. */
   gui?: {getBlockly?(): Promise<unknown>};
   BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string> & {readonly BUTTON?: string; readonly LABEL?: string; readonly LOOP?: string; readonly XML?: string};

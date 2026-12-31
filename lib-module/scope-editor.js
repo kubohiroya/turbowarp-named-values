@@ -3,6 +3,7 @@
  * use them. The block definitions of the editor are extended here, so neither TurboWarp nor TurboWarp Plus Editor
  * has to know about them.
  */
+import { extendBlock } from './extend-block.js';
 import { ANONYMOUS_FUNCTION, readVariables, SCOPE_BODY, writeVariables } from './scope-shape.js';
 export const scopeTexts = (inJapanese) => inJapanese ? {
     noScope: '（スコープの中で選べます）',
@@ -18,8 +19,6 @@ export const scopeTexts = (inJapanese) => inJapanese ? {
 const BUTTONS = 'SCOPE_BUTTONS';
 const FIELD = 'NAME';
 const SHADOW = '<shadow type="text"><field name="TEXT">0</field></shadow>';
-/** The definition that the editor gave, kept on the extended one. */
-const GIVEN = Symbol.for('@kubohiroya/turbowarp-named-values/scope-definition');
 const escapeXml = (text) => text.replace(/[&<>"']/g, (found) => `&#${found.charCodeAt(0)};`);
 /** The `scope` block in the palette. */
 export function scopeXml(opcode) {
@@ -317,24 +316,7 @@ export function installScopeBlocks(blockly, opcodes, texts) {
             this.setTooltip(problem ? texts()[problem] : '');
         }
     });
-    /** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
-    const extend = (type, wrap) => {
-        const extended = (definition) => {
-            if (!definition)
-                return undefined;
-            const given = definition[GIVEN] ?? definition;
-            return Object.assign(wrap(given), { [GIVEN]: given });
-        };
-        let current = extended(Blocks[type]);
-        Object.defineProperty(Blocks, type, {
-            configurable: true, enumerable: true,
-            get: () => current,
-            set: (definition) => {
-                current = extended(definition);
-            }
-        });
-    };
-    extend(opcodes.scope, extendScope);
+    extendBlock(Blocks, opcodes.scope, extendScope);
     for (const type of opcodes.uses)
-        extend(type, extendUse);
+        extendBlock(Blocks, type, extendUse);
 }

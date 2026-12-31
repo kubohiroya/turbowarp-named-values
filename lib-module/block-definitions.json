@@ -92,6 +92,26 @@
             }
         },
         {
+            "opcode": "resetVariables",
+            "blockType": "COMMAND",
+            "text": "reset [SCOPE] to initial values",
+            "description": "Puts variables and lists back to the initial values that were set for them, without the green flag. Choose those of this sprite, those for all sprites, or all in the project. In a clone, those of this sprite are those of the clone. Variables without an initial value stay.",
+            "arguments": {
+                "SCOPE": {
+                    "type": "STRING",
+                    "menu": "resetScopes",
+                    "defaultValue": "sprite"
+                }
+            }
+        },
+        {
+            "opcode": "initialValues",
+            "blockType": "COMMAND",
+            "text": "each time the green flag is clicked, reset",
+            "description": "Has the initial values of the variables of one sprite or the stage, and shows them. The dialog of \"Set Initial Values\" puts it there, so it is not in the palette. It connects to nothing. With every green flag, the variables get their values before any script starts. A click on the block does it at once, and the pencil opens the dialog. Without the block, the variables keep what they had.",
+            "arguments": {}
+        },
+        {
             "opcode": "whenEvent",
             "blockType": "LOOP",
             "text": "when event [EVENT] arrives, up to [LIMIT] at once",
@@ -421,6 +441,10 @@
         "eventTimes": {
             "acceptReporters": false,
             "items": "eventTimesMenu"
+        },
+        "resetScopes": {
+            "acceptReporters": false,
+            "items": "resetScopeMenu"
         }
     }
 }

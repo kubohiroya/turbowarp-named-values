@@ -180,6 +180,11 @@
       ]
     },
     {
+      "opcode": "initialValues",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
       "opcode": "isChoice",
       "blockType": "BOOLEAN",
       "arguments": [
@@ -231,6 +236,17 @@
         {
           "id": "NAME",
           "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "resetVariables",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SCOPE",
+          "type": "STRING",
+          "menu": "resetScopes"
         }
       ]
     },
@@ -367,6 +383,10 @@
     {
       "id": "events",
       "acceptReporters": true
+    },
+    {
+      "id": "resetScopes",
+      "acceptReporters": false
     },
     {
       "id": "scopeVariables",

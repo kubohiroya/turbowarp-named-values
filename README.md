@@ -24,6 +24,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Use [scope variables](#scope-variables): variables that exist only inside one block of a script, so nothing else can change them.
 - Make [symbols](#symbols) in a dialog of the editor. Two never mix, also with the same name.
 - Send [events](#events) with data to other sprites, which handle them in order
+- Put variables back to their [initial values](#initial-values-of-variables) with every green flag
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - Put arrays and objects in lists and variables as they are, instead of as JSON text.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
@@ -147,6 +148,26 @@ Sprite:
 
 The details are in [Events: design and development](docs/events.md).
 
+## Initial values of variables
+
+Variables and lists of Scratch can go back to a value of your choice each time the green flag is clicked. That happens before any script starts, so there is no need for a row of `set [score] to 0` below the green flag.
+
+1. Press **Set Initial Values** in the palette. Or right-click the block of a variable, or hold a finger on it, and choose **Initial value of "life"…**.
+2. Tick the variables to reset, and enter their initial values. **Current value** takes what the variable has now.
+
+This puts a block into the code. It connects to nothing.
+
+```text
+each time the green flag is clicked, reset  life = 3, bag = 1 item (pencil)
+```
+
+- Variables that are not ticked keep what they had. Leave a high score unticked to keep it.
+- The pencil changes the values. Without the block, the variables of that sprite are no longer reset.
+- `reset [SCOPE] to initial values` does it without the green flag, such as to play again. In a clone, it resets the variables of that clone.
+- Cloud variables cannot be reset.
+
+The details are in [Initial values of variables: design and development](docs/initial-values.md).
+
 ## Scope variables
 
 A `scope` block has variables that exist only inside it. Use them for values that one script needs while it works.
@@ -170,7 +191,7 @@ scope [total] = [0] [count] = [0] (+)(-)
 | Value | Use |
 |---|---|
 | Needed only while one script works | Scope variable |
-| Kept by a sprite, or shared by the project | Variable of Scratch |
+| Kept by a sprite, or shared by the project | Variable of Scratch, which the green flag can put back to its [initial value](#initial-values-of-variables) |
 | Never changes | [Constant](#constants) |
 
 The details are in [Scope variables: design](docs/scopes.md).
@@ -251,6 +272,25 @@ Adds a number to a variable of a scope around this block.
 | Opcode | `changeScopeVariable` |
 | `NAME` | String, menu |
 | `VALUE` | Number, default: `1` |
+
+### `reset [SCOPE] to initial values`
+
+Puts variables and lists back to the initial values that were set for them, without the green flag. Choose those of this sprite, those for all sprites, or all in the project. In a clone, those of this sprite are those of the clone. Variables without an initial value stay.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `resetVariables` |
+| `SCOPE` | String, menu |
+
+### `each time the green flag is clicked, reset`
+
+Has the initial values of the variables of one sprite or the stage, and shows them. The dialog of "Set Initial Values" puts it there, so it is not in the palette. It connects to nothing. With every green flag, the variables get their values before any script starts. A click on the block does it at once, and the pencil opens the dialog. Without the block, the variables keep what they had.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `initialValues` |
 
 ### `when event [EVENT] arrives, up to [LIMIT] at once`
 

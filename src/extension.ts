@@ -11,6 +11,9 @@ import {DefinitionTools, type EditedRuntime} from './definition-tools.js';
 import {installScopeBlocks, scopeTexts, scopeXml} from './scope-editor.js';
 import {Events, type EventRuntime, type EventUtility} from './events.js';
 import {installReceiverShape, RECEIVER_SHAPE} from './event-shape.js';
+import {InitialValueEditor} from './initial-value-editor.js';
+import {initialValueTexts} from './initial-value-texts.js';
+import {InitialValues, type VariablesRuntime, type VariablesTarget} from './initial-values.js';
 import {closuresOf, offerScopes} from './scopes-port.js';
 import {Scopes, type ScopeUtility} from './scopes.js';
 import {EVENT_USE, SYMBOL_KIND} from './symbols.js';
@@ -41,6 +44,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
   private readonly made: DefinitionTools;
   private readonly scopes: Scopes;
   private readonly events: Events;
+  private readonly initial: InitialValues;
+  private readonly initialEditor: InitialValueEditor;
   private shapesReceivers = false;
   private readonly opcodeOf: (opcode: string) => string;
 
@@ -68,10 +73,14 @@ export class NamedValuesExtension implements TurboWarpExtension {
       `${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
         'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
     offerScopes(runtime, {capture: (blockId, thread) => this.scopes.capture(blockId, thread as ScopeUtility['thread'])});
+    const variables = runtime as unknown as VariablesRuntime;
+    this.initial = new InitialValues(variables, opcodeOf('initialValues'));
+    this.initialEditor = new InitialValueEditor(this.initial, () => variables.targets, scratch.vm, () => initialValueTexts(this.isJapanese()));
     scratch.gui?.getBlockly?.().then((blockly) => {
       installScopeBlocks(blockly, {
         scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
       }, () => scopeTexts(this.isJapanese()));
+      this.initialEditor.attach(blockly);
       this.shapesReceivers = installReceiverShape(blockly);
       if (this.shapesReceivers) this.made.showAgain();
     }).catch(() => undefined);
@@ -93,6 +102,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
       blocks: blockDefinitions.flatMap((block) => [
         ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
         ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
+        ...(block.opcode === 'resetVariables' ? ['---', ...this.initialValuesButton()] : []),
         ...(block.opcode === 'whenEvent' ? ['---', ...this.eventButton()] : []),
         ...(SECTION_STARTS.has(block.opcode) ? ['---'] : []),
         ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
@@ -200,6 +210,20 @@ export class NamedValuesExtension implements TurboWarpExtension {
     return this.events.lastError;
   }
 
+  public resetVariables(args: Args, util: {target: VariablesTarget}): void {
+    this.initial.resetIn(this.text(args.SCOPE), util.target);
+  }
+
+  /** The green flag does this. Here it is for a click on the block. */
+  public initialValues(_args: Args, util: {target: VariablesTarget}): void {
+    this.initial.reset(util.target);
+  }
+
+  /** For the button in the palette. */
+  public setInitialValues(): void {
+    this.initialEditor.open();
+  }
+
   /** For the button in the palette. */
   public makeEvent(): void {
     this.made.openMake(SYMBOL_KIND, EVENT_USE);
@@ -275,6 +299,16 @@ export class NamedValuesExtension implements TurboWarpExtension {
       [{text: this.scratch.translate('each time'), value: 'always'}, {text: this.scratch.translate('once'), value: 'once'}];
   }
 
+  public resetScopeMenu(): MenuItem[] {
+    const {translate} = this.scratch;
+    return this.isJapanese() ? [
+      {text: 'このスプライトの変数', value: 'sprite'}, {text: 'すべてのスプライト用の変数', value: 'stage'}, {text: '作品のすべての変数', value: 'all'}
+    ] : [
+      {text: translate('variables of this sprite'), value: 'sprite'}, {text: translate('variables for all sprites'), value: 'stage'},
+      {text: translate('all variables in the project'), value: 'all'}
+    ];
+  }
+
   /** The editor fills the menu from the scopes around each block. */
   public scopeVariableMenu(): MenuItem[] {
     return [{text: 'x', value: 'x'}];
@@ -292,6 +326,13 @@ export class NamedValuesExtension implements TurboWarpExtension {
       {blockType: BUTTON, text: make, func: makeFunc},
       {blockType: BUTTON, text: manage, func: manageFunc}
     ];
+  }
+
+  private initialValuesButton(): Record<string, unknown>[] {
+    const {BUTTON} = this.scratch.BlockType;
+    return BUTTON ? [{
+      blockType: BUTTON, text: this.isJapanese() ? '変数の初期値を決める' : this.scratch.translate('Set Initial Values'), func: 'setInitialValues'
+    }] : [];
   }
 
   private eventButton(): Record<string, unknown>[] {
@@ -346,6 +387,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
       ...(block.blockType === 'REPORTER' ? {disableMonitor: true} : {}),
       ...(block.opcode === 'scopeVariable' ? {allowDropAnywhere: true} : {}),
       ...(block.opcode === 'scope' ? {branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined} : {}),
+      ...(block.opcode === 'initialValues' ? {isTerminal: true, hideFromPalette: true} : {}),
       ...(block.opcode === 'whenEvent' ?
         {branchIconURI: '', isTerminal: true, ...(this.shapesReceivers ? {extensions: [RECEIVER_SHAPE]} : {})} : {}),
       arguments: Object.fromEntries(

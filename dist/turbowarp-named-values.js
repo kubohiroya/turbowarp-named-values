@@ -105,6 +105,24 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "resetVariables",
+			"blockType": "COMMAND",
+			"text": "reset [SCOPE] to initial values",
+			"description": "Puts variables and lists back to the initial values that were set for them, without the green flag. Choose those of this sprite, those for all sprites, or all in the project. In a clone, those of this sprite are those of the clone. Variables without an initial value stay.",
+			"arguments": { "SCOPE": {
+				"type": "STRING",
+				"menu": "resetScopes",
+				"defaultValue": "sprite"
+			} }
+		},
+		{
+			"opcode": "initialValues",
+			"blockType": "COMMAND",
+			"text": "each time the green flag is clicked, reset",
+			"description": "Has the initial values of the variables of one sprite or the stage, and shows them. The dialog of \"Set Initial Values\" puts it there, so it is not in the palette. It connects to nothing. With every green flag, the variables get their values before any script starts. A click on the block does it at once, and the pencil opens the dialog. Without the block, the variables keep what they had.",
+			"arguments": {}
+		},
+		{
 			"opcode": "whenEvent",
 			"blockType": "LOOP",
 			"text": "when event [EVENT] arrives, up to [LIMIT] at once",
@@ -422,6 +440,10 @@ var block_definitions_default = {
 		"eventTimes": {
 			"acceptReporters": false,
 			"items": "eventTimesMenu"
+		},
+		"resetScopes": {
+			"acceptReporters": false,
+			"items": "resetScopeMenu"
 		}
 	}
 };
@@ -721,6 +743,8 @@ var japaneseLabels = {
 	scopeVariable: "[NAME]",
 	setScopeVariable: "[NAME] を [VALUE] にする",
 	changeScopeVariable: "[NAME] を [VALUE] ずつ変える",
+	resetVariables: "[SCOPE] を初期値に戻す",
+	initialValues: "緑の旗が押されるたびに初期値に戻す：",
 	whenEvent: "イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで",
 	eventData: "届いたイベントの [PATH]",
 	keepEvent: "届いたイベントを [NAME] として残す",
@@ -964,7 +988,16 @@ var STYLE = `
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
-.kubohiroya-definitions li button{padding:4px 10px}`;
+.kubohiroya-definitions li button{padding:4px 10px}
+.kubohiroya-definitions:has(.initial-values){width:min(560px,calc(100vw - 32px))}
+.kubohiroya-definitions .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:4px 10px;padding:6px 0;border-top:1px solid #dde1e8}
+.kubohiroya-definitions .row label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.kubohiroya-definitions .row label span{min-width:0}
+.kubohiroya-definitions .row small{color:#5b6472}
+.kubohiroya-definitions .row input[type=text]{margin:0}
+.kubohiroya-definitions .row button{white-space:nowrap}
+.kubohiroya-definitions .row :disabled{opacity:.5}
+.kubohiroya-definitions textarea{box-sizing:border-box;width:100%;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;resize:vertical}`;
 function make(document, tag, set = {}, ...children) {
 	const element = document.createElement(tag);
 	Object.assign(element, set);
@@ -1898,6 +1931,26 @@ var DefinitionTools = class {
 		else show();
 	}
 };
+// src/extend-block.ts
+/** The definition that the editor gave, kept on the extended one. */
+var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
+/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
+function extendBlock(blocks, type, wrap) {
+	const extended = (definition) => {
+		if (!definition) return void 0;
+		const given = definition[GIVEN] ?? definition;
+		return Object.assign(wrap(given), { [GIVEN]: given });
+	};
+	let current = extended(blocks[type]);
+	Object.defineProperty(blocks, type, {
+		configurable: true,
+		enumerable: true,
+		get: () => current,
+		set: (definition) => {
+			current = extended(definition);
+		}
+	});
+}
 // src/scope-shape.ts
 var SCOPE_BODY = "SUBSTACK";
 /** The end of the opcode of Named Functions' anonymous function, in a bundle as well. */
@@ -1947,8 +2000,6 @@ var scopeTexts = (inJapanese) => inJapanese ? {
 var BUTTONS = "SCOPE_BUTTONS";
 var FIELD = "NAME";
 var SHADOW = "<shadow type=\"text\"><field name=\"TEXT\">0</field></shadow>";
-/** The definition that the editor gave, kept on the extended one. */
-var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
 var escapeXml = (text) => text.replace(/[&<>"']/g, (found) => `&#${found.charCodeAt(0)};`);
 /** The `scope` block in the palette. */
 function scopeXml(opcode) {
@@ -2206,25 +2257,8 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			this.setTooltip(problem ? texts()[problem] : "");
 		}
 	});
-	/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
-	const extend = (type, wrap) => {
-		const extended = (definition) => {
-			if (!definition) return void 0;
-			const given = definition[GIVEN] ?? definition;
-			return Object.assign(wrap(given), { [GIVEN]: given });
-		};
-		let current = extended(Blocks[type]);
-		Object.defineProperty(Blocks, type, {
-			configurable: true,
-			enumerable: true,
-			get: () => current,
-			set: (definition) => {
-				current = extended(definition);
-			}
-		});
-	};
-	extend(opcodes.scope, extendScope);
-	for (const type of opcodes.uses) extend(type, extendUse);
+	extendBlock(Blocks, opcodes.scope, extendScope);
+	for (const type of opcodes.uses) extendBlock(Blocks, type, extendUse);
 }
 /** Only reached by scripts that send to themselves for ever. Such senders cannot wait, as nothing would go on. */
 var QUEUE_MAX = 1e4;
@@ -2660,6 +2694,494 @@ function installReceiverShape(blockly) {
 	});
 	return true;
 }
+// src/initial-values.ts
+/**
+* Variables and lists that go back to an initial value with every green flag, before any script starts.
+*
+* Which ones, and to what, is saved in a block of the sprite or stage that has them. The VM saves an extension only
+* when the project has a block of it, and does not copy what extensions store when it duplicates a sprite. A block is
+* saved, duplicated and exported with everything it has.
+*/
+var readValues = (text) => {
+	if (typeof text !== "string") return [];
+	try {
+		const entries = JSON.parse(text);
+		return Array.isArray(entries) ? entries.filter(isEntry) : [];
+	} catch {
+		return [];
+	}
+};
+var writeValues = (entries) => JSON.stringify(entries, (_key, value) => typeof value === "number" && !Number.isFinite(value) ? String(value) : value);
+function isEntry(entry) {
+	if (typeof entry !== "object" || entry === null) return false;
+	const { id, name, type, value } = entry;
+	return typeof id === "string" && typeof name === "string" && (type === "list" ? Array.isArray(value) : type === "" && value !== void 0);
+}
+/** Cloud variables are shared with others, so a green flag must not change them. */
+var canReset = (variable) => (variable?.type === "" || variable?.type === "list") && !variable.isCloud;
+/** By id. The variables of a duplicated or imported sprite have new ids, so then by name. */
+function variableOf(target, { id, name, type }) {
+	const known = target.variables[id];
+	if (canReset(known) && known.type === type) return known;
+	return Object.values(target.variables).find((variable) => canReset(variable) && variable.type === type && variable.name === name);
+}
+/** The same with the present ids and names. After a duplicate has its new ids, a rename does not lose the variable. */
+function upToDate(target, text) {
+	const entries = readValues(text);
+	let changed = false;
+	const after = entries.map((entry) => {
+		const { id, name } = variableOf(target, entry) ?? entry;
+		changed || (changed = id !== entry.id || name !== entry.name);
+		return {
+			...entry,
+			id,
+			name
+		};
+	});
+	return changed || typeof text !== "string" ? writeValues(after) : text;
+}
+var InitialValues = class {
+	constructor(runtime, opcode) {
+		this.runtime = runtime;
+		this.opcode = opcode;
+		this.changed = true;
+		this.found = /* @__PURE__ */ new WeakMap();
+		runtime.on("PROJECT_START", () => {
+			for (const target of runtime.targets) if (target.isOriginal !== false) this.reset(target);
+		});
+		for (const event of ["PROJECT_CHANGED", "PROJECT_LOADED"]) runtime.on(event, () => {
+			this.changed = true;
+		});
+		runtime.on("BEFORE_EXECUTE", () => {
+			if (!this.changed) return;
+			this.changed = false;
+			for (const target of runtime.targets) {
+				if (target.isOriginal === false) continue;
+				for (const { mutation } of this.markers(target)) if (mutation) mutation.values = upToDate(target, mutation.values);
+			}
+		});
+	}
+	/** The blocks of a target that have initial values. The dialog makes one, but blocks can be copied. */
+	markers({ blocks }) {
+		const find = () => Object.values(blocks._blocks).filter((block) => block?.opcode === this.opcode);
+		const key = blocks._cache?.inputs;
+		if (!key) return find();
+		const known = this.found.get(key) ?? find();
+		this.found.set(key, known);
+		return known;
+	}
+	/** The first block that has a variable counts. */
+	of(target) {
+		const values = /* @__PURE__ */ new Map();
+		for (const { mutation } of this.markers(target)) for (const entry of readValues(mutation?.values)) {
+			const variable = variableOf(target, entry);
+			if (variable && !values.has(variable)) values.set(variable, entry.value);
+		}
+		return values;
+	}
+	/** A clone has the blocks of its sprite and variables of its own. */
+	reset(target) {
+		for (const [variable, value] of this.of(target)) if (Array.isArray(value) && variable.type === "list") {
+			variable.value = value.map(holdValue);
+			variable._monitorUpToDate = false;
+		} else variable.value = holdValue(value);
+	}
+	resetIn(scope, target) {
+		const { targets } = this.runtime;
+		const chosen = scope === "all" ? targets : scope === "stage" ? targets.filter(({ isStage }) => isStage) : [target];
+		for (const each of chosen) this.reset(each);
+	}
+	/** Saves the values for a target that the editor does not show. */
+	save(target, entries) {
+		const { blocks } = target;
+		const [first, ...others] = this.markers(target);
+		if (!first && !entries.length) return;
+		for (const { id } of others) blocks.deleteBlock(id);
+		const mutation = {
+			tagName: "mutation",
+			children: [],
+			values: writeValues(entries)
+		};
+		if (first && entries.length) first.mutation = mutation;
+		else if (first) blocks.deleteBlock(first.id);
+		else {
+			const { x, y } = placeAbove(blocks.getScripts().map((id) => blocks._blocks[id]));
+			blocks.createBlock({
+				id: `${this.opcode}_${crypto.randomUUID()}`,
+				opcode: this.opcode,
+				inputs: {},
+				fields: {},
+				next: null,
+				parent: null,
+				shadow: false,
+				topLevel: true,
+				x,
+				y,
+				mutation
+			});
+		}
+		blocks.resetCache();
+		this.runtime.emitProjectChanged?.();
+	}
+};
+/** Where a new block does not lie over a script. */
+function placeAbove(places) {
+	const least = (values) => Math.min(...values.map((value) => Number(value) || 0));
+	return places.length ? {
+		x: least(places.map((place) => place?.x)),
+		y: least(places.map((place) => place?.y)) - 120
+	} : {
+		x: 40,
+		y: 40
+	};
+}
+// src/initial-value-dialog.ts
+/** More lines than this are slow to show and to edit. */
+var MOST_LINES = 1e3;
+var SHOWN = 4;
+var isText = (value) => (typeof value !== "object" || value === null) && !/[\r\n]/.test(String(value));
+var asText = (value) => {
+	if (typeof value !== "object" || value === null) return String(value);
+	try {
+		return JSON.stringify(value);
+	} catch {
+		return Object.prototype.toString.call(value);
+	}
+};
+/** What was typed. Only what a number looks like in Scratch is one, so `010` and `1e3` stay as they are. */
+var typedValue = (text) => {
+	const number = Number(text);
+	return Number.isFinite(number) && String(number) === text ? number : text;
+};
+/** Whether the text of the field gives the same value back. A list with one empty text looks like one without items. */
+var canType = (value) => Array.isArray(value) ? value.length <= MOST_LINES && value.every(isText) && !(value.length === 1 && value[0] === "") : isText(value);
+var short = (text) => {
+	const letters = [...text];
+	return letters.length > 12 ? `${letters.slice(0, 12).join("")}…` : text;
+};
+/** The values as the block shows them. */
+function describeValues(target, entries, texts) {
+	const all = entries.flatMap((entry) => {
+		const variable = variableOf(target, entry);
+		if (!variable) return [];
+		const { value } = entry;
+		return [texts.pair(short(variable.name), entry.type === "list" && Array.isArray(value) ? value.length ? texts.items(value.length) : texts.noItems : value === "" ? texts.noText : short(asText(value)))];
+	});
+	if (!all.length) return texts.none;
+	return [...all.slice(0, SHOWN), ...all.length > SHOWN ? [texts.more(all.length - SHOWN)] : []].join(texts.and);
+}
+function openInitialValues({ document, texts, groups, chosen, onDone }) {
+	const dialog = new Dialog(document);
+	const rows = groups.map(({ target, values }) => ({
+		target,
+		rows: Object.values(target.variables).filter(canReset).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)).map((variable) => row(document, texts, variable, values.has(variable), values.get(variable)))
+	}));
+	const hasCloud = groups.some(({ target }) => Object.values(target.variables).some((variable) => variable?.isCloud));
+	const form = make(document, "form", {
+		noValidate: true,
+		className: "initial-values"
+	}, note(document, texts.explain), ...rows.flatMap(({ target, rows: own }) => [make(document, "h3", {}, target.isStage ? texts.everySprite : texts.onlySprite(target.getName())), ...own.length ? own.map(({ element }) => element) : [note(document, texts.noVariables)]]), ...hasCloud ? [note(document, texts.cloud)] : [], make(document, "menu", {}, make(document, "button", {
+		type: "button",
+		onclick: () => dialog.close()
+	}, texts.cancel), make(document, "button", {
+		type: "submit",
+		className: "main"
+	}, texts.ok)));
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const entered = rows.map(({ target, rows: own }) => ({
+			target,
+			entries: own.flatMap(({ entry }) => entry())
+		}));
+		dialog.close();
+		onDone(entered);
+	});
+	dialog.show(texts.title, form);
+	rows.flatMap(({ rows: own }) => own).find(({ id }) => id === chosen)?.choose();
+}
+function row(document, texts, variable, saved, initial) {
+	const { id, name, type } = variable;
+	const now = () => Array.isArray(variable.value) ? [...variable.value] : variable.value;
+	let value = saved ? initial : now();
+	let typed = false;
+	const check = make(document, "input", {
+		type: "checkbox",
+		checked: saved
+	});
+	const input = type === "list" ? make(document, "textarea", {
+		rows: 2,
+		placeholder: texts.emptyList
+	}) : make(document, "input", {
+		type: "text",
+		autocomplete: "off"
+	});
+	input.setAttribute("aria-label", texts.valueOf(name));
+	const use = make(document, "button", {
+		type: "button",
+		title: texts.useCurrent
+	}, texts.current);
+	const fill = () => {
+		typed = false;
+		const lines = Array.isArray(value) ? value : [value];
+		input.value = lines.slice(0, MOST_LINES).map(asText).join("\n") + (lines.length > MOST_LINES ? "\n…" : "");
+		input.readOnly = !canType(value);
+		input.title = input.readOnly ? texts.notText : "";
+	};
+	const enable = () => {
+		input.disabled = use.disabled = !check.checked;
+	};
+	check.addEventListener("change", enable);
+	input.addEventListener("input", () => {
+		typed = true;
+	});
+	use.addEventListener("click", () => {
+		value = now();
+		fill();
+	});
+	fill();
+	enable();
+	return {
+		id,
+		element: make(document, "div", { className: "row" }, make(document, "label", {}, check, make(document, "span", {}, name, ...type === "list" ? [" ", make(document, "small", {}, texts.list)] : [])), input, use),
+		choose() {
+			check.checked = true;
+			enable();
+			input.scrollIntoView({ block: "center" });
+			input.focus();
+			input.select();
+		},
+		entry() {
+			if (!check.checked) return [];
+			if (typed) value = type !== "list" ? typedValue(input.value) : input.value === "" ? [] : input.value.replace(/\n$/, "").split("\n").map(typedValue);
+			return [{
+				id,
+				name,
+				type,
+				value
+			}];
+		}
+	};
+}
+// src/initial-value-editor.ts
+/** The block with the initial values in the editor, the menus of variables, and the dialog that changes them. */
+var SUMMARY = "SUMMARY";
+var PENCIL = `data:image/svg+xml,${encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\"><circle cx=\"12\" cy=\"12\" r=\"10.5\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"1.5\"/><path d=\"M8 16l.7-2.9 6-6 2.2 2.2-6 6z\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/></svg>")}`;
+var InitialValueEditor = class {
+	constructor(values, targets, vm, texts) {
+		this.values = values;
+		this.targets = targets;
+		this.vm = vm;
+		this.texts = texts;
+	}
+	/** `chosen` is the id of the variable to start with. */
+	open(chosen) {
+		const edited = this.edited();
+		if (!edited || typeof document === "undefined") return;
+		const stage = this.targets().find(({ isStage }) => isStage);
+		const shown = stage && stage !== edited ? [stage, edited] : [edited];
+		openInitialValues({
+			document,
+			texts: this.texts(),
+			chosen,
+			groups: shown.map((target) => ({
+				target,
+				values: this.values.of(target)
+			})),
+			onDone: (entered) => {
+				this.blockly?.Events.setGroup(true);
+				try {
+					for (const { target, entries } of entered) this.save(target, entries);
+				} finally {
+					this.blockly?.Events.setGroup(false);
+				}
+			}
+		});
+	}
+	/** Does nothing where ScratchBlocks does not have what this needs. */
+	attach(given) {
+		const blockly = given;
+		if (!blockly?.Blocks || !blockly.FieldLabel || !blockly.FieldImage || !blockly.Events || !blockly.Xml) return;
+		this.blockly = blockly;
+		extendBlock(blockly.Blocks, this.values.opcode, (definition) => this.marker(definition));
+		for (const [type, field] of [["data_variable", "VARIABLE"], ["data_listcontents", "LIST"]]) extendBlock(blockly.Blocks, type, (definition) => this.variable(definition, field));
+		this.watch();
+		this.vm?.on?.("workspaceUpdate", () => setTimeout(() => {
+			this.watch();
+			this.showAll();
+		}));
+	}
+	edited() {
+		const id = this.vm?.editingTarget?.id;
+		return this.targets().find((target) => target.id === id && target.isOriginal !== false);
+	}
+	save(target, entries) {
+		const workspace = this.blockly?.getMainWorkspace?.();
+		if (!this.blockly || !workspace || target !== this.edited()) return this.values.save(target, entries);
+		const { Events, Xml } = this.blockly;
+		const [first, ...others] = this.values.markers(target).flatMap(({ id }) => workspace.getBlockById(id) ?? []);
+		for (const block of others) block.dispose();
+		if (!entries.length) return first?.dispose();
+		const text = writeValues(entries);
+		if (first) {
+			const before = Xml.domToText(first.mutationToDom());
+			first.initialValues = text;
+			this.show(first);
+			const after = Xml.domToText(first.mutationToDom());
+			if (before !== after) Events.fire(new Events.BlockChange(first, "mutation", null, before, after));
+			return;
+		}
+		const { x, y } = placeAbove(workspace.getTopBlocks(false).map((block) => block.getRelativeToSurfaceXY()));
+		const dom = Xml.textToDom("<xml><block><mutation></mutation></block></xml>").firstElementChild;
+		dom.setAttribute("type", this.values.opcode);
+		dom.firstElementChild.setAttribute("values", text);
+		Xml.domToBlock(dom, workspace).moveBy(x, y);
+	}
+	show(block) {
+		const target = this.edited();
+		const field = block.getField(SUMMARY);
+		if (!field || !target || !this.blockly || block.isInFlyout) return;
+		block.initialValues = upToDate(target, block.initialValues);
+		const { Events } = this.blockly;
+		Events.disable();
+		try {
+			field.setText(describeValues(target, readValues(block.initialValues), this.texts()));
+		} finally {
+			Events.enable();
+		}
+	}
+	showAll() {
+		for (const block of this.watched?.getAllBlocks(false) ?? []) if (block.type === this.values.opcode) this.show(block);
+	}
+	/** A block shows the present names of variables. The VM gets a new name from the same events. */
+	watch() {
+		const workspace = this.blockly?.getMainWorkspace?.();
+		if (!workspace || workspace === this.watched) return;
+		this.watched = workspace;
+		workspace.addChangeListener(({ type }) => {
+			if (type.startsWith("var_")) setTimeout(() => this.showAll());
+		});
+	}
+	pencil(block) {
+		const blockly = this.blockly;
+		const field = new blockly.FieldImage(PENCIL, 24, 24, "");
+		const { init } = field;
+		field.EDITABLE = true;
+		field.SERIALIZABLE = false;
+		field.CURSOR = "pointer";
+		field.init = function() {
+			if (this.fieldGroup_) return;
+			init.call(this);
+			if (!this.fieldGroup_) return;
+			this.fieldGroup_.setAttribute("data-initial-values", "edit");
+			this.updateEditable();
+			this.mouseDownWrapper_ = blockly.bindEventWithChecks_(this.fieldGroup_, "mousedown", this, this.onMouseDown_);
+		};
+		field.showEditor_ = () => {
+			if (!block.isInFlyout) this.open();
+		};
+		return field;
+	}
+	marker(given) {
+		const editor = this;
+		return {
+			...given,
+			init() {
+				given.init.call(this);
+				this.setPreviousStatement(false);
+				this.initialValues = "[]";
+				this.appendDummyInput("VALUES").appendField(new editor.blockly.FieldLabel(""), SUMMARY).appendField(editor.pencil(this));
+			},
+			mutationToDom() {
+				const mutation = document.createElement("mutation");
+				mutation.setAttribute("values", this.initialValues ?? "[]");
+				return mutation;
+			},
+			domToMutation(mutation) {
+				this.initialValues = mutation.getAttribute("values") ?? "[]";
+				editor.show(this);
+			},
+			customContextMenu(options) {
+				if (!this.isInFlyout) options.push({
+					text: editor.texts().edit,
+					enabled: true,
+					callback: () => editor.open()
+				});
+			}
+		};
+	}
+	variable(given, name) {
+		const find = (id) => id === void 0 ? void 0 : this.targets().filter((target) => target.isStage || target === this.edited()).map(({ variables }) => variables[id]).find(canReset);
+		const offer = (block, options) => {
+			const variable = find(block.getField(name)?.getValue());
+			if (variable) options.push({
+				text: this.texts().editOf(variable.name),
+				enabled: true,
+				callback: () => this.open(variable.id)
+			});
+		};
+		return {
+			...given,
+			init() {
+				given.init.call(this);
+				const { customContextMenu } = this;
+				this.customContextMenu = function(options) {
+					customContextMenu?.call(this, options);
+					offer(this, options);
+				};
+			}
+		};
+	}
+};
+// src/initial-value-texts.ts
+var initialValueTexts = (inJapanese) => inJapanese ? {
+	title: "変数の初期値",
+	explain: "印を付けた変数は、緑の旗が押されるたびに、どのスクリプトよりも先に初期値に戻ります。印のない変数は、前の値が残ります。",
+	everySprite: "すべてのスプライト用",
+	onlySprite: (name) => `「${name}」だけ`,
+	noVariables: "変数もリストもありません。",
+	cloud: "クラウド変数は、ほかの人と共有する値なので、ここには出ません。",
+	list: "リスト・1行に1項目",
+	emptyList: "（空のリスト）",
+	valueOf: (name) => `${name}の初期値`,
+	current: "いまの値",
+	useCurrent: "いまの中身を初期値にする",
+	notText: "ここでは書き換えられない値です。「いまの値」で変えます。",
+	ok: "OK",
+	cancel: "キャンセル",
+	edit: "初期値を変える…",
+	editOf: (name) => `「${name}」の初期値…`,
+	pair: (name, value) => `${name}＝${value}`,
+	items: (count) => `${count}項目`,
+	noItems: "空",
+	noText: "（空）",
+	and: "、",
+	more: (count) => `ほか${count}つ`,
+	none: "（変数がありません）"
+} : {
+	title: "Initial values of variables",
+	explain: "Each time the green flag is clicked, the variables you tick go back to their initial value before any script starts. The others keep what they had.",
+	everySprite: "For all sprites",
+	onlySprite: (name) => `Only for "${name}"`,
+	noVariables: "There are no variables or lists.",
+	cloud: "Cloud variables are not here, because their values are shared with other people.",
+	list: "list, one item on each line",
+	emptyList: "(empty list)",
+	valueOf: (name) => `Initial value of ${name}`,
+	current: "Current value",
+	useCurrent: "Take what it has now as the initial value",
+	notText: "This value cannot be edited here. Change it with \"Current value\".",
+	ok: "OK",
+	cancel: "Cancel",
+	edit: "Change initial values…",
+	editOf: (name) => `Initial value of "${name}"…`,
+	pair: (name, value) => `${name} = ${value}`,
+	items: (count) => count === 1 ? "1 item" : `${count} items`,
+	noItems: "empty",
+	noText: "(empty)",
+	and: ", ",
+	more: (count) => `${count} more`,
+	none: "(no variables)"
+};
 // src/scopes-port.ts
 /**
 * How the variables of scopes get into the anonymous functions of Named Functions. Such a function runs later, as a
@@ -2870,6 +3392,9 @@ var NamedValuesExtension = class {
 		].map(opcodeOf);
 		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
 		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+		const variables = runtime;
+		this.initial = new InitialValues(variables, opcodeOf("initialValues"));
+		this.initialEditor = new InitialValueEditor(this.initial, () => variables.targets, scratch.vm, () => initialValueTexts(this.isJapanese()));
 		scratch.gui?.getBlockly?.().then((blockly) => {
 			installScopeBlocks(blockly, {
 				scope: opcodeOf("scope"),
@@ -2877,6 +3402,7 @@ var NamedValuesExtension = class {
 				reads: opcodeOf("scopeVariable"),
 				reachesFunctions: () => closuresOf(runtime) !== void 0
 			}, () => scopeTexts(this.isJapanese()));
+			this.initialEditor.attach(blockly);
 			this.shapesReceivers = installReceiverShape(blockly);
 			if (this.shapesReceivers) this.made.showAgain();
 		}).catch(() => void 0);
@@ -2897,6 +3423,7 @@ var NamedValuesExtension = class {
 			blocks: blockDefinitions.flatMap((block) => [
 				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
 				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
+				...block.opcode === "resetVariables" ? ["---", ...this.initialValuesButton()] : [],
 				...block.opcode === "whenEvent" ? ["---", ...this.eventButton()] : [],
 				...SECTION_STARTS.has(block.opcode) ? ["---"] : [],
 				...block.opcode === "scope" ? this.scopeInPalette() : [],
@@ -2980,6 +3507,17 @@ var NamedValuesExtension = class {
 	}
 	lastEventError() {
 		return this.events.lastError;
+	}
+	resetVariables(args, util) {
+		this.initial.resetIn(this.text(args.SCOPE), util.target);
+	}
+	/** The green flag does this. Here it is for a click on the block. */
+	initialValues(_args, util) {
+		this.initial.reset(util.target);
+	}
+	/** For the button in the palette. */
+	setInitialValues() {
+		this.initialEditor.open();
 	}
 	/** For the button in the palette. */
 	makeEvent() {
@@ -3070,6 +3608,36 @@ var NamedValuesExtension = class {
 			value: "once"
 		}];
 	}
+	resetScopeMenu() {
+		const { translate } = this.scratch;
+		return this.isJapanese() ? [
+			{
+				text: "このスプライトの変数",
+				value: "sprite"
+			},
+			{
+				text: "すべてのスプライト用の変数",
+				value: "stage"
+			},
+			{
+				text: "作品のすべての変数",
+				value: "all"
+			}
+		] : [
+			{
+				text: translate("variables of this sprite"),
+				value: "sprite"
+			},
+			{
+				text: translate("variables for all sprites"),
+				value: "stage"
+			},
+			{
+				text: translate("all variables in the project"),
+				value: "all"
+			}
+		];
+	}
 	/** The editor fills the menu from the scopes around each block. */
 	scopeVariableMenu() {
 		return [{
@@ -3093,6 +3661,14 @@ var NamedValuesExtension = class {
 			text: manage,
 			func: manageFunc
 		}];
+	}
+	initialValuesButton() {
+		const { BUTTON } = this.scratch.BlockType;
+		return BUTTON ? [{
+			blockType: BUTTON,
+			text: this.isJapanese() ? "変数の初期値を決める" : this.scratch.translate("Set Initial Values"),
+			func: "setInitialValues"
+		}] : [];
 	}
 	eventButton() {
 		const { BUTTON } = this.scratch.BlockType;
@@ -3151,6 +3727,10 @@ var NamedValuesExtension = class {
 			...block.opcode === "scope" ? {
 				branchIconURI: "",
 				hideFromPalette: this.scratch.BlockType.XML !== void 0
+			} : {},
+			...block.opcode === "initialValues" ? {
+				isTerminal: true,
+				hideFromPalette: true
 			} : {},
 			...block.opcode === "whenEvent" ? {
 				branchIconURI: "",

@@ -38,6 +38,8 @@
     <li><a href="../#block-choiceCount"><code>[CHOICES] の個数</code></a></li>
     <li><a href="../#block-symbol"><code>シンボル [SYMBOL]</code></a></li>
     <li><a href="../#block-symbolName"><code>シンボル [VALUE] の名前</code></a></li>
+    <li><a href="../#block-resetVariables"><code>[SCOPE] を初期値に戻す</code></a></li>
+    <li><a href="../#block-initialValues"><code>緑の旗が押されるたびに初期値に戻す：</code></a></li>
     <li><a href="../#block-whenEvent"><code>イベント [EVENT] が届くたびに</code></a></li>
     <li><a href="../#block-sendEvent"><code>イベント [EVENT] をデータ [DATA] 付きで送る</code></a></li>
     <li><a href="../#block-scope"><code>スコープ</code></a></li>
@@ -52,6 +54,8 @@
   <p>名前が同じでも混ざらない印を、パレットの「シンボルを作る」で作れます。<a href="https://github.com/kubohiroya/turbowarp-named-values/blob/main/docs/ja/symbols.md">シンボルと定義の設計・開発資料</a>に、仕様と、ほかの拡張機能からの使い方があります。</p>
   <h2>イベント</h2>
   <p>データを付けて、ほかのスプライトへ知らせます。パレットの「イベントを作る」で作ります。1件も失われず、処理の途中でやり直しにもなりません。<a href="https://github.com/kubohiroya/turbowarp-named-values/blob/main/README.ja.md#イベント">使い方</a></p>
+  <h2>変数の初期値</h2>
+  <p>緑の旗が押されるたびに、選んだ変数とリストを、どのスクリプトよりも先に初期値へ戻します。パレットの「変数の初期値を決める」で選びます。<a href="https://github.com/kubohiroya/turbowarp-named-values/blob/main/README.ja.md#変数の初期値">使い方</a></p>
   <h2>スコープ変数</h2>
   <p>「スコープ」ブロックは、その中だけで使える変数を持ちます。ほかのスクリプト、クローン、定義ブロックからは書き換えられません。変数はブロックの⊕で増やします。<a href="https://github.com/kubohiroya/turbowarp-named-values/blob/main/README.ja.md#スコープ変数">使い方</a></p>
   <noscript><p><a href="../" lang="en" hreflang="en">English guide</a></p></noscript>

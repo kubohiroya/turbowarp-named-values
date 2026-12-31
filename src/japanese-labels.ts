@@ -21,6 +21,8 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   scopeVariable: '[NAME]',
   setScopeVariable: '[NAME] を [VALUE] にする',
   changeScopeVariable: '[NAME] を [VALUE] ずつ変える',
+  resetVariables: '[SCOPE] を初期値に戻す',
+  initialValues: '緑の旗が押されるたびに初期値に戻す：',
   whenEvent: 'イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで',
   eventData: '届いたイベントの [PATH]',
   keepEvent: '届いたイベントを [NAME] として残す',

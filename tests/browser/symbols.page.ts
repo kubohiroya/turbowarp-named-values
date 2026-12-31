@@ -37,6 +37,8 @@ const project = {
   const originals = () => vm.runtime.targets.filter((target: any) => target.isOriginal);
   const named = (name: string) => originals().find((target: any) => target.getName() === name);
   const symbolBlocks = (target: any): any[] => Object.values<any>(target.blocks._blocks).filter(({opcode}) => opcode === `${ID}_symbol`);
+  const variable = (owner: string, name: string): any =>
+    Object.values<any>(named(owner).variables).find((each) => each.name === name);
   (globalThis as any).symbols = {
     edit: (name: string) => vm.setEditingTarget(named(name).id),
     // As the palette does: the VM keeps what a button calls.
@@ -82,6 +84,41 @@ const project = {
         send('sendEvent', '1', send('sendEvent', '2', send('sendEventAndWait', '3', add(text('end')))))}</next></block></next></block>`);
       // Structured Data is not here. This is what it offers.
       vm.runtime[Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1')] = {read: (_target: unknown, name: string) => ({n: name})};
+    },
+    /** Variables for all sprites and for one, and a script that shows what the green flag starts with. */
+    variables: (sprite: string) => {
+      const stage = vm.runtime.getTargetForStage();
+      const cat = named(sprite);
+      stage.createVariable('best', '最高点', '');
+      stage.createVariable('world', '☁ 世界', '');
+      stage.variables.world.isCloud = true;
+      cat.createVariable('life', '体力', '');
+      cat.createVariable('bag', '持ち物', 'list');
+      Object.assign(cat.variables.bag, {value: ['剣', '盾']});
+      vm.setEditingTarget(cat.id);
+      const blockly = (globalThis as any).Blockly;
+      blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml><block type="event_whenflagclicked" x="60" y="260"><next>
+        <block type="data_setvariableto"><field name="VARIABLE" id="value">value</field><value name="VALUE">
+        <block type="data_variable" id="read"><field name="VARIABLE" id="life">体力</field></block></value></block></next></block></xml>`), workspace);
+    },
+    setVariable: (sprite: string, name: string, value: unknown) => {
+      variable(sprite, name).value = value;
+    },
+    variable: (sprite: string, name: string) => variable(sprite, name).value,
+    renameVariable: (sprite: string, from: string, to: string) => workspace.renameVariableById(variable(sprite, from).id, to),
+    deleteVariable: (sprite: string, name: string) => workspace.deleteVariableById(variable(sprite, name).id),
+    undo: (redo: boolean) => workspace.undo(redo),
+    /** The blocks with initial values: what the editor shows, and how many the VM has in a sprite. */
+    initial: (sprite: string) => {
+      const blocks = workspace.getAllBlocks().filter(({type}: any) => type === `${ID}_initialValues`);
+      return {shown: blocks.map((block: any) => block.getField('SUMMARY').getText()), above: blocks.some((block: any) => block.previousConnection),
+        saved: Object.values<any>(named(sprite).blocks._blocks).filter(({opcode}) => opcode === `${ID}_initialValues`).length};
+    },
+    variableMenu: () => {
+      const options: any[] = [];
+      workspace.getBlockById('read').customContextMenu(options);
+      options.at(-1).callback();
+      return options.at(-1).text;
     },
     receiver: (sprite: string) => {
       vm.setEditingTarget(named(sprite).id);
