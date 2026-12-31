@@ -1,5 +1,6 @@
 import { type InspectorConstant, type ListDeclaration, type ListStorage } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
+import { type ScopeUtility } from './scopes.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
     text: string;
@@ -8,6 +9,9 @@ type MenuItem = {
 export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly definitions;
+    private readonly made;
+    private readonly scopes;
+    private readonly opcodeOf;
     constructor(scratch: ScratchApi);
     getInfo(): Record<string, unknown>;
     defineConstant(): void;
@@ -15,12 +19,27 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     declareVariable(): void;
     declareList(): void;
     holdList(): void;
+    symbolConstant(args: Args): string;
     constant(args: Args): string;
     choice(args: Args): string;
     isChoice(args: Args): boolean;
     choiceAt(args: Args): string;
     choiceCount(args: Args): number;
     jsonValue(args: Args): unknown;
+    symbol(args: Args): string;
+    symbolName(args: Args): string;
+    scope(args: Args, util: ScopeUtility): void;
+    scopeVariable(args: Args, util: ScopeUtility): unknown;
+    setScopeVariable(args: Args, util: ScopeUtility): void;
+    changeScopeVariable(args: Args, util: ScopeUtility): void;
+    /** For the button in the palette. */
+    makeSymbol(): void;
+    /** For the button in the palette. */
+    manageSymbols(): void;
+    /** For the button in the palette. */
+    makeConstant(): void;
+    /** For the button in the palette. */
+    manageConstants(): void;
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants(): InspectorConstant[];
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
@@ -31,6 +50,15 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     constantMenu(): MenuItem[];
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];
+    symbolMenu(): MenuItem[];
+    /** The editor fills the menu from the scopes around each block. */
+    scopeVariableMenu(): MenuItem[];
+    symbolConstantMenu(): MenuItem[];
+    private buttons;
+    /** The block needs its first variable, which only XML can give it. */
+    private scopeInPalette;
+    /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
+    private namedConstantLabel;
     private choiceItems;
     private choicesOf;
     /** A menu must have an item, so one without definitions says so. */

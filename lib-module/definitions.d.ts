@@ -77,4 +77,6 @@ export declare const FUNCTION_VALUES_PORT: unique symbol;
 /** Where the Named Functions extension offers the JSON Schema that a name or JSON text stands for. */
 export declare const SCHEMAS_PORT: unique symbol;
 /** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
-export declare function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: string) => string): Definitions;
+export declare function readDefinitions(runtime: ProjectRuntime, opcodeOf: (opcode: string) => string, 
+/** The value of a constant made in the editor, by what the menu of its block has. */
+constantOf?: (menuValue: unknown) => string | undefined): Definitions;

@@ -3,6 +3,12 @@ import { extensionConfig } from './config.js';
 import { readDefinitions } from './definitions.js';
 import { keepHeld, readValue } from './held-values.js';
 import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
+import { CONSTANT_KIND } from './constants.js';
+import { DefinitionTools } from './definition-tools.js';
+import { installScopeBlocks, scopeTexts, scopeXml } from './scope-editor.js';
+import { closuresOf, offerScopes } from './scopes-port.js';
+import { Scopes } from './scopes.js';
+import { SYMBOL_KIND } from './symbols.js';
 const blockDefinitions = definitions.blocks;
 /** One choice as the block saves it, the same in every language. */
 const choiceKey = (name, value) => `${name}: ${value}`;
@@ -14,7 +20,19 @@ export class NamedValuesExtension {
             throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
         // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
         Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
-        this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+        const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+        this.opcodeOf = opcodeOf;
+        this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
+        this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
+        this.made.registerMenu(SYMBOL_KIND, opcodeOf('symbol'), 'SYMBOL');
+        this.made.registerMenu(CONSTANT_KIND, opcodeOf('symbolConstant'), 'CONSTANT');
+        const uses = ['scopeVariable', 'setScopeVariable', 'changeScopeVariable'].map(opcodeOf);
+        this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
+            'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
+        offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+        scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, {
+            scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
+        }, () => scopeTexts(this.isJapanese()))).catch(() => undefined);
         keepHeld(runtime, {
             usesValues: () => this.definitions.usesValues(),
             holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
@@ -29,7 +47,14 @@ export class NamedValuesExtension {
             color3: '#7f391d',
             docsURI: extensionConfig.docsURI,
             blockIconURI: extensionConfig.blockIconURI,
-            blocks: blockDefinitions.flatMap((block) => block.opcode === 'constant' ? ['---', this.toScratchBlock(block)] : [this.toScratchBlock(block)]),
+            blocks: blockDefinitions.flatMap((block) => [
+                ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
+                ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
+                ...(block.opcode === 'scope' || block.opcode === 'defineChoices' ? ['---'] : []),
+                ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
+                ...(block.opcode === 'defineConstant' ? ['---', ...this.namedConstantLabel()] : []),
+                this.toScratchBlock(block)
+            ]),
             menus: definitions.menus
         };
     }
@@ -39,6 +64,9 @@ export class NamedValuesExtension {
     declareVariable() { }
     declareList() { }
     holdList() { }
+    symbolConstant(args) {
+        return this.made.constant(this.text(args.CONSTANT)) ?? '';
+    }
     constant(args) {
         return this.definitions.constant(this.text(args.NAME)) ?? '';
     }
@@ -60,9 +88,45 @@ export class NamedValuesExtension {
         const value = readValue(this.text(args.TEXT));
         return value === undefined ? '' : value;
     }
+    symbol(args) {
+        return this.made.valueOf(this.text(args.SYMBOL));
+    }
+    symbolName(args) {
+        return this.made.nameOf(args.VALUE);
+    }
+    scope(args, util) {
+        this.scopes.run(args, util);
+    }
+    scopeVariable(args, util) {
+        return this.scopes.get(this.text(args.NAME), util);
+    }
+    setScopeVariable(args, util) {
+        this.scopes.update(this.text(args.NAME), util, () => args.VALUE);
+    }
+    changeScopeVariable(args, util) {
+        const { toNumber } = this.scratch.Cast;
+        this.scopes.update(this.text(args.NAME), util, (value) => toNumber(value) + toNumber(args.VALUE));
+    }
+    /** For the button in the palette. */
+    makeSymbol() {
+        this.made.openMake(SYMBOL_KIND);
+    }
+    /** For the button in the palette. */
+    manageSymbols() {
+        this.made.openManage(SYMBOL_KIND);
+    }
+    /** For the button in the palette. */
+    makeConstant() {
+        this.made.openMake(CONSTANT_KIND);
+    }
+    /** For the button in the palette. */
+    manageConstants() {
+        this.made.openManage(CONSTANT_KIND);
+    }
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants() {
-        return this.definitions.inspectConstants();
+        // No block defines those made in the editor.
+        return [...this.made.constants().map((constant) => ({ ...constant, blockId: '' })), ...this.definitions.inspectConstants()];
     }
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
     getListDeclaration(targetId, listId) {
@@ -89,6 +153,37 @@ export class NamedValuesExtension {
             value: choiceKey(name, value)
         })));
     }
+    symbolMenu() {
+        return this.menu(this.made.menu(SYMBOL_KIND));
+    }
+    /** The editor fills the menu from the scopes around each block. */
+    scopeVariableMenu() {
+        return [{ text: 'x', value: 'x' }];
+    }
+    symbolConstantMenu() {
+        return this.menu(this.made.menu(CONSTANT_KIND));
+    }
+    buttons(kind, makeFunc, manageFunc) {
+        const { BUTTON } = this.scratch.BlockType;
+        if (!BUTTON)
+            return [];
+        const { make, manage } = this.made.buttonTexts(kind);
+        return [
+            { blockType: BUTTON, text: make, func: makeFunc },
+            { blockType: BUTTON, text: manage, func: manageFunc }
+        ];
+    }
+    /** The block needs its first variable, which only XML can give it. */
+    scopeInPalette() {
+        const { XML } = this.scratch.BlockType;
+        return XML ? [{ blockType: XML, xml: scopeXml(this.opcodeOf('scope')) }] : [];
+    }
+    /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
+    namedConstantLabel() {
+        const { LABEL } = this.scratch.BlockType;
+        return LABEL ? [{ blockType: LABEL, text: this.isJapanese() ?
+                    '名前付き定数（関数などを入れるときだけ）' : this.scratch.translate('Named constants (only for functions and the like)') }] : [];
+    }
     choiceItems() {
         return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({ name, value })));
     }
@@ -114,8 +209,12 @@ export class NamedValuesExtension {
             blockType: this.scratch.BlockType[block.blockType],
             text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
             ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
+            ...(block.opcode === 'scopeVariable' ? { allowDropAnywhere: true } : {}),
+            ...(block.opcode === 'scope' ? { branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined } : {}),
             arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-                const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ?? argument.defaultValue;
+                const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
+                    (argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :
+                        argument.menu === 'symbolConstants' ? this.made.paletteValue(CONSTANT_KIND) : argument.defaultValue);
                 return [name, {
                         type: this.scratch.ArgumentType[argument.type],
                         ...(argument.menu === undefined ? {} : { menu: argument.menu }),

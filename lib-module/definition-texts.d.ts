@@ -1,0 +1,40 @@
+/** The texts of the dialogs and menus of one kind of definition. */
+export interface DefinitionTexts {
+    make: string;
+    manage: string;
+    makeTitle(where: string): string;
+    name: string;
+    value: string;
+    valueIs(value: string): string;
+    use: string;
+    general: string;
+    event: string;
+    scope: string;
+    everySprite: string;
+    onlyThisSprite: string;
+    stageScope: string;
+    scopeOf(scope: string): string;
+    scopeFixed: string;
+    savedOnlyInUse: string;
+    ok: string;
+    cancel: string;
+    close: string;
+    empty: string;
+    taken(name: string): string;
+    stage: string;
+    within(owner: string, name: string): string;
+    none: string;
+    uses(count: number): string;
+    change: string;
+    changeTitle(name: string): string;
+    remove: string;
+    removeTitle(name: string): string;
+    removeInUse(count: number): string;
+    removeUnused: string;
+    missing(name: string): string;
+    missingGroup: string;
+    missingNote: string;
+    restore: string;
+}
+export declare const symbolTexts: (inJapanese: boolean) => DefinitionTexts;
+export declare const constantTexts: (inJapanese: boolean) => DefinitionTexts;

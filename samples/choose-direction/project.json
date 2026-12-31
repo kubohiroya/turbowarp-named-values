@@ -20,36 +20,10 @@
       "lists": {},
       "broadcasts": {},
       "blocks": {
-        "constant": {
-          "opcode": "kubohiroyanamedvalues_defineConstant",
-          "next": "choices",
-          "parent": null,
-          "inputs": {
-            "NAME": [
-              1,
-              [
-                10,
-                "directions"
-              ]
-            ],
-            "VALUE": [
-              1,
-              [
-                10,
-                "north,east,south,west"
-              ]
-            ]
-          },
-          "fields": {},
-          "shadow": false,
-          "topLevel": true,
-          "x": 40,
-          "y": 40
-        },
         "choices": {
           "opcode": "kubohiroyanamedvalues_defineChoices",
           "next": "declare",
-          "parent": "constant",
+          "parent": null,
           "inputs": {
             "NAME": [
               1,
@@ -76,16 +50,18 @@
           },
           "fields": {},
           "shadow": false,
-          "topLevel": false
+          "topLevel": true,
+          "x": 40,
+          "y": 40
         },
         "directions": {
-          "opcode": "kubohiroyanamedvalues_constant",
+          "opcode": "kubohiroyanamedvalues_symbolConstant",
           "next": null,
           "parent": "choices",
           "inputs": {},
           "fields": {
-            "NAME": [
-              "directions",
+            "CONSTANT": [
+              "c4a1d0f2b7e94c5d8a36f1e2075b9d38:directions",
               null
             ]
           },
@@ -284,7 +260,22 @@
       "tempo": 60,
       "videoTransparency": 50,
       "videoState": "off",
-      "textToSpeechLanguage": null
+      "textToSpeechLanguage": null,
+      "extensionStorage": {
+        "kubohiroyanamedvalues": {
+          "version": 1,
+          "definitions": [
+            {
+              "id": "c4a1d0f2b7e94c5d8a36f1e2075b9d38",
+              "kind": "constant",
+              "name": "directions",
+              "scope": "global",
+              "use": "general",
+              "value": "north,east,south,west"
+            }
+          ]
+        }
+      }
     }
   ],
   "monitors": [

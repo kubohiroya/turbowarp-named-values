@@ -2,18 +2,92 @@
     "extensionName": "Named Values",
     "blocks": [
         {
-            "opcode": "defineConstant",
-            "blockType": "COMMAND",
-            "text": "define constant [NAME] as [VALUE]",
-            "description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.",
+            "opcode": "symbolConstant",
+            "blockType": "REPORTER",
+            "text": "constant [CONSTANT]",
+            "description": "Returns the value of a constant made in the editor, or empty text when it is not defined. It keeps its constant after a rename, and constants with the same name in different sprites do not mix.",
+            "arguments": {
+                "CONSTANT": {
+                    "type": "STRING",
+                    "menu": "symbolConstants"
+                }
+            }
+        },
+        {
+            "opcode": "symbol",
+            "blockType": "REPORTER",
+            "text": "symbol [SYMBOL]",
+            "description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
+            "arguments": {
+                "SYMBOL": {
+                    "type": "STRING",
+                    "menu": "symbols"
+                }
+            }
+        },
+        {
+            "opcode": "symbolName",
+            "blockType": "REPORTER",
+            "text": "name of symbol [VALUE]",
+            "description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
+            "arguments": {
+                "VALUE": {
+                    "type": "STRING",
+                    "defaultValue": ""
+                }
+            }
+        },
+        {
+            "opcode": "scope",
+            "blockType": "LOOP",
+            "text": "scope",
+            "description": "Runs the blocks inside it once, with variables of its own. The + and - on the block set how many there are; each has a name and a first value, which is worked out outside the scope. Nothing else can read or change them: not another script, not another clone, not a custom block called from inside. They are gone after the block.",
+            "arguments": {}
+        },
+        {
+            "opcode": "scopeVariable",
+            "blockType": "REPORTER",
+            "text": "[NAME]",
+            "description": "Returns the value of a variable of a scope around this block. The menu has the variables that can be used in that place. With the same name in two scopes, the inner one is meant. Without a scope that has the variable, the block is marked and the script stops.",
             "arguments": {
                 "NAME": {
                     "type": "STRING",
-                    "defaultValue": "max players"
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
+                }
+            }
+        },
+        {
+            "opcode": "setScopeVariable",
+            "blockType": "COMMAND",
+            "text": "set [NAME] to [VALUE]",
+            "description": "Sets a variable of a scope around this block.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
                 },
                 "VALUE": {
                     "type": "STRING",
-                    "defaultValue": "5"
+                    "defaultValue": "0"
+                }
+            }
+        },
+        {
+            "opcode": "changeScopeVariable",
+            "blockType": "COMMAND",
+            "text": "change [NAME] by [VALUE]",
+            "description": "Adds a number to a variable of a scope around this block.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "scopeVariables",
+                    "defaultValue": "x"
+                },
+                "VALUE": {
+                    "type": "NUMBER",
+                    "defaultValue": 1
                 }
             }
         },
@@ -87,18 +161,6 @@
             }
         },
         {
-            "opcode": "constant",
-            "blockType": "REPORTER",
-            "text": "constant [NAME]",
-            "description": "Returns the value of a constant, or empty text when it has no definition.",
-            "arguments": {
-                "NAME": {
-                    "type": "STRING",
-                    "menu": "constants"
-                }
-            }
-        },
-        {
             "opcode": "choice",
             "blockType": "REPORTER",
             "text": "[CHOICE]",
@@ -165,6 +227,34 @@
                     "defaultValue": "{\"name\":\"A\",\"score\":10}"
                 }
             }
+        },
+        {
+            "opcode": "defineConstant",
+            "blockType": "COMMAND",
+            "text": "define named constant [NAME] as [VALUE]",
+            "description": "Gives one value a name. Use it only for what a constant made in the editor cannot hold: the `function` block of Named Functions, or another constant. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "defaultValue": "max players"
+                },
+                "VALUE": {
+                    "type": "STRING",
+                    "defaultValue": "5"
+                }
+            }
+        },
+        {
+            "opcode": "constant",
+            "blockType": "REPORTER",
+            "text": "named constant [NAME]",
+            "description": "Returns the value of a named constant, or empty text when it has no definition.",
+            "arguments": {
+                "NAME": {
+                    "type": "STRING",
+                    "menu": "constants"
+                }
+            }
         }
     ],
     "menus": {
@@ -183,6 +273,18 @@
         "storages": {
             "acceptReporters": false,
             "items": "storageMenu"
+        },
+        "symbols": {
+            "acceptReporters": false,
+            "items": "symbolMenu"
+        },
+        "symbolConstants": {
+            "acceptReporters": false,
+            "items": "symbolConstantMenu"
+        },
+        "scopeVariables": {
+            "acceptReporters": false,
+            "items": "scopeVariableMenu"
         }
     }
 }

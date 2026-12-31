@@ -48,7 +48,7 @@ export function host(project: ProjectRuntime, language = 'en', projectOpcode?: (
   const scratch: ScratchApi = {
     extensions: {unsandboxed: true, register: (extension) => void registered.push(extension), ...(projectOpcode ? {projectOpcode} : {})},
     vm: {runtime: project},
-    BlockType: {COMMAND: 'command', REPORTER: 'reporter', BOOLEAN: 'Boolean', HAT: 'hat'},
+    BlockType: {COMMAND: 'command', REPORTER: 'reporter', BOOLEAN: 'Boolean', HAT: 'hat', LOOP: 'loop'},
     ArgumentType: {STRING: 'string', NUMBER: 'number', BOOLEAN: 'Boolean'},
     Cast: {toString: String, toNumber: (value) => Number(value) || 0, toBoolean: Boolean},
     translate

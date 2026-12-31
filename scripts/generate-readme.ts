@@ -54,6 +54,7 @@ function renderBlock(block: BlockDefinition): string {
     rows.push([
       `\`${name}\``,
       argument.menu ? `${titleCase(argument.type)}, menu` :
+        argument.defaultValue === '' ? `${titleCase(argument.type)}, default: empty text` :
         `${titleCase(argument.type)}, default: \`${formatDefault(argument.defaultValue)}\``
     ]);
   }
