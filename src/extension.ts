@@ -13,9 +13,10 @@ import {Events, type EventRuntime, type EventUtility} from './events.js';
 import {installReceiverShape, RECEIVER_SHAPE} from './event-shape.js';
 import {extendBlock} from './extend-block.js';
 import {menuItems} from './definition-menu.js';
-import {installTransientMenu, openMakeState, openManageStates, openTransient, whoItems} from './state-dialogs.js';
+import {readMenuValue} from './definition-store.js';
+import {installTransientMenu, openMakeRecord, openMakeState, openManageStates, openTransient, whoItems} from './state-dialogs.js';
 import {stateTexts} from './state-texts.js';
-import {STATE_KIND, States, type StateRuntime} from './states.js';
+import {RECORD_USE, STATE_KIND, States, type StateRuntime} from './states.js';
 import {closuresOf, offerScopes} from './scopes-port.js';
 import {Scopes, type ScopeUtility} from './scopes.js';
 import {EVENT_USE, SYMBOL_KIND} from './symbols.js';
@@ -77,11 +78,12 @@ export class NamedValuesExtension implements TurboWarpExtension {
     const {store} = this.made;
     this.states = new States(runtime as unknown as StateRuntime, {
       store, storageKey: extensionConfig.id, atFlag: opcodeOf('restoreAtFlag'), whenCloneRestored: opcodeOf('whenCloneRestored'),
-      who: opcodeOf('captureState'), texts: () => stateTexts(this.isJapanese()),
+      who: new Set(['captureState', 'recordState'].map(opcodeOf)), texts: () => stateTexts(this.isJapanese()),
       onChange: (what) => what === 'names' ? this.made.showAgain() : this.made.showPaletteAgain()
     });
     store.registerField({opcode: opcodeOf('restorePrepared'), field: 'STATE', kind: STATE_KIND, use: undefined});
     store.registerField({opcode: opcodeOf('restoreAtFlag'), field: 'STATE', kind: STATE_KIND, use: undefined});
+    for (const opcode of ['recordState', 'isRecorded']) store.registerField({opcode: opcodeOf(opcode), field: 'STATE', kind: STATE_KIND, use: RECORD_USE});
     scratch.gui?.getBlockly?.().then((blockly) => {
       installScopeBlocks(blockly, {
         scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
@@ -114,6 +116,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
         ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
         ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
         ...(block.opcode === 'restoreAtFlag' ? ['---', ...this.stateButtons()] : []),
+        ...(block.opcode === 'recordState' ? ['---', ...this.recordButton()] : []),
         ...(block.opcode === 'whenEvent' ? ['---', ...this.eventButton()] : []),
         ...(SECTION_STARTS.has(block.opcode) ? ['---'] : []),
         ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
@@ -238,6 +241,14 @@ export class NamedValuesExtension implements TurboWarpExtension {
     this.states.restorePrepared(args.STATE);
   }
 
+  public recordState(args: Args): void {
+    this.states.record(this.text(args.WHO), args.STATE);
+  }
+
+  public isRecorded(args: Args): boolean {
+    return this.states.isRecorded(args.STATE);
+  }
+
   public lastStateProblem(): string {
     return this.states.lastProblem;
   }
@@ -245,6 +256,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
   /** For the button in the palette. */
   public makeState(): void {
     if (typeof document !== 'undefined') openMakeState(this.stateOptions());
+  }
+
+  /** For the button in the palette. */
+  public makeRecord(): void {
+    if (typeof document !== 'undefined') openMakeRecord(this.stateOptions());
   }
 
   /** For the button in the palette. */
@@ -336,6 +352,16 @@ export class NamedValuesExtension implements TurboWarpExtension {
     return this.menu(this.stateItems());
   }
 
+  /** Records end with the green flag, so its block has only what is in the project. */
+  public preparedMenu(): MenuItem[] {
+    const ids = new Set(this.states.recordNames().map(({id}) => id));
+    return this.menu(this.stateItems().filter(({value}) => !ids.has(readMenuValue(value)?.id ?? '')));
+  }
+
+  public recordMenu(): MenuItem[] {
+    return this.menu(this.stateItems(RECORD_USE));
+  }
+
   public whoMenu(): MenuItem[] {
     return whoItems(this.states, stateTexts(this.isJapanese()));
   }
@@ -359,11 +385,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
     ];
   }
 
-  private stateItems(): MenuItem[] {
+  private stateItems(use?: string): MenuItem[] {
     const {store} = this.made;
     const texts = stateTexts(this.isJapanese());
     const id = this.scratch.vm?.editingTarget?.id ?? store.stageId();
-    return id === undefined ? [] : menuItems(store, id, STATE_KIND, undefined, {
+    return id === undefined ? [] : menuItems(store, id, STATE_KIND, use, {
       stage: '', onlyThisSprite: '', missing: texts.missing, missingGroup: texts.missingGroup, within: (_owner, name) => name
     });
   }
@@ -382,6 +408,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
       {blockType: BUTTON, text: transient, func: 'chooseTransient'},
       ...(LABEL && names.length ? [{blockType: LABEL, text: marked(names)}] : [])
     ] : [];
+  }
+
+  private recordButton(): Record<string, unknown>[] {
+    const {BUTTON} = this.scratch.BlockType;
+    return BUTTON ? [{blockType: BUTTON, text: stateTexts(this.isJapanese()).makeRecord, func: 'makeRecord'}] : [];
   }
 
   private eventButton(): Record<string, unknown>[] {
@@ -443,6 +474,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
         Object.entries(block.arguments).map(([name, argument]) => {
           const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
             (argument.menu === 'states' ? this.stateItems()[0]?.value :
+              argument.menu === 'preparedStates' ? this.preparedMenu()[0]?.value :
+              argument.menu === 'records' ? this.recordMenu()[0]?.value :
               argument.menu === 'events' || argument.menu === 'eventNames' ? this.made.paletteValue(SYMBOL_KIND, EVENT_USE) :
               argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :
               argument.menu === 'symbolConstants' ? this.made.paletteValue(CONSTANT_KIND) : argument.defaultValue);

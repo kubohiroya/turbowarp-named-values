@@ -111,15 +111,20 @@ const stage = {name: 'Stage', isStage: true, variables: {heading: ['向き', '�
       const now = () => [...['score', 'items', 'best'].map((id) => structuredClone(vm.runtime.getTargetForStage().variables[id].value)), clones().length];
       vm.runtime.greenFlag();
       step();
-      for (const key of ['space', 'space', 's', 'space', 'space', 'space']) press(key);
+      for (const key of ['space', 'space', 's', 'c', 'space', 'space', 'space']) press(key);
+      press('b');
+      const checkpoint = now();
+      for (const key of ['space', 'space', 'space']) press(key);
+      // Records end with the green flag, so B does nothing then.
       vm.runtime.greenFlag();
       step();
+      press('b');
       const start = now();
       press('l');
       const loaded = now();
       const before = clones().map(({direction}: {direction: number}) => direction);
       step();
-      return {start, loaded, moving: clones().every(({direction}: {direction: number}, index: number) => direction !== before[index])};
+      return {start, loaded, checkpoint, moving: clones().every(({direction}: {direction: number}, index: number) => direction !== before[index])};
     },
     /** The blocks of Scratch with values in a list, as loaded from a file and as made by the block. */
     held: async () => {

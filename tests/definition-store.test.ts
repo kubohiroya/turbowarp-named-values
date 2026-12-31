@@ -191,7 +191,7 @@ it('gives the value of a symbol, which only has the id, and its present name', (
   expect(port.valueOf('q')).toBe(symbol);
   expect(port.menuItems('cat', 'general')).toEqual([]);
   const {blocks} = values.getInfo() as {blocks: {func?: string; opcode?: string; arguments: Record<string, {defaultValue?: string}>}[]};
-  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeConstant', 'manageConstants', 'makeSymbol', 'manageSymbols', 'makeState', 'manageStates', 'chooseTransient', 'makeEvent']);
+  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeConstant', 'manageConstants', 'makeSymbol', 'manageSymbols', 'makeState', 'manageStates', 'chooseTransient', 'makeRecord', 'makeEvent']);
   expect(blocks.find(({opcode}) => opcode === 'symbol')!.arguments.SYMBOL!.defaultValue).toBe('q:hit');
 });
 

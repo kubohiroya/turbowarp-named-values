@@ -518,6 +518,102 @@
           "fields": {},
           "shadow": false,
           "topLevel": false
+        },
+        "c": {
+          "opcode": "event_whenkeypressed",
+          "next": "ckeep",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "KEY_OPTION": [
+              "c",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 560,
+          "y": 520
+        },
+        "ckeep": {
+          "opcode": "kubohiroyanamedvalues_recordState",
+          "next": null,
+          "parent": "c",
+          "inputs": {},
+          "fields": {
+            "WHO": [
+              "_project_",
+              null
+            ],
+            "STATE": [
+              "5b0d7c92e1f44a6f8c3a9e2d7146b0fa:checkpoint",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "b": {
+          "opcode": "event_whenkeypressed",
+          "next": "bif",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "KEY_OPTION": [
+              "b",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 560,
+          "y": 680
+        },
+        "bif": {
+          "opcode": "control_if",
+          "next": null,
+          "parent": "b",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "bhas"
+            ],
+            "SUBSTACK": [
+              2,
+              "bback"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "bhas": {
+          "opcode": "kubohiroyanamedvalues_isRecorded",
+          "next": null,
+          "parent": "bif",
+          "inputs": {},
+          "fields": {
+            "STATE": [
+              "5b0d7c92e1f44a6f8c3a9e2d7146b0fa:checkpoint",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "bback": {
+          "opcode": "kubohiroyanamedvalues_restorePrepared",
+          "next": null,
+          "parent": "bif",
+          "inputs": {},
+          "fields": {
+            "STATE": [
+              "5b0d7c92e1f44a6f8c3a9e2d7146b0fa:checkpoint",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
         }
       },
       "comments": {},
@@ -554,6 +650,14 @@
               "scope": "global",
               "use": "_project_",
               "value": "{\"kind\":\"project-state\",\"version\":1,\"targets\":[{\"name\":\"Stage\",\"isStage\":true,\"variables\":{\"score\":0},\"lists\":{\"items\":[]},\"tempo\":60,\"costume\":\"Instructions\",\"volume\":100,\"effects\":{\"color\":0,\"fisheye\":0,\"whirl\":0,\"pixelate\":0,\"mosaic\":0,\"brightness\":0,\"ghost\":0},\"ids\":{\"variables\":{\"score\":\"score\",\"best score\":\"best\"},\"lists\":{\"items\":\"items\"}}},{\"name\":\"star\",\"isStage\":false,\"variables\":{\"turn\":0},\"lists\":{},\"x\":0,\"y\":0,\"direction\":90,\"size\":100,\"visible\":false,\"draggable\":false,\"rotationStyle\":\"all around\",\"order\":0,\"costume\":\"star\",\"volume\":100,\"effects\":{\"color\":0,\"fisheye\":0,\"whirl\":0,\"pixelate\":0,\"mosaic\":0,\"brightness\":0,\"ghost\":0},\"ids\":{\"variables\":{\"turn\":\"turn\"},\"lists\":{}},\"clones\":[]}]}"
+            },
+            {
+              "id": "5b0d7c92e1f44a6f8c3a9e2d7146b0fa",
+              "kind": "state",
+              "name": "checkpoint",
+              "scope": "global",
+              "use": "_record_",
+              "value": ""
             }
           ]
         }

@@ -99,7 +99,7 @@
       "arguments": {
         "STATE": {
           "type": "STRING",
-          "menu": "states"
+          "menu": "preparedStates"
         }
       }
     },
@@ -107,7 +107,7 @@
       "opcode": "restorePrepared",
       "blockType": "COMMAND",
       "text": "go back to [STATE]",
-      "description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\".",
+      "description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\", or one that `record the state of` took. Without a record it changes nothing.",
       "arguments": {
         "STATE": {
           "type": "STRING",
@@ -146,6 +146,35 @@
       "text": "when I come back as a clone",
       "description": "Starts in each clone that a state brought back, in place of \"when I start as a clone\", after its variables and looks came back.",
       "arguments": {}
+    },
+    {
+      "opcode": "recordState",
+      "blockType": "COMMAND",
+      "text": "record the state of [WHO] as [STATE]",
+      "description": "Records the present state under a name, so that any script can go back to it with `go back to [STATE]`. Recording again replaces it. Records end with the green flag or when all stops, and are not saved in the project.",
+      "arguments": {
+        "WHO": {
+          "type": "STRING",
+          "menu": "stateOwners",
+          "defaultValue": "_project_"
+        },
+        "STATE": {
+          "type": "STRING",
+          "menu": "records"
+        }
+      }
+    },
+    {
+      "opcode": "isRecorded",
+      "blockType": "BOOLEAN",
+      "text": "[STATE] is recorded?",
+      "description": "Tells whether a state was recorded under the name since the project started.",
+      "arguments": {
+        "STATE": {
+          "type": "STRING",
+          "menu": "records"
+        }
+      }
     },
     {
       "opcode": "lastStateProblem",
@@ -492,6 +521,14 @@
     "stateOwners": {
       "acceptReporters": false,
       "items": "whoMenu"
+    },
+    "preparedStates": {
+      "acceptReporters": false,
+      "items": "preparedMenu"
+    },
+    "records": {
+      "acceptReporters": false,
+      "items": "recordMenu"
     }
   }
 }

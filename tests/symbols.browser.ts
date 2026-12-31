@@ -320,6 +320,26 @@ test('the state starts again, and is saved and loaded with the clones', () => ed
     assert.deepEqual(await values(), [120, 3, ['剣', '盾'], 1]);
   }
 
+  await call('press', 'makeRecord');
+  await dialog.getByLabel('名前').fill('はじめ');
+  await ok();
+  await expect(dialog.getByRole('alert')).toHaveText('同じ名前の状態があります。');
+  await dialog.getByLabel('名前').fill('門の前');
+  await shoot(page, 'states-record');
+  await ok();
+  const gate = (await call<string[]>('preparedStates'))[1]!;
+  assert.match(gate, /^\w+:門の前$/);
+  assert.equal(await call('primitive', 'isRecorded', {STATE: gate}, 'ねこ'), false);
+  await call('primitive', 'recordState', {WHO: '_project_', STATE: gate}, 'ねこ');
+  await call('setVariable', 'ねこ', '体力', 0);
+  await call('primitive', 'restorePrepared', {STATE: gate}, 'ねこ');
+  assert.deepEqual([await call('primitive', 'isRecorded', {STATE: gate}, 'ねこ'), await call('variable', 'ねこ', '体力')], [true, 3]);
+  await call('press', 'manageStates');
+  await dialog.getByRole('listitem').filter({hasText: '門の前'}).getByRole('button', {name: '削除する'}).click();
+  await dialog.getByRole('button', {name: '本当に削除する'}).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+
   // A state from before the names changed. The menu follows the sprite.
   await call('setVariable', 'ねこ', '体力', 2);
   const saved = await call('primitive', 'captureState', {WHO: '_project_'}, 'ねこ');
@@ -346,7 +366,7 @@ test('the state starts again, and is saved and loaded with the clones', () => ed
   await call('press', 'manageStates');
   await dialog.getByRole('button', {name: '削除する'}).click();
   await dialog.getByRole('button', {name: '本当に削除する'}).click();
-  await expect(dialog.getByText('用意した状態はまだありません。')).toBeVisible();
+  await expect(dialog.getByText('状態はまだありません。')).toBeVisible();
   await dialog.getByRole('button', {name: '閉じる'}).click();
   await expect.poll(async () => (await call<[string][]>('statesShown'))[0]![0]).toBe('はじめ（定義がありません）');
   await call('setVariable', 'とら', 'ライフ', 8);

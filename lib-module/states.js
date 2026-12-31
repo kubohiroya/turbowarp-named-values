@@ -8,6 +8,8 @@ import { holdValue } from './held-values.js';
 export const STATE_KIND = 'state';
 export const PROJECT = '_project_';
 export const STAGE = '_stage_';
+/** The use of a name for a state that scripts record while the project runs. It has no value in the project. */
+export const RECORD_USE = '_record_';
 const KIND = 'project-state';
 const VERSION = 1;
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -113,7 +115,9 @@ export class States {
         this.names = new Map();
         /** The clones of these sprites have yet to come back. */
         this.pending = new Map();
-        this.problems = { refused: new Set(), absent: new Set(), reset: new Set() };
+        this.problems = { refused: new Set(), absent: new Set(), reset: new Set(), kept: new Set() };
+        /** By the id of their names. They end with the run, and are never saved. */
+        this.records = new Map();
         // The VM has deleted the clones, and has not started a script yet.
         runtime.on('PROJECT_START', () => {
             this.begin();
@@ -124,9 +128,14 @@ export class States {
                 }
             }
         });
-        runtime.on('PROJECT_STOP_ALL', () => this.pending.clear());
+        // The green flag stops all, too.
+        runtime.on('PROJECT_STOP_ALL', () => {
+            this.pending.clear();
+            this.records.clear();
+        });
         runtime.on('RUNTIME_DISPOSED', () => {
             this.pending.clear();
+            this.records.clear();
             this.names.clear();
         });
         runtime.on('BEFORE_EXECUTE', () => {
@@ -244,7 +253,9 @@ export class States {
     }
     /** `value` is what a menu of prepared states has. */
     restorePrepared(value) {
-        this.restore(this.preparedText(value));
+        this.begin();
+        this.putBack(this.preparedText(value), this.definition(value)?.use === RECORD_USE ? this.options.texts().notRecorded : undefined);
+        this.finish();
     }
     /** Reads and checks all before it changes any. Undefined stands for a state that is not defined. */
     restore(text) {
@@ -253,24 +264,42 @@ export class States {
         this.finish();
     }
     preparedText(value) {
-        const id = readMenuValue(value)?.id;
+        const state = this.definition(value);
+        return state?.use === RECORD_USE ? this.records.get(state.id) : state && (state.value ?? '');
+    }
+    definition(menuValue) {
+        const id = readMenuValue(menuValue)?.id;
         const state = id === undefined ? undefined : this.options.store.find(id);
-        return state?.kind === STATE_KIND ? state.value ?? '' : undefined;
+        return state?.kind === STATE_KIND ? state : undefined;
+    }
+    /** Keeps the present state under a name. One that cannot be taken leaves the earlier one. */
+    record(who, menuValue) {
+        const name = this.definition(menuValue);
+        if (name?.use !== RECORD_USE) {
+            this.lastProblem = this.options.texts().noRecordName;
+            return;
+        }
+        const text = this.capture(who);
+        if (text !== '')
+            this.records.set(name.id, text);
+    }
+    isRecorded(menuValue) {
+        return this.records.has(this.definition(menuValue)?.id ?? '');
     }
     begin() {
         this.pending.clear();
-        this.problems = { refused: new Set(), absent: new Set(), reset: new Set() };
+        this.problems = { refused: new Set(), absent: new Set(), reset: new Set(), kept: new Set() };
         this.lastProblem = '';
     }
     /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
-    putBack(text) {
+    putBack(text, without = this.options.texts().noState) {
         const texts = this.options.texts();
         const saved = readState(text);
         const matched = Array.isArray(saved) ? this.match(saved) : new Map();
         const next = new Map([...this.pending, ...matched]);
         const others = this.runtime.targets.filter((target) => target.isOriginal === false && ![...next.keys()].some(({ sprite }) => sprite === target.sprite)).length;
         const clones = [...next.values()].reduce((sum, item) => sum + (item.clones?.length ?? 0), others);
-        const refused = text === undefined ? texts.noState : saved === 'newer' ? texts.newer : !saved ? texts.unreadable :
+        const refused = text === undefined ? without : saved === 'newer' ? texts.newer : !saved ? texts.unreadable :
             clones > (this.runtime.runtimeOptions?.maxClones ?? 300) ? texts.tooMany : undefined;
         if (refused !== undefined)
             this.problems.refused.add(refused);
@@ -325,9 +354,9 @@ export class States {
     }
     tell() {
         const texts = this.options.texts();
-        const { refused, absent, reset } = this.problems;
+        const { refused, absent, reset, kept } = this.problems;
         this.lastProblem = [...refused, ...(absent.size ? [texts.absent([...absent].join(', '))] : []),
-            ...(reset.size ? [texts.reset([...reset].join(', '))] : [])].join(' ');
+            ...(reset.size ? [texts.reset([...reset].join(', '))] : []), ...(kept.size ? [texts.kept([...kept].join(', '))] : [])].join(' ');
     }
     apply(target, original, body, item) {
         for (const variable of this.variables(target)) {
@@ -339,6 +368,11 @@ export class States {
             const owner = get(item.ids[part], variable.name);
             const saved = old !== undefined ? get(body[part], old) :
                 typeof owner === 'string' && target.variables[owner] ? undefined : get(body[part], variable.name);
+            // The state tells that it had the variable, but not the value: it could not be saved, or the variable was marked then.
+            if (saved === undefined && old !== undefined) {
+                this.problems.kept.add(variable.name);
+                continue;
+            }
             // As a new variable of Scratch. A value that is left from before would make every load different.
             if (saved === undefined)
                 this.problems.reset.add(variable.name);
@@ -396,7 +430,11 @@ export class States {
         return { different: [...different, ...saved.filter((item) => !found.has(item)).map(({ name }) => name)], still };
     }
     prepared() {
-        return this.options.store.all().filter(({ kind }) => kind === STATE_KIND);
+        return this.options.store.all().filter(({ kind, use }) => kind === STATE_KIND && use !== RECORD_USE);
+    }
+    /** The names for states that scripts record. */
+    recordNames() {
+        return this.options.store.all().filter(({ kind, use }) => kind === STATE_KIND && use === RECORD_USE);
     }
     /**
      * The VM renames sprites only in the menus of its own blocks, and duplicates them without what extensions store.
@@ -422,7 +460,7 @@ export class States {
         let changed = false;
         for (const { blocks } of this.originals()) {
             for (const block of Object.values(blocks._blocks)) {
-                const field = block?.opcode === this.options.who ? block.fields?.WHO : undefined;
+                const field = block && this.options.who.has(block.opcode) ? block.fields?.WHO : undefined;
                 const name = renamed.get(String(field?.value));
                 if (name === undefined)
                     continue;

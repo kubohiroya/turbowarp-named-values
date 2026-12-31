@@ -206,6 +206,17 @@
       ]
     },
     {
+      "opcode": "isRecorded",
+      "blockType": "BOOLEAN",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "records"
+        }
+      ]
+    },
+    {
       "opcode": "jsonValue",
       "blockType": "REPORTER",
       "arguments": [
@@ -236,6 +247,22 @@
       "arguments": []
     },
     {
+      "opcode": "recordState",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "records"
+        },
+        {
+          "id": "WHO",
+          "type": "STRING",
+          "menu": "stateOwners"
+        }
+      ]
+    },
+    {
       "opcode": "removeEventHandler",
       "blockType": "COMMAND",
       "arguments": [
@@ -257,7 +284,7 @@
         {
           "id": "STATE",
           "type": "STRING",
-          "menu": "states"
+          "menu": "preparedStates"
         }
       ]
     },
@@ -420,6 +447,14 @@
     {
       "id": "events",
       "acceptReporters": true
+    },
+    {
+      "id": "preparedStates",
+      "acceptReporters": false
+    },
+    {
+      "id": "records",
+      "acceptReporters": false
     },
     {
       "id": "scopeVariables",

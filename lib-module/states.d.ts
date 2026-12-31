@@ -8,6 +8,8 @@ import type { StateTexts } from './state-texts.js';
 export declare const STATE_KIND = "state";
 export declare const PROJECT = "_project_";
 export declare const STAGE = "_stage_";
+/** The use of a name for a state that scripts record while the project runs. It has no value in the project. */
+export declare const RECORD_USE = "_record_";
 export interface Variable {
     id: string;
     name: string;
@@ -118,8 +120,8 @@ export interface StateOptions {
     /** The opcodes in the project. */
     atFlag: string;
     whenCloneRestored: string;
-    /** Blocks whose field WHO names a sprite. */
-    who: string;
+    /** The opcodes of blocks whose field WHO names a sprite. */
+    who: ReadonlySet<string>;
     texts(): StateTexts;
     /** Called when blocks show something that changed: a name in a menu, or only the marks in the palette. */
     onChange(what: 'names' | 'marks'): void;
@@ -133,6 +135,8 @@ export declare class States {
     /** The clones of these sprites have yet to come back. */
     private readonly pending;
     private problems;
+    /** By the id of their names. They end with the run, and are never saved. */
+    private readonly records;
     constructor(runtime: StateRuntime, options: StateOptions);
     originals(): StateTarget[];
     /** What `who` in a menu stands for. */
@@ -156,6 +160,10 @@ export declare class States {
     /** Reads and checks all before it changes any. Undefined stands for a state that is not defined. */
     restore(text: string | undefined): void;
     private preparedText;
+    private definition;
+    /** Keeps the present state under a name. One that cannot be taken leaves the earlier one. */
+    record(who: string, menuValue: unknown): void;
+    isRecorded(menuValue: unknown): boolean;
     private begin;
     /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
     private putBack;
@@ -171,6 +179,8 @@ export declare class States {
         still: string[];
     };
     prepared(): OwnedDefinition[];
+    /** The names for states that scripts record. */
+    recordNames(): OwnedDefinition[];
     /**
      * The VM renames sprites only in the menus of its own blocks, and duplicates them without what extensions store.
      * It has no event for a duplicate, so this is called with every frame.

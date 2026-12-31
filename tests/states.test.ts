@@ -2,7 +2,7 @@ import {expect, it} from 'vitest';
 import {extensionConfig} from '../src/config.js';
 import {DefinitionStore, type StoreRuntime} from '../src/definition-store.js';
 import {stateTexts} from '../src/state-texts.js';
-import {countState, readState, STATE_KIND, States, type StateRuntime, type StateTarget, type Variable} from '../src/states.js';
+import {countState, readState, RECORD_USE, STATE_KIND, States, type StateRuntime, type StateTarget, type Variable} from '../src/states.js';
 
 type Values = Record<string, unknown>;
 /** A target that does what the VM does, as far as states need it. The id of a variable is its name in capitals. */
@@ -68,7 +68,7 @@ class Project {
   public constructor() {
     this.store = new DefinitionStore(this as unknown as StoreRuntime, extensionConfig.id, 'general', new Set([STATE_KIND]));
     this.states = new States(this as unknown as StateRuntime, {
-      store: this.store, storageKey: extensionConfig.id, atFlag: 'x_restoreAtFlag', whenCloneRestored: 'x_whenCloneRestored', who: 'x_captureState',
+      store: this.store, storageKey: extensionConfig.id, atFlag: 'x_restoreAtFlag', whenCloneRestored: 'x_whenCloneRestored', who: new Set(['x_captureState', 'x_recordState']),
       texts: () => stateTexts(false), onChange: (what) => this.shown.push(what)
     });
   }
@@ -343,4 +343,63 @@ it('tells what a prepared state lacks', () => {
   expect(states.review({use: 'sprite', value})).toEqual({different: ['Tiger'], still: []});
   expect(states.spriteOf(value)).toBe('Tiger');
   expect(readState(value)).toHaveLength(1);
+});
+
+it('records a state under a name for any script, until the flag or a stop', () => {
+  const {project, stage, cat, states} = game();
+  const make = (name: string) => `${project.store.create('Stage', {kind: STATE_KIND, name, scope: 'global', use: RECORD_USE, value: ''}).id}:${name}`;
+  const gate = make('gate');
+  const other = make('other');
+  states.restorePrepared(gate);
+  expect(states.lastProblem).toBe('Nothing is recorded yet. Nothing was changed.');
+  expect(states.isRecorded(gate)).toBe(false);
+
+  states.record('_project_', gate);
+  expect([states.isRecorded(gate), states.isRecorded(other), states.lastProblem]).toEqual([true, false, '']);
+  project.clone(cat);
+  for (let turn = 0; turn < 2; turn += 1) {
+    stage.set('score', 0);
+    cat.set('life', 0);
+    states.restorePrepared(gate);
+    expect([stage.get('score'), cat.get('life'), project.clones().length, states.lastProblem]).toEqual([7, 3, 0, '']);
+  }
+  stage.set('score', 8);
+  states.record('_project_', gate);
+  // A state that cannot be taken leaves the one before.
+  states.record('Nobody', gate);
+  expect(states.lastProblem).toBe('There is no sprite Nobody');
+  stage.set('score', 0);
+  states.restorePrepared(gate);
+  expect(stage.get('score')).toBe(8);
+
+  // It is no prepared state, and nothing of it is saved in the project.
+  expect([states.prepared().length, states.recordNames().map(({name, value}) => [name, value])]).toEqual([0, [['gate', ''], ['other', '']]]);
+  states.record('_project_', project.prepare('start'));
+  expect(states.lastProblem).toBe('There is no such name for a record. Nothing was recorded.');
+  project.flag();
+  expect(states.isRecorded(gate)).toBe(false);
+  states.record('_project_', gate);
+  project.emit('PROJECT_STOP_ALL');
+  expect(states.isRecorded(gate)).toBe(false);
+  states.record('_project_', gate);
+  project.store.remove(gate.split(':')[0]!);
+  expect(states.isRecorded(gate)).toBe(false);
+});
+
+it('leaves a variable as it is when the state had no value for it', () => {
+  const {stage, cat, states} = game();
+  class Other { public readonly a = 1; }
+  const value = new Other();
+  cat.set('life', value);
+  const text = states.capture('_project_');
+  states.restore(text);
+  expect(cat.get('life')).toBe(value);
+  expect(states.lastProblem).toBe('Left as they were, as the state has no value for them: life.');
+  // The best score was marked when the state was taken, and is not any more.
+  cat.set('life', 3);
+  const marked = states.capture('_project_');
+  states.setTransient(stage as unknown as StateTarget, ['BEST'], false);
+  stage.set('best', 500);
+  states.restore(marked);
+  expect(stage.get('best')).toBe(500);
 });
