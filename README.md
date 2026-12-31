@@ -4,7 +4,7 @@
 
 English | [日本語](README.ja.md)
 
-A TurboWarp extension that gives names to constants and to sets of choices (enums). A variable can be declared to take its values from a set of choices.
+A TurboWarp extension that gives names to constants and choices, for use anywhere in a project. It also has variables that exist only inside a scope, events with data, and blocks that save and restore the state of the project.
 
 **User guide:** [English](https://kubohiroya.github.io/turbowarp-named-values/) | [日本語](https://kubohiroya.github.io/turbowarp-named-values/ja/)
 

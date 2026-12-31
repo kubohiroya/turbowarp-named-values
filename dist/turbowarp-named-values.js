@@ -1,6 +1,6 @@
 // Name: TurboWarp-Named-Values
 // ID: kubohiroyanamedvalues
-// Description: Named constants and named sets of choices (enums) for scripts and variables.
+// Description: Named constants and choices, scope variables, events with data, and saving and restoring the state of a project.
 // By: Hiroya Kubo
 // License: MPL-2.0
 
@@ -12,7 +12,7 @@ var extensionConfig = Object.freeze({
 	id: "kubohiroyanamedvalues",
 	slug: "turbowarp-named-values",
 	name: "TurboWarp-Named-Values",
-	description: "Named constants and named sets of choices (enums) for scripts and variables.",
+	description: "Named constants and choices, scope variables, events with data, and saving and restoring the state of a project.",
 	author: "Hiroya Kubo",
 	license: "MPL-2.0",
 	unsandboxed: true,
