@@ -31,6 +31,17 @@
       ]
     },
     {
+      "opcode": "captureState",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "WHO",
+          "type": "STRING",
+          "menu": "stateOwners"
+        }
+      ]
+    },
+    {
       "opcode": "changeScopeVariable",
       "blockType": "COMMAND",
       "arguments": [
@@ -180,11 +191,6 @@
       ]
     },
     {
-      "opcode": "initialValues",
-      "blockType": "COMMAND",
-      "arguments": []
-    },
-    {
       "opcode": "isChoice",
       "blockType": "BOOLEAN",
       "arguments": [
@@ -225,6 +231,11 @@
       "arguments": []
     },
     {
+      "opcode": "lastStateProblem",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
       "opcode": "removeEventHandler",
       "blockType": "COMMAND",
       "arguments": [
@@ -240,13 +251,34 @@
       ]
     },
     {
-      "opcode": "resetVariables",
+      "opcode": "restoreAtFlag",
       "blockType": "COMMAND",
       "arguments": [
         {
-          "id": "SCOPE",
+          "id": "STATE",
           "type": "STRING",
-          "menu": "resetScopes"
+          "menu": "states"
+        }
+      ]
+    },
+    {
+      "opcode": "restorePrepared",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "states"
+        }
+      ]
+    },
+    {
+      "opcode": "restoreState",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "TEXT",
+          "type": "STRING"
         }
       ]
     },
@@ -344,6 +376,11 @@
       ]
     },
     {
+      "opcode": "whenCloneRestored",
+      "blockType": "EVENT",
+      "arguments": []
+    },
+    {
       "opcode": "whenEvent",
       "blockType": "LOOP",
       "arguments": [
@@ -385,11 +422,15 @@
       "acceptReporters": true
     },
     {
-      "id": "resetScopes",
+      "id": "scopeVariables",
       "acceptReporters": false
     },
     {
-      "id": "scopeVariables",
+      "id": "stateOwners",
+      "acceptReporters": false
+    },
+    {
+      "id": "states",
       "acceptReporters": false
     },
     {

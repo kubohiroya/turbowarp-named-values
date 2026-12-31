@@ -1,0 +1,51 @@
+const japanese = {
+  make: 'いまの状態を用意する', manage: '用意した状態の管理', transient: '状態に入れない変数',
+  explain: '変数・リスト・位置・見た目と、クローンをまるごと入れておき、あとで戻せます。',
+  where: '範囲', project: '作品全体', stage: 'ステージ', name: '名前', first: 'はじめ',
+  empty: '名前を入れてください。', taken: '同じ名前の状態があります。',
+  summary: (variables: number, sprites: number, clones: number) => `変数とリスト ${variables}、スプライト ${sprites}、クローン ${clones}`,
+  used: (n: number) => `${n}か所で使用中`, again: 'いまの状態で作り直す', done: '作り直しました',
+  remove: '削除する', reallyRemove: '本当に削除する', none: '用意した状態はまだありません。',
+  staleNote: 'スプライトの位置や変数の値を編集したら、「いまの状態で作り直す」を押してください。',
+  transientNote: '最高点のように、状態を戻しても変えたくない変数に印を付けます。ほかの変数は、あとで作るものも、すべて状態に入ります。',
+  automatic: 'クラウド変数は、いつも状態に入りません。セーブデータは、変数ではなくスコープ変数に入れてください。',
+  everySprite: 'すべて', noVariables: '変数もリストもありません。', list: 'リスト',
+  exclude: '状態に入れない', include: '状態に入れる',
+  ok: 'OK', cancel: 'キャンセル', close: '閉じる',
+  missing: (name: string) => `${name}（定義がありません）`, missingGroup: '定義がありません',
+  newer: '新しい版の「名前付きの値」で作られた状態なので、読めません。何も変えていません。',
+  noSprite: (name: string) => `スプライトがありません：${name}`, unsaved: (names: string) => `保存できない値が入っているので、状態に入れなかった変数：${names}`,
+  unreadable: '状態を読めませんでした。何も変えていません。', noState: '状態の定義がありません。何も変えていません。',
+  tooMany: 'クローンが多すぎます。何も変えていません。',
+  absent: (names: string) => `いまの作品にないもの：${names}。`, reset: (names: string) => `状態になかったので、0か空にした変数：${names}。`,
+  different: (names: string) => `いまと違うもの：${names}`,
+  still: (names: string) => `「クローンが復元されたとき」のブロックがないので、クローンが動きません：${names}`,
+  marked: (names: readonly string[]) => `入れない：${names.slice(0, 3).join('、')}${names.length > 3 ? ` ほか${names.length - 3}` : ''}`
+};
+export type StateTexts = typeof japanese;
+
+const english: StateTexts = {
+  make: 'Prepare the Current State', manage: 'Manage Prepared States', transient: 'Variables Not in States',
+  explain: 'Keeps variables, lists, positions, looks and all clones as they are now, to put them back later.',
+  where: 'What', project: 'the whole project', stage: 'Stage', name: 'Name', first: 'start',
+  empty: 'Enter a name.', taken: 'There is a state with this name.',
+  summary: (variables: number, sprites: number, clones: number) => `variables and lists: ${variables}, sprites: ${sprites}, clones: ${clones}`,
+  used: (n: number) => n === 1 ? 'used in 1 place' : `used in ${n} places`, again: 'Replace with the current state', done: 'Replaced',
+  remove: 'Delete', reallyRemove: 'Really delete', none: 'There are no prepared states yet.',
+  staleNote: 'After you edit positions or values, press "Replace with the current state".',
+  transientNote: 'Tick what should stay when a state is put back, such as a best score. All others are in every state, also those that you make later.',
+  automatic: 'Cloud variables are never in a state. Keep a saved game in a scope variable, not in one of these.',
+  everySprite: 'For all sprites', noVariables: 'There are no variables or lists.', list: 'list',
+  exclude: 'Leave out of states', include: 'Put in states',
+  ok: 'OK', cancel: 'Cancel', close: 'Close',
+  missing: (name: string) => `${name} (not defined)`, missingGroup: 'Not defined',
+  newer: 'A newer version of Named Values made this state, so it cannot be read. Nothing was changed.',
+  noSprite: (name: string) => `There is no sprite ${name}`, unsaved: (names: string) => `Not in the state, as their values cannot be saved: ${names}`,
+  unreadable: 'The state could not be read. Nothing was changed.', noState: 'The state is not defined. Nothing was changed.',
+  tooMany: 'There are too many clones. Nothing was changed.',
+  absent: (names: string) => `Not in the project now: ${names}.`, reset: (names: string) => `Not in the state, so set to 0 or empty: ${names}.`,
+  different: (names: string) => `Different now: ${names}`,
+  still: (names: string) => `Clones will do nothing, as there is no block "when I come back as a clone": ${names}`,
+  marked: (names: readonly string[]) => `left out: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+};
+export const stateTexts = (inJapanese: boolean): StateTexts => inJapanese ? japanese : english;

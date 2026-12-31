@@ -1,5 +1,5 @@
 import { type MenuItem } from './definition-menu.js';
-import { type OwnedDefinition, type StoreRuntime } from './definition-store.js';
+import { DefinitionStore, type OwnedDefinition, type StoreRuntime } from './definition-store.js';
 import type { ScratchApi } from './runtime-api.js';
 import { CONSTANT_KIND } from './constants.js';
 import { SYMBOL_KIND } from './symbols.js';
@@ -18,7 +18,7 @@ export declare class DefinitionTools {
     private readonly runtime;
     private readonly extensionId;
     private readonly isJapanese;
-    private readonly store;
+    readonly store: DefinitionStore;
     private blockly;
     /** The one that the palette offers, since the last one made is likely the next one used. */
     private readonly latest;
@@ -55,6 +55,8 @@ export declare class DefinitionTools {
     /** The id in the value of a menu or of a script, with and without a definition. */
     symbolId(value: unknown): string | undefined;
     symbol(value: unknown): OwnedDefinition | undefined;
+    /** For when only what the palette tells has changed. */
+    showPaletteAgain(): void;
     /** Has the blocks made again, for when their shape changed. */
     showAgain(): void;
     private texts;

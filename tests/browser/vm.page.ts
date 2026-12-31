@@ -1,6 +1,7 @@
 // The built extension in the real VM and Scratch Blocks.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import sample from '../../samples/choose-direction/project.json' with {type: 'json'};
+import saveSample from '../../samples/save-and-load/project.json' with {type: 'json'};
 
 declare const EditorRuntime: any;
 
@@ -85,6 +86,40 @@ const stage = {name: 'Stage', isStage: true, variables: {heading: ['向き', '�
       for (let step = 0; step < 3; step++) vm.runtime._step();
       const {variables} = vm.runtime.getTargetForStage();
       return Object.fromEntries(Object.entries<any>(variables).map(([id, variable]) => [id, variable.value]));
+    },
+    /** TurboWarp-Browser-Storage is not here. This is what the sample needs of it. */
+    saveSample: async () => {
+      let saved: unknown = '';
+      vm.extensionManager._loadedExtensions.set('kubohiroyabrowserstorage', '');
+      Object.assign(vm.runtime._primitives, {
+        kubohiroyabrowserstorage_useIndexedDb: () => undefined,
+        kubohiroyabrowserstorage_saveValue: ({VALUE}: {VALUE: unknown}) => {
+          saved = VALUE;
+        },
+        kubohiroyabrowserstorage_loadValue: () => saved
+      });
+      await host.loadProject({...saveSample, monitors: [], extensions: [ID],
+        targets: saveSample.targets.map((target) => ({...target, costumes: stage.costumes}))});
+      const step = () => {
+        for (let count = 0; count < 4; count++) vm.runtime._step();
+      };
+      const press = (key: string) => {
+        vm.runtime.startHats('event_whenkeypressed', {KEY_OPTION: key});
+        step();
+      };
+      const clones = () => vm.runtime.targets.filter(({isOriginal}: {isOriginal: boolean}) => !isOriginal);
+      const now = () => [...['score', 'items', 'best'].map((id) => structuredClone(vm.runtime.getTargetForStage().variables[id].value)), clones().length];
+      vm.runtime.greenFlag();
+      step();
+      for (const key of ['space', 'space', 's', 'space', 'space', 'space']) press(key);
+      vm.runtime.greenFlag();
+      step();
+      const start = now();
+      press('l');
+      const loaded = now();
+      const before = clones().map(({direction}: {direction: number}) => direction);
+      step();
+      return {start, loaded, moving: clones().every(({direction}: {direction: number}, index: number) => direction !== before[index])};
     },
     /** The blocks of Scratch with values in a list, as loaded from a file and as made by the block. */
     held: async () => {

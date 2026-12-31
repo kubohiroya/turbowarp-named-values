@@ -25,7 +25,7 @@ export function target(scripts: Script[], {isOriginal = true, id = ID, targetId 
       Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, {value}])),
       Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, {block: input(value)}])));
   }
-  return {id: targetId, isOriginal, blocks: {_blocks: blocks}};
+  return Object.assign({id: targetId, isOriginal, blocks: {_blocks: blocks}}, {sprite: {}, variables: {}, getName: () => targetId});
 }
 
 export function runtime(...targets: Target[]) {

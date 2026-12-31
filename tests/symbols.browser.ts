@@ -278,77 +278,77 @@ test('constants are made in a dialog with their value, and follow a change', () 
   for (const compiled of [false, true]) await expect.poll(async () => (await call<{value: unknown}>('run', compiled)).value).toBe('9');
 }));
 
-test('variables go back to their initial values with the green flag', () => editor(async (page, call) => {
+test('the state starts again, and is saved and loaded with the clones', () => editor(async (page, call) => {
   const dialog = page.locator('dialog');
-  const box = (name: RegExp) => dialog.getByRole('checkbox', {name});
   const ok = () => dialog.getByRole('button', {name: 'OK'}).click();
-  const flag = async (compiled: boolean) => (await call<{value: unknown}>('run', compiled)).value;
-  type Initial = {shown: string[]; above: boolean; saved: number};
+  const values = async () => [await call('variable', 'Stage', '最高点'), await call('variable', 'ねこ', '体力'), await call('variable', 'ねこ', '持ち物'), await call('clones')];
   await call('variables', 'ねこ');
-  await call('press', 'setInitialValues');
+  await call('setVariable', 'ねこ', '体力', 3);
+  await call('press', 'chooseTransient');
   await expect(dialog.getByText('クラウド変数は')).toBeVisible();
-  await expect(dialog.getByRole('checkbox', {checked: true})).toHaveCount(0);
-  await expect(dialog.getByLabel('体力の初期値')).toBeDisabled();
-  await box(/^体力/).check();
-  await dialog.getByLabel('体力の初期値').fill('3');
-  await box(/^持ち物/).check();
-  await expect(dialog.getByLabel('持ち物の初期値')).toHaveValue('剣\n盾');
-  await dialog.getByLabel('持ち物の初期値').fill('剣');
-  await box(/^value/).check();
-  await shoot(page, 'initial-values');
+  await expect(dialog.getByRole('checkbox', {name: '☁ 世界'})).toHaveCount(0);
+  await dialog.getByRole('checkbox', {name: '最高点'}).check();
+  await shoot(page, 'states-left-out');
   await ok();
-  await expect.poll(() => call('initial', 'ねこ')).toEqual({shown: ['体力＝3、持ち物＝1項目'], above: false, saved: 1} satisfies Initial);
-  assert.equal((await call<Initial>('initial', 'Stage')).saved, 1);
-  await shoot(page, 'initial-block');
+  assert.deepEqual(await call('marked', 'Stage'), ['最高点']);
+  assert.equal(await call('variableMenu', 'read'), '状態に入れない');
+  assert.deepEqual(await call('marked', 'ねこ'), ['体力']);
+  assert.equal(await call('variableMenu', 'read'), '状態に入れる');
+  assert.deepEqual(await call('marked', 'ねこ'), []);
+
+  await call('clone', 'ねこ');
+  await call('press', 'makeState');
+  await expect(dialog.getByLabel('名前')).toHaveValue('はじめ');
+  await expect(dialog.getByText(/クローン 1$/)).toBeVisible();
+  await dialog.getByLabel('名前').fill('');
+  await ok();
+  await expect(dialog.getByRole('alert')).toHaveText('名前を入れてください。');
+  await dialog.getByLabel('名前').fill('はじめ');
+  await ok();
+  await expect(dialog).toHaveCount(0);
+  const [state] = await call<string[]>('preparedStates');
+  assert.match(state!, /^\w+:はじめ$/);
+  await call('stateScripts', state, 'ねこ');
+  assert.deepEqual(await call('statesShown'), [['はじめ', false], ['ねこ', false]]);
+  await shoot(page, 'states-blocks');
+
   for (const compiled of [false, true]) {
     await call('setVariable', 'ねこ', '体力', 1);
     await call('setVariable', 'ねこ', '持ち物', []);
     await call('setVariable', 'Stage', '最高点', 120);
-    assert.equal(await flag(compiled), 3);
-    assert.deepEqual([await call('variable', 'ねこ', '持ち物'), await call('variable', 'Stage', '最高点')], [['剣'], 120]);
+    assert.equal((await call<{value: unknown}>('run', compiled)).value, 3);
+    assert.deepEqual(await values(), [120, 3, ['剣', '盾'], 1]);
   }
 
-  // The pencil and the menu of a variable open it again. One step for undo.
-  await page.locator('[data-initial-values=edit]').click();
-  await expect(dialog.getByLabel('体力の初期値')).toHaveValue('3');
-  await dialog.getByRole('button', {name: 'キャンセル'}).click();
-  assert.equal(await call('variableMenu'), '「体力」の初期値…');
-  await expect(dialog.getByLabel('体力の初期値')).toBeFocused();
-  await page.keyboard.type('5');
-  await page.keyboard.press('Enter');
-  await expect(dialog).toHaveCount(0);
-  await expect.poll(async () => (await call<Initial>('initial', 'ねこ')).shown).toEqual(['体力＝5、持ち物＝1項目']);
-  await page.waitForTimeout(50);
-  await call('undo', false);
-  await expect.poll(() => flag(true)).toBe(3);
-  await call('undo', true);
-  await expect.poll(() => flag(true)).toBe(5);
-
-  // It follows a rename, also in a duplicate, and a variable that comes back.
+  // A state from before the names changed. The menu follows the sprite.
+  await call('setVariable', 'ねこ', '体力', 2);
+  const saved = await call('primitive', 'captureState', {WHO: '_project_'}, 'ねこ');
   await call('renameVariable', 'ねこ', '体力', 'ライフ');
-  await expect.poll(async () => (await call<Initial>('initial', 'ねこ')).shown).toEqual(['ライフ＝5、持ち物＝1項目']);
-  await call('run', false);
-  await call('duplicate', 'ねこ');
-  await call('edit', 'ねこ2');
-  await call('run', false);
-  await call('renameVariable', 'ねこ2', 'ライフ', '元気');
-  await expect.poll(async () => (await call<Initial>('initial', 'ねこ2')).shown).toEqual(['元気＝5、持ち物＝1項目']);
-  await call('deleteVariable', 'ねこ2', '持ち物');
-  await expect.poll(async () => (await call<Initial>('initial', 'ねこ2')).shown).toEqual(['元気＝5']);
-  await call('undo', false);
-  await expect.poll(async () => (await call<Initial>('initial', 'ねこ2')).shown).toEqual(['元気＝5、持ち物＝1項目']);
+  await call('renameSprite', 'ねこ', 'とら');
+  await expect.poll(async () => (await call<[string][]>('statesShown'))[1]![0]).toBe('とら');
+  await call('setVariable', 'とら', 'ライフ', 9);
+  await call('primitive', 'restoreState', {TEXT: saved}, 'とら');
+  assert.equal(await call('variable', 'とら', 'ライフ'), 2);
+  assert.equal(await call('primitive', 'lastStateProblem', {}, 'とら'), '');
 
-  // All of it is there after saving, with no other block of this extension.
+  await call('press', 'manageStates');
+  await expect(dialog.getByText('1か所で使用中')).toBeVisible();
+  await expect(dialog.getByText(/^いまと違うもの：.*とら/)).toBeVisible();
+  await expect(dialog.getByText(/クローンが動きません：とら$/)).toBeVisible();
+  await shoot(page, 'states-manage');
+  await dialog.getByRole('button', {name: 'いまの状態で作り直す'}).click();
+  await expect(dialog.getByText('作り直しました')).toBeVisible();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
   await call('reload');
-  for (const [sprite, name] of [['ねこ', 'ライフ'], ['ねこ2', '元気']]) await call('setVariable', sprite, name, 1);
-  await call('run', true);
-  assert.deepEqual([await call('variable', 'ねこ', 'ライフ'), await call('variable', 'ねこ2', '元気')], [5, 5]);
+  assert.equal((await call<{value: unknown}>('run', true)).value, 2);
 
-  // Without a tick, there is no block.
-  await call('edit', 'ねこ');
-  await call('press', 'setInitialValues');
-  for (const each of await dialog.getByRole('checkbox').all()) await each.uncheck();
-  await ok();
-  await expect.poll(() => call('initial', 'ねこ')).toEqual({shown: [], above: false, saved: 0} satisfies Initial);
-  assert.equal((await call<Initial>('initial', 'Stage')).saved, 0);
+  await call('edit', 'とら');
+  await call('press', 'manageStates');
+  await dialog.getByRole('button', {name: '削除する'}).click();
+  await dialog.getByRole('button', {name: '本当に削除する'}).click();
+  await expect(dialog.getByText('用意した状態はまだありません。')).toBeVisible();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+  await expect.poll(async () => (await call<[string][]>('statesShown'))[0]![0]).toBe('はじめ（定義がありません）');
+  await call('setVariable', 'とら', 'ライフ', 8);
+  assert.equal((await call<{value: unknown}>('run', true)).value, 8);
 }));

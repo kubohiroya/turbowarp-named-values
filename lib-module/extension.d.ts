@@ -1,7 +1,6 @@
 import { type InspectorConstant, type ListDeclaration, type ListStorage } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
 import { type EventUtility } from './events.js';
-import { type VariablesTarget } from './initial-values.js';
 import { type ScopeUtility } from './scopes.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
@@ -14,8 +13,7 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly made;
     private readonly scopes;
     private readonly events;
-    private readonly initial;
-    private readonly initialEditor;
+    private readonly states;
     private shapesReceivers;
     private readonly opcodeOf;
     constructor(scratch: ScratchApi);
@@ -46,15 +44,18 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     addEventHandler(args: Args, util: EventUtility): void;
     removeEventHandler(args: Args, util: EventUtility): void;
     lastEventError(): string;
-    resetVariables(args: Args, util: {
-        target: VariablesTarget;
-    }): void;
+    captureState(args: Args): string;
+    restoreState(args: Args): void;
+    restorePrepared(args: Args): void;
     /** The green flag does this. Here it is for a click on the block. */
-    initialValues(_args: Args, util: {
-        target: VariablesTarget;
-    }): void;
+    restoreAtFlag(args: Args): void;
+    lastStateProblem(): string;
     /** For the button in the palette. */
-    setInitialValues(): void;
+    makeState(): void;
+    /** For the button in the palette. */
+    manageStates(): void;
+    /** For the button in the palette. */
+    chooseTransient(): void;
     /** For the button in the palette. */
     makeEvent(): void;
     /** For the button in the palette. */
@@ -78,12 +79,16 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     symbolMenu(): MenuItem[];
     eventMenu(): MenuItem[];
     eventTimesMenu(): MenuItem[];
-    resetScopeMenu(): MenuItem[];
+    stateMenu(): MenuItem[];
+    whoMenu(): MenuItem[];
     /** The editor fills the menu from the scopes around each block. */
     scopeVariableMenu(): MenuItem[];
     symbolConstantMenu(): MenuItem[];
     private buttons;
-    private initialValuesButton;
+    private stateItems;
+    private stateOptions;
+    /** The marks are on variables, which do not show them, so the palette tells which there are. */
+    private stateButtons;
     private eventButton;
     /** The block needs its first variable, which only XML can give it. */
     private scopeInPalette;

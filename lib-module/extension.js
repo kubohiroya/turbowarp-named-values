@@ -8,9 +8,11 @@ import { DefinitionTools } from './definition-tools.js';
 import { installScopeBlocks, scopeTexts, scopeXml } from './scope-editor.js';
 import { Events } from './events.js';
 import { installReceiverShape, RECEIVER_SHAPE } from './event-shape.js';
-import { InitialValueEditor } from './initial-value-editor.js';
-import { initialValueTexts } from './initial-value-texts.js';
-import { InitialValues } from './initial-values.js';
+import { extendBlock } from './extend-block.js';
+import { menuItems } from './definition-menu.js';
+import { installTransientMenu, openMakeState, openManageStates, openTransient, whoItems } from './state-dialogs.js';
+import { stateTexts } from './state-texts.js';
+import { STATE_KIND, States } from './states.js';
 import { closuresOf, offerScopes } from './scopes-port.js';
 import { Scopes } from './scopes.js';
 import { EVENT_USE, SYMBOL_KIND } from './symbols.js';
@@ -45,14 +47,26 @@ export class NamedValuesExtension {
         this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
             'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
         offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
-        const variables = runtime;
-        this.initial = new InitialValues(variables, opcodeOf('initialValues'));
-        this.initialEditor = new InitialValueEditor(this.initial, () => variables.targets, scratch.vm, () => initialValueTexts(this.isJapanese()));
+        const { store } = this.made;
+        this.states = new States(runtime, {
+            store, storageKey: extensionConfig.id, atFlag: opcodeOf('restoreAtFlag'), whenCloneRestored: opcodeOf('whenCloneRestored'),
+            who: opcodeOf('captureState'), texts: () => stateTexts(this.isJapanese()),
+            onChange: (what) => what === 'names' ? this.made.showAgain() : this.made.showPaletteAgain()
+        });
+        store.registerField({ opcode: opcodeOf('restorePrepared'), field: 'STATE', kind: STATE_KIND, use: undefined });
+        store.registerField({ opcode: opcodeOf('restoreAtFlag'), field: 'STATE', kind: STATE_KIND, use: undefined });
         scratch.gui?.getBlockly?.().then((blockly) => {
             installScopeBlocks(blockly, {
                 scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
             }, () => scopeTexts(this.isJapanese()));
-            this.initialEditor.attach(blockly);
+            const { Blocks } = (blockly ?? {});
+            if (Blocks)
+                extendBlock(Blocks, opcodeOf('restoreAtFlag'), (given) => ({ ...given, init() {
+                        given.init.call(this);
+                        this.setPreviousStatement(false);
+                    } }));
+            if (Blocks)
+                installTransientMenu(Blocks, this.states, () => stateTexts(this.isJapanese()));
             this.shapesReceivers = installReceiverShape(blockly);
             if (this.shapesReceivers)
                 this.made.showAgain();
@@ -74,7 +88,7 @@ export class NamedValuesExtension {
             blocks: blockDefinitions.flatMap((block) => [
                 ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
                 ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
-                ...(block.opcode === 'resetVariables' ? ['---', ...this.initialValuesButton()] : []),
+                ...(block.opcode === 'restoreAtFlag' ? ['---', ...this.stateButtons()] : []),
                 ...(block.opcode === 'whenEvent' ? ['---', ...this.eventButton()] : []),
                 ...(SECTION_STARTS.has(block.opcode) ? ['---'] : []),
                 ...(block.opcode === 'scope' ? this.scopeInPalette() : []),
@@ -158,16 +172,36 @@ export class NamedValuesExtension {
     lastEventError() {
         return this.events.lastError;
     }
-    resetVariables(args, util) {
-        this.initial.resetIn(this.text(args.SCOPE), util.target);
+    captureState(args) {
+        return this.states.capture(this.text(args.WHO));
+    }
+    restoreState(args) {
+        this.states.restore(this.text(args.TEXT));
+    }
+    restorePrepared(args) {
+        this.states.restorePrepared(args.STATE);
     }
     /** The green flag does this. Here it is for a click on the block. */
-    initialValues(_args, util) {
-        this.initial.reset(util.target);
+    restoreAtFlag(args) {
+        this.states.restorePrepared(args.STATE);
+    }
+    lastStateProblem() {
+        return this.states.lastProblem;
     }
     /** For the button in the palette. */
-    setInitialValues() {
-        this.initialEditor.open();
+    makeState() {
+        if (typeof document !== 'undefined')
+            openMakeState(this.stateOptions());
+    }
+    /** For the button in the palette. */
+    manageStates() {
+        if (typeof document !== 'undefined')
+            openManageStates(this.stateOptions());
+    }
+    /** For the button in the palette. */
+    chooseTransient() {
+        if (typeof document !== 'undefined')
+            openTransient(this.stateOptions());
     }
     /** For the button in the palette. */
     makeEvent() {
@@ -229,14 +263,11 @@ export class NamedValuesExtension {
         return this.isJapanese() ? [{ text: '毎回', value: 'always' }, { text: '一度だけ', value: 'once' }] :
             [{ text: this.scratch.translate('each time'), value: 'always' }, { text: this.scratch.translate('once'), value: 'once' }];
     }
-    resetScopeMenu() {
-        const { translate } = this.scratch;
-        return this.isJapanese() ? [
-            { text: 'このスプライトの変数', value: 'sprite' }, { text: 'すべてのスプライト用の変数', value: 'stage' }, { text: '作品のすべての変数', value: 'all' }
-        ] : [
-            { text: translate('variables of this sprite'), value: 'sprite' }, { text: translate('variables for all sprites'), value: 'stage' },
-            { text: translate('all variables in the project'), value: 'all' }
-        ];
+    stateMenu() {
+        return this.menu(this.stateItems());
+    }
+    whoMenu() {
+        return whoItems(this.states, stateTexts(this.isJapanese()));
     }
     /** The editor fills the menu from the scopes around each block. */
     scopeVariableMenu() {
@@ -255,11 +286,27 @@ export class NamedValuesExtension {
             { blockType: BUTTON, text: manage, func: manageFunc }
         ];
     }
-    initialValuesButton() {
-        const { BUTTON } = this.scratch.BlockType;
-        return BUTTON ? [{
-                blockType: BUTTON, text: this.isJapanese() ? '変数の初期値を決める' : this.scratch.translate('Set Initial Values'), func: 'setInitialValues'
-            }] : [];
+    stateItems() {
+        const { store } = this.made;
+        const texts = stateTexts(this.isJapanese());
+        const id = this.scratch.vm?.editingTarget?.id ?? store.stageId();
+        return id === undefined ? [] : menuItems(store, id, STATE_KIND, undefined, {
+            stage: '', onlyThisSprite: '', missing: texts.missing, missingGroup: texts.missingGroup, within: (_owner, name) => name
+        });
+    }
+    stateOptions() {
+        return { document, texts: stateTexts(this.isJapanese()), states: this.states, store: this.made.store };
+    }
+    /** The marks are on variables, which do not show them, so the palette tells which there are. */
+    stateButtons() {
+        const { BUTTON, LABEL } = this.scratch.BlockType;
+        const { make, manage, transient, marked } = stateTexts(this.isJapanese());
+        const names = this.states.transientNames();
+        return BUTTON ? [
+            { blockType: BUTTON, text: make, func: 'makeState' }, { blockType: BUTTON, text: manage, func: 'manageStates' },
+            { blockType: BUTTON, text: transient, func: 'chooseTransient' },
+            ...(LABEL && names.length ? [{ blockType: LABEL, text: marked(names) }] : [])
+        ] : [];
     }
     eventButton() {
         const { BUTTON } = this.scratch.BlockType;
@@ -303,14 +350,15 @@ export class NamedValuesExtension {
             ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
             ...(block.opcode === 'scopeVariable' ? { allowDropAnywhere: true } : {}),
             ...(block.opcode === 'scope' ? { branchIconURI: '', hideFromPalette: this.scratch.BlockType.XML !== undefined } : {}),
-            ...(block.opcode === 'initialValues' ? { isTerminal: true, hideFromPalette: true } : {}),
+            ...(block.opcode === 'restoreAtFlag' ? { isTerminal: true } : block.opcode === 'whenCloneRestored' ? { isEdgeActivated: false } : {}),
             ...(block.opcode === 'whenEvent' ?
                 { branchIconURI: '', isTerminal: true, ...(this.shapesReceivers ? { extensions: [RECEIVER_SHAPE] } : {}) } : {}),
             arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
                 const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
-                    (argument.menu === 'events' || argument.menu === 'eventNames' ? this.made.paletteValue(SYMBOL_KIND, EVENT_USE) :
-                        argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :
-                            argument.menu === 'symbolConstants' ? this.made.paletteValue(CONSTANT_KIND) : argument.defaultValue);
+                    (argument.menu === 'states' ? this.stateItems()[0]?.value :
+                        argument.menu === 'events' || argument.menu === 'eventNames' ? this.made.paletteValue(SYMBOL_KIND, EVENT_USE) :
+                            argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :
+                                argument.menu === 'symbolConstants' ? this.made.paletteValue(CONSTANT_KIND) : argument.defaultValue);
                 return [name, {
                         type: this.scratch.ArgumentType[argument.type],
                         ...(argument.menu === undefined ? {} : { menu: argument.menu }),

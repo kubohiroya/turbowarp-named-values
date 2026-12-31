@@ -24,7 +24,6 @@ export interface ScratchApi {
             id: string;
         } | null;
         refreshWorkspace?(): void;
-        on?(event: string, listener: () => void): unknown;
     };
     /** Only in an editor. */
     gui?: {
@@ -34,6 +33,7 @@ export interface ScratchApi {
         readonly BUTTON?: string;
         readonly LABEL?: string;
         readonly LOOP?: string;
+        readonly EVENT?: string;
         readonly XML?: string;
     };
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;

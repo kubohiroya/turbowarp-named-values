@@ -92,23 +92,66 @@
             }
         },
         {
-            "opcode": "resetVariables",
+            "opcode": "restoreAtFlag",
             "blockType": "COMMAND",
-            "text": "reset [SCOPE] to initial values",
-            "description": "Puts variables and lists back to the initial values that were set for them, without the green flag. Choose those of this sprite, those for all sprites, or all in the project. In a clone, those of this sprite are those of the clone. Variables without an initial value stay.",
+            "text": "each time the green flag is clicked, first go back to [STATE]",
+            "description": "With every green flag, puts back a prepared state before any script starts. It connects to nothing, and works in any sprite or the stage. A click on the block does it at once.",
             "arguments": {
-                "SCOPE": {
+                "STATE": {
                     "type": "STRING",
-                    "menu": "resetScopes",
-                    "defaultValue": "sprite"
+                    "menu": "states"
                 }
             }
         },
         {
-            "opcode": "initialValues",
+            "opcode": "restorePrepared",
             "blockType": "COMMAND",
-            "text": "each time the green flag is clicked, reset",
-            "description": "Has the initial values of the variables of one sprite or the stage, and shows them. The dialog of \"Set Initial Values\" puts it there, so it is not in the palette. It connects to nothing. With every green flag, the variables get their values before any script starts. A click on the block does it at once, and the pencil opens the dialog. Without the block, the variables keep what they had.",
+            "text": "go back to [STATE]",
+            "description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\".",
+            "arguments": {
+                "STATE": {
+                    "type": "STRING",
+                    "menu": "states"
+                }
+            }
+        },
+        {
+            "opcode": "captureState",
+            "blockType": "REPORTER",
+            "text": "state of [WHO]",
+            "description": "Returns the present state of the whole project, the stage, or a sprite with its clones, as one text: variables and lists, position and looks. Variables that were marked to be left out are not in it. Keep the text in a scope variable, and save it with TurboWarp-Browser-Storage.",
+            "arguments": {
+                "WHO": {
+                    "type": "STRING",
+                    "menu": "stateOwners",
+                    "defaultValue": "_project_"
+                }
+            }
+        },
+        {
+            "opcode": "restoreState",
+            "blockType": "COMMAND",
+            "text": "go back to state [TEXT]",
+            "description": "Puts back a state that `state of` returned. The clones are made again. The scripts of the stage and sprites go on; only those of the old clones end. Variables that are not in the state become 0 or empty. A text that is not a state changes nothing.",
+            "arguments": {
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": ""
+                }
+            }
+        },
+        {
+            "opcode": "whenCloneRestored",
+            "blockType": "EVENT",
+            "text": "when I come back as a clone",
+            "description": "Starts in each clone that a state brought back, in place of \"when I start as a clone\", after its variables and looks came back.",
+            "arguments": {}
+        },
+        {
+            "opcode": "lastStateProblem",
+            "blockType": "REPORTER",
+            "text": "problem with the last state",
+            "description": "Tells why the last state was not taken or put back, or what of it did not match. Empty when all went well.",
             "arguments": {}
         },
         {
@@ -442,9 +485,13 @@
             "acceptReporters": false,
             "items": "eventTimesMenu"
         },
-        "resetScopes": {
+        "states": {
             "acceptReporters": false,
-            "items": "resetScopeMenu"
+            "items": "stateMenu"
+        },
+        "stateOwners": {
+            "acceptReporters": false,
+            "items": "whoMenu"
         }
     }
 }

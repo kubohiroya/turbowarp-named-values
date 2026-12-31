@@ -106,20 +106,26 @@ const project = {
     },
     variable: (sprite: string, name: string) => variable(sprite, name).value,
     renameVariable: (sprite: string, from: string, to: string) => workspace.renameVariableById(variable(sprite, from).id, to),
-    deleteVariable: (sprite: string, name: string) => workspace.deleteVariableById(variable(sprite, name).id),
-    undo: (redo: boolean) => workspace.undo(redo),
-    /** The blocks with initial values: what the editor shows, and how many the VM has in a sprite. */
-    initial: (sprite: string) => {
-      const blocks = workspace.getAllBlocks().filter(({type}: any) => type === `${ID}_initialValues`);
-      return {shown: blocks.map((block: any) => block.getField('SUMMARY').getText()), above: blocks.some((block: any) => block.previousConnection),
-        saved: Object.values<any>(named(sprite).blocks._blocks).filter(({opcode}) => opcode === `${ID}_initialValues`).length};
+    preparedStates: () => (vm.runtime.getTargetForStage().extensionStorage[ID]?.definitions ?? []).map(({id, name}: any) => `${id}:${name}`),
+    marked: (sprite: string) => (named(sprite).extensionStorage?.[ID]?.transient ?? []).map((id: string) => named(sprite).variables[id].name),
+    /** A block for the green flag, and one that takes the state of a sprite. */
+    stateScripts: (state: string, who: string) => {
+      const blockly = (globalThis as any).Blockly;
+      blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml><block type="${ID}_restoreAtFlag" x="60" y="60"><field name="STATE">${state}</field></block>
+        <block type="${ID}_captureState" x="60" y="160"><field name="WHO">${who}</field></block></xml>`), workspace);
     },
-    variableMenu: () => {
-      const options: any[] = [];
-      workspace.getBlockById('read').customContextMenu(options);
-      options.at(-1).callback();
-      return options.at(-1).text;
+    statesShown: () => workspace.getAllBlocks().filter(({type}: any) => /_(restoreAtFlag|captureState)$/.test(type)).map((block: any) =>
+      [(block.getField('STATE') ?? block.getField('WHO')).getText(), Boolean(block.previousConnection)]),
+    clones: () => vm.runtime.targets.filter(({isOriginal}: any) => !isOriginal).length,
+    /** The words that a right-click on a variable block adds, and what the first does. */
+    variableMenu: (id: string) => {
+      const options: {text: string; callback(): void}[] = [];
+      workspace.getBlockById(id).customContextMenu(options);
+      options.at(-1)!.callback();
+      return options.at(-1)!.text;
     },
+    primitive: (opcode: string, args: object, sprite: string) => vm.runtime._primitives[`${ID}_${opcode}`](args, {target: named(sprite), thread: {}}),
+    renameSprite: (from: string, to: string) => vm.renameSprite(named(from).id, to),
     receiver: (sprite: string) => {
       vm.setEditingTarget(named(sprite).id);
       const block = workspace.getAllBlocks().find(({type}: any) => type === `${ID}_whenEvent`);

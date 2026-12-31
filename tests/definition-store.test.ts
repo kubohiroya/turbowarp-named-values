@@ -12,7 +12,7 @@ const kind = 'symbol';
 const sprite = (id: string, name = id, values: string[] = []): StoreTarget & {resetCache: ReturnType<typeof vi.fn>} => {
   const resetCache = vi.fn();
   return {
-    id, isOriginal: true, isStage: id === 'stage', getName: () => name, extensionStorage: {}, resetCache,
+    id, isOriginal: true, isStage: id === 'stage', getName: () => name, extensionStorage: {}, resetCache, ...{sprite: {}, variables: {}},
     blocks: {resetCache, _blocks: Object.fromEntries(values.map((value, index) => [`b${index}`, {opcode: OPCODE, fields: {SYMBOL: {value}}}]))}
   };
 };
@@ -191,7 +191,7 @@ it('gives the value of a symbol, which only has the id, and its present name', (
   expect(port.valueOf('q')).toBe(symbol);
   expect(port.menuItems('cat', 'general')).toEqual([]);
   const {blocks} = values.getInfo() as {blocks: {func?: string; opcode?: string; arguments: Record<string, {defaultValue?: string}>}[]};
-  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeConstant', 'manageConstants', 'makeSymbol', 'manageSymbols', 'setInitialValues', 'makeEvent']);
+  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeConstant', 'manageConstants', 'makeSymbol', 'manageSymbols', 'makeState', 'manageStates', 'chooseTransient', 'makeEvent']);
   expect(blocks.find(({opcode}) => opcode === 'symbol')!.arguments.SYMBOL!.defaultValue).toBe('q:hit');
 });
 

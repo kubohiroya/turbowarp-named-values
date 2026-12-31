@@ -1,0 +1,888 @@
+{
+  "targets": [
+    {
+      "isStage": true,
+      "name": "Stage",
+      "variables": {
+        "score": [
+          "score",
+          0
+        ],
+        "best": [
+          "best score",
+          0
+        ]
+      },
+      "lists": {
+        "items": [
+          "items",
+          []
+        ]
+      },
+      "broadcasts": {},
+      "blocks": {
+        "flag": {
+          "opcode": "kubohiroyanamedvalues_restoreAtFlag",
+          "next": null,
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "STATE": [
+              "e83f1a6c4b7d4295a0d2c6b89f1e5037:start",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 40
+        },
+        "play": {
+          "opcode": "event_whenkeypressed",
+          "next": "add",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "KEY_OPTION": [
+              "space",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 140
+        },
+        "add": {
+          "opcode": "data_changevariableby",
+          "next": "item",
+          "parent": "play",
+          "inputs": {
+            "VALUE": [
+              1,
+              [
+                4,
+                "10"
+              ]
+            ]
+          },
+          "fields": {
+            "VARIABLE": [
+              "score",
+              "score"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "item": {
+          "opcode": "data_addtolist",
+          "next": "better",
+          "parent": "add",
+          "inputs": {
+            "ITEM": [
+              3,
+              [
+                12,
+                "score",
+                "score"
+              ],
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {
+            "LIST": [
+              "items",
+              "items"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "better": {
+          "opcode": "control_if",
+          "next": "star",
+          "parent": "item",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "more"
+            ],
+            "SUBSTACK": [
+              2,
+              "keep"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "more": {
+          "opcode": "operator_gt",
+          "next": null,
+          "parent": "better",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              [
+                12,
+                "score",
+                "score"
+              ],
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              3,
+              [
+                12,
+                "best score",
+                "best"
+              ],
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "keep": {
+          "opcode": "data_setvariableto",
+          "next": null,
+          "parent": "better",
+          "inputs": {
+            "VALUE": [
+              3,
+              [
+                12,
+                "score",
+                "score"
+              ],
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {
+            "VARIABLE": [
+              "best score",
+              "best"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "star": {
+          "opcode": "control_create_clone_of",
+          "next": null,
+          "parent": "better",
+          "inputs": {
+            "CLONE_OPTION": [
+              1,
+              "which"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "which": {
+          "opcode": "control_create_clone_of_menu",
+          "next": null,
+          "parent": "star",
+          "inputs": {},
+          "fields": {
+            "CLONE_OPTION": [
+              "star",
+              null
+            ]
+          },
+          "shadow": true,
+          "topLevel": false
+        },
+        "s": {
+          "opcode": "event_whenkeypressed",
+          "next": "sscope",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "KEY_OPTION": [
+              "s",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 520
+        },
+        "sscope": {
+          "opcode": "kubohiroyanamedvalues_scope",
+          "next": null,
+          "parent": "s",
+          "inputs": {
+            "v1": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "SUBSTACK": [
+              2,
+              "suse"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "ids": "[\"v1\"]",
+            "names": "[\"saved game\"]"
+          }
+        },
+        "suse": {
+          "opcode": "kubohiroyabrowserstorage_useIndexedDb",
+          "next": "sset",
+          "parent": "sscope",
+          "inputs": {
+            "STORAGE": [
+              1,
+              [
+                10,
+                "saves"
+              ]
+            ],
+            "DATABASE": [
+              1,
+              [
+                10,
+                "named-values-sample"
+              ]
+            ],
+            "STORE": [
+              1,
+              [
+                10,
+                "games"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "sset": {
+          "opcode": "kubohiroyanamedvalues_setScopeVariable",
+          "next": "sdo",
+          "parent": "suse",
+          "inputs": {
+            "VALUE": [
+              3,
+              "sfrom",
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {
+            "NAME": [
+              "saved game",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "sgame": {
+          "opcode": "kubohiroyanamedvalues_scopeVariable",
+          "next": null,
+          "parent": "sdo",
+          "inputs": {},
+          "fields": {
+            "NAME": [
+              "saved game",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "l": {
+          "opcode": "event_whenkeypressed",
+          "next": "lscope",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "KEY_OPTION": [
+              "l",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 800
+        },
+        "lscope": {
+          "opcode": "kubohiroyanamedvalues_scope",
+          "next": null,
+          "parent": "l",
+          "inputs": {
+            "v1": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "SUBSTACK": [
+              2,
+              "luse"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "ids": "[\"v1\"]",
+            "names": "[\"saved game\"]"
+          }
+        },
+        "luse": {
+          "opcode": "kubohiroyabrowserstorage_useIndexedDb",
+          "next": "lset",
+          "parent": "lscope",
+          "inputs": {
+            "STORAGE": [
+              1,
+              [
+                10,
+                "saves"
+              ]
+            ],
+            "DATABASE": [
+              1,
+              [
+                10,
+                "named-values-sample"
+              ]
+            ],
+            "STORE": [
+              1,
+              [
+                10,
+                "games"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "lset": {
+          "opcode": "kubohiroyanamedvalues_setScopeVariable",
+          "next": "ldo",
+          "parent": "luse",
+          "inputs": {
+            "VALUE": [
+              3,
+              "lfrom",
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {
+            "NAME": [
+              "saved game",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "lgame": {
+          "opcode": "kubohiroyanamedvalues_scopeVariable",
+          "next": null,
+          "parent": "ldo",
+          "inputs": {},
+          "fields": {
+            "NAME": [
+              "saved game",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "sfrom": {
+          "opcode": "kubohiroyanamedvalues_captureState",
+          "next": null,
+          "parent": "sset",
+          "inputs": {},
+          "fields": {
+            "WHO": [
+              "_project_",
+              null
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "sdo": {
+          "opcode": "kubohiroyabrowserstorage_saveValue",
+          "next": null,
+          "parent": "sset",
+          "inputs": {
+            "VALUE": [
+              3,
+              "sgame",
+              [
+                10,
+                ""
+              ]
+            ],
+            "STORAGE": [
+              1,
+              [
+                10,
+                "saves"
+              ]
+            ],
+            "KEY": [
+              1,
+              [
+                10,
+                "slot 1"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "lfrom": {
+          "opcode": "kubohiroyabrowserstorage_loadValue",
+          "next": null,
+          "parent": "lset",
+          "inputs": {
+            "STORAGE": [
+              1,
+              [
+                10,
+                "saves"
+              ]
+            ],
+            "KEY": [
+              1,
+              [
+                10,
+                "slot 1"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "ldo": {
+          "opcode": "kubohiroyanamedvalues_restoreState",
+          "next": null,
+          "parent": "lset",
+          "inputs": {
+            "TEXT": [
+              3,
+              "lgame",
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        }
+      },
+      "comments": {},
+      "currentCostume": 0,
+      "costumes": [
+        {
+          "assetId": "",
+          "name": "Instructions",
+          "bitmapResolution": 1,
+          "md5ext": "backdrop.svg",
+          "dataFormat": "svg",
+          "rotationCenterX": 240,
+          "rotationCenterY": 180
+        }
+      ],
+      "sounds": [],
+      "volume": 100,
+      "layerOrder": 0,
+      "tempo": 60,
+      "videoTransparency": 50,
+      "videoState": "off",
+      "textToSpeechLanguage": null,
+      "extensionStorage": {
+        "kubohiroyanamedvalues": {
+          "version": 1,
+          "transient": [
+            "best"
+          ],
+          "definitions": [
+            {
+              "id": "e83f1a6c4b7d4295a0d2c6b89f1e5037",
+              "kind": "state",
+              "name": "start",
+              "scope": "global",
+              "use": "_project_",
+              "value": "{\"kind\":\"project-state\",\"version\":1,\"targets\":[{\"name\":\"Stage\",\"isStage\":true,\"variables\":{\"score\":0},\"lists\":{\"items\":[]},\"tempo\":60,\"costume\":\"Instructions\",\"volume\":100,\"effects\":{\"color\":0,\"fisheye\":0,\"whirl\":0,\"pixelate\":0,\"mosaic\":0,\"brightness\":0,\"ghost\":0},\"ids\":{\"variables\":{\"score\":\"score\",\"best score\":\"best\"},\"lists\":{\"items\":\"items\"}}},{\"name\":\"star\",\"isStage\":false,\"variables\":{\"turn\":0},\"lists\":{},\"x\":0,\"y\":0,\"direction\":90,\"size\":100,\"visible\":false,\"draggable\":false,\"rotationStyle\":\"all around\",\"order\":0,\"costume\":\"star\",\"volume\":100,\"effects\":{\"color\":0,\"fisheye\":0,\"whirl\":0,\"pixelate\":0,\"mosaic\":0,\"brightness\":0,\"ghost\":0},\"ids\":{\"variables\":{\"turn\":\"turn\"},\"lists\":{}},\"clones\":[]}]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "isStage": false,
+      "name": "star",
+      "variables": {
+        "turn": [
+          "turn",
+          0
+        ]
+      },
+      "lists": {},
+      "broadcasts": {},
+      "blocks": {
+        "new": {
+          "opcode": "control_start_as_clone",
+          "next": "place",
+          "parent": null,
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 40
+        },
+        "place": {
+          "opcode": "motion_gotoxy",
+          "next": "own",
+          "parent": "new",
+          "inputs": {
+            "X": [
+              3,
+              "x",
+              [
+                4,
+                "0"
+              ]
+            ],
+            "Y": [
+              1,
+              [
+                4,
+                "-120"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "x": {
+          "opcode": "operator_subtract",
+          "next": null,
+          "parent": "place",
+          "inputs": {
+            "NUM1": [
+              3,
+              "far",
+              [
+                4,
+                "0"
+              ]
+            ],
+            "NUM2": [
+              1,
+              [
+                4,
+                "240"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "far": {
+          "opcode": "operator_multiply",
+          "next": null,
+          "parent": "x",
+          "inputs": {
+            "NUM1": [
+              3,
+              [
+                12,
+                "score",
+                "score"
+              ],
+              [
+                4,
+                ""
+              ]
+            ],
+            "NUM2": [
+              1,
+              [
+                4,
+                "4"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "own": {
+          "opcode": "data_setvariableto",
+          "next": "show",
+          "parent": "place",
+          "inputs": {
+            "VALUE": [
+              3,
+              "five",
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {
+            "VARIABLE": [
+              "turn",
+              "turn"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "five": {
+          "opcode": "operator_random",
+          "next": null,
+          "parent": "own",
+          "inputs": {
+            "FROM": [
+              1,
+              [
+                4,
+                "2"
+              ]
+            ],
+            "TO": [
+              1,
+              [
+                4,
+                "9"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "show": {
+          "opcode": "looks_show",
+          "next": "go",
+          "parent": "own",
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "go": {
+          "opcode": "control_forever",
+          "next": null,
+          "parent": "show",
+          "inputs": {
+            "SUBSTACK": [
+              2,
+              "spin"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "spin": {
+          "opcode": "motion_turnright",
+          "next": null,
+          "parent": "go",
+          "inputs": {
+            "DEGREES": [
+              3,
+              [
+                12,
+                "turn",
+                "turn"
+              ],
+              [
+                4,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "back": {
+          "opcode": "kubohiroyanamedvalues_whenCloneRestored",
+          "next": "go2",
+          "parent": null,
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 460
+        },
+        "go2": {
+          "opcode": "control_forever",
+          "next": null,
+          "parent": "back",
+          "inputs": {
+            "SUBSTACK": [
+              2,
+              "spin2"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "spin2": {
+          "opcode": "motion_turnright",
+          "next": null,
+          "parent": "go2",
+          "inputs": {
+            "DEGREES": [
+              3,
+              [
+                12,
+                "turn",
+                "turn"
+              ],
+              [
+                4,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        }
+      },
+      "comments": {},
+      "currentCostume": 0,
+      "costumes": [
+        {
+          "name": "star",
+          "bitmapResolution": 1,
+          "dataFormat": "svg",
+          "assetId": "star",
+          "md5ext": "star.svg",
+          "rotationCenterX": 24,
+          "rotationCenterY": 24
+        }
+      ],
+      "sounds": [],
+      "volume": 100,
+      "layerOrder": 1,
+      "visible": false,
+      "x": 0,
+      "y": 0,
+      "size": 100,
+      "direction": 90,
+      "draggable": false,
+      "rotationStyle": "all around"
+    }
+  ],
+  "monitors": [
+    {
+      "id": "score",
+      "mode": "default",
+      "opcode": "data_variable",
+      "params": {
+        "VARIABLE": "score"
+      },
+      "spriteName": null,
+      "value": 0,
+      "width": 0,
+      "height": 0,
+      "x": 32,
+      "y": 200,
+      "visible": true,
+      "sliderMin": 0,
+      "sliderMax": 100,
+      "isDiscrete": true
+    },
+    {
+      "id": "best",
+      "mode": "default",
+      "opcode": "data_variable",
+      "params": {
+        "VARIABLE": "best score"
+      },
+      "spriteName": null,
+      "value": 0,
+      "width": 0,
+      "height": 0,
+      "x": 32,
+      "y": 240,
+      "visible": true,
+      "sliderMin": 0,
+      "sliderMax": 100,
+      "isDiscrete": true
+    },
+    {
+      "id": "items",
+      "mode": "list",
+      "opcode": "data_listcontents",
+      "params": {
+        "LIST": "items"
+      },
+      "spriteName": null,
+      "value": [],
+      "width": 120,
+      "height": 130,
+      "x": 330,
+      "y": 200,
+      "visible": true
+    }
+  ],
+  "extensions": [],
+  "meta": {
+    "semver": "3.0.0",
+    "vm": "0.2.0",
+    "agent": "TurboWarp Plus sample projects"
+  }
+}
