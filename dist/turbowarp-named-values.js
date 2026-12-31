@@ -19,6 +19,79 @@ var extensionConfig = Object.freeze({
 	docsURI: "https://kubohiroya.github.io/turbowarp-named-values/",
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iNSIgd2lkdGg9IjQwIiBoZWlnaHQ9IjM4IiByeD0iNiIgZmlsbD0iI0I1NTQyQyIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMTUiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMjQiIHI9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTMiIGN5PSIzMyIgcj0iMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNMjEgMTVoMTdNMjEgMjRoMTdNMjEgMzNoMTciIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
 });
+// src/public-variables.ts
+var PUBLIC_VARIABLES = Symbol.for("@kubohiroya/turbowarp-named-values/public-variables/v1");
+var record = (item) => typeof item === "object" && item !== null && !Array.isArray(item);
+var declaration = (item) => record(item) && item.access === "read" && typeof item.variableId === "string" && item.variableId !== "";
+var original = (target) => target.isOriginal === true && !target.isStage && !!target.sprite;
+var local = (target, id) => {
+	const variable = target.variables && Object.hasOwn(target.variables, id) ? target.variables[id] : void 0;
+	return variable?.type === "" && !variable.isCloud && typeof variable.name === "string" ? variable : void 0;
+};
+var key = extensionConfig.id;
+function entries(owner) {
+	const data = owner.extensionStorage?.[key];
+	return record(data) && data.version === 1 && Array.isArray(data.publicVariables) ? data.publicVariables : [];
+}
+function offerPublicVariables(runtime) {
+	const existing = Reflect.get(runtime, PUBLIC_VARIABLES);
+	if (existing) return existing;
+	const listeners = /* @__PURE__ */ new Set();
+	const notify = () => {
+		for (const listener of listeners) listener();
+	};
+	for (const event of [
+		"PROJECT_CHANGED",
+		"PROJECT_LOADED",
+		"targetWasRemoved"
+	]) runtime.on(event, notify);
+	const target = (id) => runtime.targets.find((t) => t.id === id);
+	const port = {
+		list(callerId, ownerId) {
+			const owner = target(ownerId);
+			if (!target(callerId) || !owner || !original(owner)) return [];
+			return [...new Set(entries(owner).filter(declaration).map((item) => item.variableId))].flatMap((variableId) => {
+				const variable = local(owner, variableId);
+				return variable ? [{
+					variableId,
+					name: variable.name
+				}] : [];
+			});
+		},
+		read(callerId, instanceId, variableId) {
+			const instance = target(instanceId);
+			if (!target(callerId) || !instance || instance.isStage || !instance.sprite) return {
+				ok: false,
+				code: "NO_TARGET"
+			};
+			const owner = runtime.targets.find((t) => original(t) && t.sprite === instance.sprite);
+			const variable = local(instance, variableId);
+			if (!owner || !variable || !local(owner, variableId) || !entries(owner).some((item) => declaration(item) && item.variableId === variableId)) return {
+				ok: false,
+				code: "PRIVATE"
+			};
+			try {
+				return {
+					ok: true,
+					value: structuredClone(variable.value)
+				};
+			} catch {
+				return {
+					ok: false,
+					code: "INVALID_VALUE"
+				};
+			}
+		},
+		onChange(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		}
+	};
+	Object.assign(runtime, { [PUBLIC_VARIABLES]: Object.freeze(port) });
+	return port;
+}
 var block_definitions_default = {
 	extensionName: "Named Values",
 	blocks: [
@@ -1951,8 +2024,9 @@ var States = class {
 		const marks = [...this.marks(target).filter((id) => target.variables[id] && !ids.includes(id)), ...on ? ids : []];
 		const storage = target.extensionStorage ?? (target.extensionStorage = {});
 		const saved = storage[this.options.storageKey];
-		const { transient, ...rest } = isRecord(saved) ? saved : {};
+		const { transient, version, ...rest } = isRecord(saved) ? saved : {};
 		storage[this.options.storageKey] = marks.length || Object.keys(rest).length ? {
+			version: version ?? 1,
 			...rest,
 			...marks.length ? { transient: marks } : {}
 		} : void 0;
@@ -3642,6 +3716,7 @@ var NamedValuesExtension = class {
 			"changeScopeVariable"
 		].map(opcodeOf);
 		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
+		offerPublicVariables(runtime);
 		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
 		const { store } = this.made;
 		this.states = new States(runtime, {

@@ -1,3 +1,4 @@
+import {offerPublicVariables} from './public-variables.js';
 import definitions from './block-definitions.json' with {type: 'json'};
 import {extensionConfig} from './config.js';
 import {
@@ -73,6 +74,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
     this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({name, readOnly}) => console.error(
       `${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
         'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
+    offerPublicVariables(runtime);
     offerScopes(runtime, {capture: (blockId, thread) => this.scopes.capture(blockId, thread as ScopeUtility['thread'])});
     const {store} = this.made;
     this.states = new States(runtime as unknown as StateRuntime, {

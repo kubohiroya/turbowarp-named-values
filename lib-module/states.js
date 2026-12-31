@@ -159,9 +159,11 @@ export class States {
         const marks = [...this.marks(target).filter((id) => target.variables[id] && !ids.includes(id)), ...(on ? ids : [])];
         const storage = target.extensionStorage ?? (target.extensionStorage = {});
         const saved = storage[this.options.storageKey];
-        const { transient, ...rest } = isRecord(saved) ? saved : {};
+        // Definitions and public variables are in the same record, and all go by its version.
+        const { transient, version, ...rest } = isRecord(saved) ? saved : {};
         void transient;
-        storage[this.options.storageKey] = marks.length || Object.keys(rest).length ? { ...rest, ...(marks.length ? { transient: marks } : {}) } : undefined;
+        storage[this.options.storageKey] = marks.length || Object.keys(rest).length ?
+            { version: version ?? 1, ...rest, ...(marks.length ? { transient: marks } : {}) } : undefined;
         this.runtime.emitProjectChanged?.();
         this.options.onChange('marks');
     }

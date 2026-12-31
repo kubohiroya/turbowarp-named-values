@@ -20,3 +20,5 @@ export const bundleModuleMetadata: ExtensionModuleMetadata = Object.freeze({
 export function createExtension(scratch: ScratchApi): NamedValuesExtension {
   return new NamedValuesExtension(scratch);
 }
+
+export {PUBLIC_VARIABLES, setVariablePublic, type PublicVariablesPort} from './public-variables.js';

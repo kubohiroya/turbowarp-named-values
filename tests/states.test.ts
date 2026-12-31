@@ -1,5 +1,7 @@
 import {expect, it} from 'vitest';
+import {extensionConfig} from '../src/config.js';
 import {DefinitionStore, type StoreRuntime} from '../src/definition-store.js';
+import {setVariablePublic} from '../src/public-variables.js';
 import {stateTexts} from '../src/state-texts.js';
 import {countState, readState, STATE_KIND, States, type StateRuntime, type StateTarget, type Variable} from '../src/states.js';
 
@@ -65,9 +67,9 @@ class Project {
   private readonly listeners: Record<string, (() => void)[]> = {};
 
   public constructor() {
-    this.store = new DefinitionStore(this as unknown as StoreRuntime, 'x', 'general', new Set([STATE_KIND]));
+    this.store = new DefinitionStore(this as unknown as StoreRuntime, extensionConfig.id, 'general', new Set([STATE_KIND]));
     this.states = new States(this as unknown as StateRuntime, {
-      store: this.store, storageKey: 'x', atFlag: 'x_restoreAtFlag', whenCloneRestored: 'x_whenCloneRestored', who: 'x_captureState',
+      store: this.store, storageKey: extensionConfig.id, atFlag: 'x_restoreAtFlag', whenCloneRestored: 'x_whenCloneRestored', who: 'x_captureState',
       texts: () => stateTexts(false), onChange: (what) => this.shown.push(what)
     });
   }
@@ -305,7 +307,7 @@ it('marks go along with a duplicate, and menus with a new name', () => {
   project.emit('BEFORE_EXECUTE');
   expect([stage.blocks._blocks.who.fields!.WHO!.value, project.shown]).toEqual(['Tiger', ['names']]);
   states.setTransient(asTarget(cat), ['LIFE'], false);
-  expect([cat.extensionStorage, project.shown]).toEqual([{x: undefined}, ['names', 'marks']]);
+  expect([cat.extensionStorage, project.shown]).toEqual([{[extensionConfig.id]: undefined}, ['names', 'marks']]);
 
   // After loading another project, nothing is a copy.
   project.emit('RUNTIME_DISPOSED');
@@ -314,6 +316,18 @@ it('marks go along with a duplicate, and menus with a new name', () => {
   cat.sprite.name = 'Cat';
   project.emit('BEFORE_EXECUTE');
   expect(states.isTransient(asTarget(copy), 'COPY')).toBe(false);
+});
+
+it('keeps marks next to public variables, whichever was set first', () => {
+  for (const markFirst of [true, false]) {
+    const {project, cat, states} = game();
+    const steps = [() => states.setTransient(cat as unknown as StateTarget, ['LIFE'], true),
+      () => expect(setVariablePublic(project, 'Cat', 'LIFE', true)).toBe(true)];
+    for (const step of markFirst ? steps : steps.reverse()) step();
+    expect(cat.extensionStorage[extensionConfig.id]).toEqual({version: 1, transient: ['LIFE'], publicVariables: [{variableId: 'LIFE', access: 'read'}]});
+    states.setTransient(cat as unknown as StateTarget, ['LIFE'], false);
+    expect(cat.extensionStorage[extensionConfig.id]).toEqual({version: 1, publicVariables: [{variableId: 'LIFE', access: 'read'}]});
+  }
 });
 
 it('tells what a prepared state lacks', () => {

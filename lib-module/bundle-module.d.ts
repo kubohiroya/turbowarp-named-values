@@ -5,3 +5,4 @@ export type { ExtensionModuleMetadata, ScratchApi, ScratchTranslate, TurboWarpEx
 export declare const bundleModuleMetadata: ExtensionModuleMetadata;
 /** The caller owns initialization order and registration; this function does not register. */
 export declare function createExtension(scratch: ScratchApi): NamedValuesExtension;
+export { PUBLIC_VARIABLES, setVariablePublic, type PublicVariablesPort } from './public-variables.js';
