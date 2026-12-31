@@ -4,7 +4,7 @@
 
 [English](README.md) | 日本語
 
-定数と、選択肢の集まり（enum）に名前を付けるTurboWarp機能拡張です。変数の値をどの選択肢から選ぶかも宣言できます。
+定数や選択肢に名前を付け、作品のどこからでも使えるTurboWarp機能拡張です。スコープの中だけで使う変数、データ付きのイベント、作品の状態の保存と復元もできます。
 
 **利用ガイド:** [English](https://kubohiroya.github.io/turbowarp-named-values/) | [日本語](https://kubohiroya.github.io/turbowarp-named-values/ja/)
 
