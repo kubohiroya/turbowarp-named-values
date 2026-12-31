@@ -2,7 +2,7 @@ import {Dialog, make, note} from './definition-dialogs.js';
 import type {DefinitionStore} from './definition-store.js';
 import {extendBlock} from './extend-block.js';
 import type {StateTexts} from './state-texts.js';
-import {countState, PROJECT, STAGE, STATE_KIND, type States, type StateTarget} from './states.js';
+import {countState, PROJECT, RECORD_USE, STAGE, STATE_KIND, type States, type StateTarget} from './states.js';
 
 interface Options {document: Document; texts: StateTexts; states: States; store: DefinitionStore}
 
@@ -45,8 +45,46 @@ export function openMakeState({document, texts, states, store}: Options): void {
   name.select();
 }
 
+export function openMakeRecord({document, texts, store}: Options): void {
+  const dialog = new Dialog(document);
+  const owner = store.stageId();
+  if (owner === undefined) return dialog.close();
+  const name = make(document, 'input', {type: 'text', autocomplete: 'off'});
+  const problem = make(document, 'p', {className: 'problem'});
+  problem.setAttribute('role', 'alert');
+  name.addEventListener('input', () => void (problem.textContent = ''));
+  const form = make(document, 'form', {noValidate: true}, note(document, texts.explainRecord), make(document, 'label', {}, texts.name, name), problem,
+    make(document, 'menu', {}, make(document, 'button', {type: 'button', onclick: () => dialog.close()}, texts.cancel),
+      make(document, 'button', {type: 'submit', className: 'main'}, texts.ok)));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const found = store.nameProblem(owner, STATE_KIND, name.value);
+    if (found) return void (problem.textContent = found === 'empty' ? texts.empty : texts.taken);
+    store.create(owner, {kind: STATE_KIND, name: name.value, scope: 'global', use: RECORD_USE, value: ''});
+    dialog.close();
+  });
+  dialog.show(texts.makeRecord, form);
+  name.focus();
+}
+
 export function openManageStates(options: Options, dialog = new Dialog(options.document)): void {
   const {document, texts, states, store} = options;
+  const removeButton = (id: string) => {
+    const remove = make(document, 'button', {type: 'button'}, texts.remove);
+    let sure = false;
+    remove.addEventListener('click', () => {
+      if (!sure) {
+        sure = true;
+        remove.textContent = texts.reallyRemove;
+        return;
+      }
+      store.remove(id);
+      openManageStates(options, dialog);
+    });
+    return remove;
+  };
+  const records = states.recordNames().map(({id, name}) => make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {},
+    make(document, 'span', {}, texts.isRecord), make(document, 'span', {}, texts.used(store.placesOf(id).length)))), removeButton(id)));
   const items = states.prepared().map((state) => {
     const {different, still} = states.review(state);
     const about = make(document, 'span', {}, summary(state.value, texts));
@@ -61,23 +99,13 @@ export function openManageStates(options: Options, dialog = new Dialog(options.d
       about.textContent = summary(value, texts);
       stale.textContent = texts.done;
     });
-    const remove = make(document, 'button', {type: 'button'}, texts.remove);
-    let sure = false;
-    remove.addEventListener('click', () => {
-      if (!sure) {
-        sure = true;
-        remove.textContent = texts.reallyRemove;
-        return;
-      }
-      store.remove(state.id);
-      openManageStates(options, dialog);
-    });
     return make(document, 'li', {className: 'tall'}, make(document, 'span', {}, state.name, make(document, 'small', {}, about,
       make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale,
-      ...(still.length ? [make(document, 'span', {className: 'warning'}, texts.still(still.join(', ')))] : []))), again, remove);
+      ...(still.length ? [make(document, 'span', {className: 'warning'}, texts.still(still.join(', ')))] : []))), again, removeButton(state.id));
   });
   const close = make(document, 'button', {type: 'button', onclick: () => dialog.close(), autofocus: true}, texts.close);
-  dialog.show(texts.manage, ...(items.length ? [make(document, 'ul', {}, ...items), note(document, texts.staleNote)] : [make(document, 'p', {}, texts.none)]),
+  dialog.show(texts.manage, ...(items.length + records.length ? [make(document, 'ul', {}, ...items, ...records)] : [make(document, 'p', {}, texts.none)]),
+    ...(items.length ? [note(document, texts.staleNote)] : []),
     make(document, 'menu', {}, close));
 }
 

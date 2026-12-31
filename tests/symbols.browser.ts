@@ -346,7 +346,7 @@ test('the state starts again, and is saved and loaded with the clones', () => ed
   await call('press', 'manageStates');
   await dialog.getByRole('button', {name: '削除する'}).click();
   await dialog.getByRole('button', {name: '本当に削除する'}).click();
-  await expect(dialog.getByText('用意した状態はまだありません。')).toBeVisible();
+  await expect(dialog.getByText('状態はまだありません。')).toBeVisible();
   await dialog.getByRole('button', {name: '閉じる'}).click();
   await expect.poll(async () => (await call<[string][]>('statesShown'))[0]![0]).toBe('はじめ（定義がありません）');
   await call('setVariable', 'とら', 'ライフ', 8);
