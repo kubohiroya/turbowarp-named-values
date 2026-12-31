@@ -5,11 +5,15 @@
  * script, nor the same script in another clone, nor a custom block that is called from inside. The blocks save
  * only the name of a variable; which one it is follows from the scopes around the block.
  */
+import { holdValue } from './held-values.js';
+import { closuresOf } from './scopes-port.js';
 import { ANONYMOUS_FUNCTION, isObject, readVariables, SCOPE_BODY } from './scope-shape.js';
 export class Scopes {
-    constructor(opcode, undeclared) {
+    /** `uses` are the opcodes of the blocks that name a variable in their field `NAME`. */
+    constructor(opcode, uses, report) {
         this.opcode = opcode;
-        this.undeclared = undeclared;
+        this.uses = uses;
+        this.report = report;
         this.threads = new WeakMap();
         this.chains = new WeakMap();
     }
@@ -29,26 +33,56 @@ export class Scopes {
             { values, place: { depth: thread.stackFrames?.length ?? 0, context: stackFrame } });
         util.startBranch(1, true);
     }
-    get(name, util) {
-        return this.find(name, util)?.get(name) ?? '';
+    get(name, { thread }) {
+        const found = this.find(name, thread, thread.peekStack());
+        if (!found)
+            return this.stop({ name, readOnly: false }, thread);
+        return found.values.get(name) ?? '';
     }
-    update(name, util, next) {
-        const values = this.find(name, util);
-        values?.set(name, next(values.get(name)));
+    update(name, { thread }, next) {
+        const found = this.find(name, thread, thread.peekStack());
+        if (!found || found.copy)
+            this.stop({ name, readOnly: found !== undefined }, thread);
+        else
+            found.values.set(name, next(found.values.get(name)));
     }
-    find(name, { thread }) {
-        for (const { id, names } of this.chainOf(thread)) {
-            if (!names.has(name))
-                continue;
-            const entry = this.entriesOf(thread, id).at(-1);
-            if (entry)
-                return entry.values;
-            break;
+    /** The variables around an anonymous function that the blocks in it use, with their values now. */
+    capture(functionId, thread) {
+        const blocks = blocksOf(thread);
+        const free = new Set();
+        const visit = (id, bound) => {
+            for (let block = id ? blocks.getBlock(id) : undefined; block; block = block.next ? blocks.getBlock(block.next) : undefined) {
+                const name = this.uses.has(block.opcode) ? block.fields?.NAME?.value : undefined;
+                if (typeof name === 'string' && !bound.has(name))
+                    free.add(name);
+                const inner = block.opcode === this.opcode ? new Set([...bound, ...variablesOf(block).map((variable) => variable.name)]) : bound;
+                for (const [input, value] of Object.entries(block.inputs))
+                    visit(value?.block, input === SCOPE_BODY ? inner : bound);
+            }
+        };
+        visit(blocks.getBlock(functionId)?.inputs[SCOPE_BODY]?.block, new Set());
+        const values = [...free].flatMap((name) => {
+            const found = this.find(name, thread, functionId);
+            return found ? [[name, found.values.get(name) ?? '']] : [];
+        });
+        return values.length ? Object.fromEntries(values) : undefined;
+    }
+    /** The values that a name means at a block. A copy cannot be changed. */
+    find(name, thread, blockId) {
+        const { scopes, inFunction } = this.chainOf(thread, blockId);
+        const scope = scopes.find(({ names }) => names.has(name));
+        if (scope) {
+            const entry = this.entriesOf(thread, scope.id).at(-1);
+            return entry && { values: entry.values, copy: false };
         }
-        // Going on would work with a value that nobody set. Only this script stops.
-        this.undeclared(name);
+        const kept = inFunction ? closuresOf(thread.target.runtime)?.scopeVariables(thread) : undefined;
+        return kept && Object.hasOwn(kept, name) ? { values: new Map([[name, holdValue(kept[name])]]), copy: true } : undefined;
+    }
+    /** Going on would work with a value that nobody set. Only this script stops. */
+    stop(problem, thread) {
+        this.report(problem);
         thread.target.runtime?.sequencer?.retireThread(thread);
-        return undefined;
+        return '';
     }
     entriesOf(thread, id) {
         let all = this.threads.get(thread);
@@ -68,10 +102,9 @@ export class Scopes {
         }
         return entries;
     }
-    /** The scopes around the block that runs, from the inside out. The first values of a scope are outside it. */
-    chainOf(thread) {
+    /** The first values of a scope are outside it. */
+    chainOf(thread, id) {
         const blocks = blocksOf(thread);
-        const id = thread.peekStack();
         const key = blocks._cache?.inputs;
         let known = key && this.chains.get(key);
         if (key && !known)
@@ -79,18 +112,18 @@ export class Scopes {
         const found = known?.get(id);
         if (found)
             return found;
-        const chain = [];
-        for (let block = blocks.getBlock(id); block?.parent;) {
+        const scopes = [];
+        let inFunction = false;
+        for (let block = blocks.getBlock(id); block?.parent && !inFunction;) {
             const parent = blocks.getBlock(block.parent);
             if (parent?.inputs[SCOPE_BODY]?.block === block.id) {
-                // It runs later, in a thread of its own.
-                if (parent.opcode.endsWith(ANONYMOUS_FUNCTION))
-                    break;
+                inFunction = parent.opcode.endsWith(ANONYMOUS_FUNCTION);
                 if (parent.opcode === this.opcode)
-                    chain.push({ id: parent.id, names: new Set(variablesOf(parent).map(({ name }) => name)) });
+                    scopes.push({ id: parent.id, names: new Set(variablesOf(parent).map(({ name }) => name)) });
             }
             block = parent;
         }
+        const chain = { scopes, inFunction };
         known?.set(id, chain);
         return chain;
     }

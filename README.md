@@ -136,7 +136,7 @@ scope [total] = [0] [count] = [0] (+)(-)
 - A custom block that is called from inside a scope cannot see its variables. Pass the values as inputs.
 - First values are worked out outside the scope, so `[x] = (x)` takes the `x` of the scope around it.
 - A block without a scope that has its variable gets a dashed yellow frame. When a script reaches it, that script stops, and the console of the browser says why.
-- The inside of an anonymous function of Named Functions cannot use the scopes around the function. It runs later, on its own.
+- An anonymous function of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) can read the variables around it. It has the values from when the function was made, also after they change or the scope has ended. It cannot change them: such a block gets the yellow frame too. For a value that changes inside, put a scope in the function. This needs a version of Named Functions that supports it.
 
 | Value | Use |
 |---|---|

@@ -15,6 +15,7 @@ For people who work on the editor or on blocks that deal with scope variables. H
 | Rename | The blocks that mean the variable follow. A name that would make a block mean another variable is refused |
 | A new block | Takes the first variable of the nearest scope, unless the scopes there have the name from the palette |
 | Removing a variable | The blocks that use it stay, and are marked as missing. The last variable cannot be removed |
+| In an anonymous function | Reads give a copy from when the function was made. Changing one is an error, and stops only the script of the function |
 | A missing variable | At run time, the console says why, and only that thread stops |
 | Leaving early | After `stop this script` or `return` inside a scope, the values of the caller are as before |
 
@@ -46,9 +47,22 @@ They are not in the shared list of definitions (`DefinitionStore`): the scope bl
 
 `thread.procedures` and the stack are internals of the VM. After an update of the VM, run `tests/scopes.browser.ts`.
 
+## Anonymous functions
+
+An anonymous function of Named Functions runs later, in a thread of its own. So its value holds a copy of the variables that it uses, as `with.scope`. The two extensions work together through two objects on the VM's runtime, and look them up at each use, so the order of loading does not matter.
+
+| Symbol | Offered by | Method |
+|---|---|---|
+| `Symbol.for('@kubohiroya/turbowarp-named-values/scopes/v1')` | This extension | `capture(functionBlockId, thread)`: the variables around the function that the blocks in it use, by name |
+| `Symbol.for('@kubohiroya/turbowarp-named-functions/closures/v1')` | Named Functions | `scopeVariables(thread)`: what `capture` gave for the function that the thread runs |
+
+- Which variable a name means is decided when the function is made, from the inside out. A function in a function gets its copy from the outer one.
+- The block of an anonymous function is known by the end of its opcode, `_anonymousFunction`.
+
 ## Limits
 
-- An anonymous function of Named Functions cannot use the scopes around it. The idea is to give it a read-only copy of the values from when the function is made. That needs work in Named Functions, and does not exist yet.
+- With a version of Named Functions that has no `closures/v1`, an anonymous function cannot use the scopes around it. The editor then marks such blocks as missing their variable.
+- Only values that JSON can hold get into an anonymous function.
 - Names made at run time do not work. The Temporary Variables extension of TurboWarp is for that.
 - An editor without this extension cannot open these blocks.
 

@@ -235,3 +235,24 @@ test('a finger can use the buttons, the name and the menu, and a copy keeps its 
   // The copy lies on top of the first, so this comes last.
   assert.deepEqual(await act('share', 's'), [['y,x', '0,0']]);
 }, true));
+
+test('an anonymous function reads the variables around it, but changes only its own', () => editor(async (page, act) => {
+  const body = [change('合計', 1, 'outside'), scope({n: '0'}, [change('n', 1, 'own')]),
+    change('合計', 1).replace('changeScopeVariable"', 'setScopeVariable" id="set"').replace(text(1), text(0) + get('合計').replace('<block ', '<block id="read" '))];
+  const xml = scope({合計: '0', x: '0'}, [note(`<block type="x_anonymousFunction"><statement name="SUBSTACK">${next(body)}</statement></block>`)], 's');
+  const problems = () => Promise.all(['outside', 'own', 'set', 'read'].map((id) => act('problem', id)));
+  await act('show', xml);
+  // Without Named Functions, or with an older one, a function has none of them.
+  assert.deepEqual(await problems(), ['missing', null, 'missing', 'missing']);
+  await act('offerClosures');
+  await act('show', xml);
+  assert.deepEqual(await problems(), ['readOnly', null, 'readOnly', null]);
+  const items = page.locator('.blocklyDropDownDiv .goog-menuitem');
+  const {x, y} = await act<{x: number; y: number}>('menu', 'read');
+  await page.mouse.click(x, y);
+  await expect(items).toHaveText(['合計', 'x']);
+  await items.first().click();
+  // A rename reaches into the function.
+  await act('rename', 's', 0, '総数');
+  for (const id of ['read', 'set', 'outside']) assert.equal((await act<string[]>('use', id))[2], '総数');
+}));

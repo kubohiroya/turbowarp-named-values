@@ -5,13 +5,17 @@
  * script, nor the same script in another clone, nor a custom block that is called from inside. The blocks save
  * only the name of a variable; which one it is follows from the scopes around the block.
  */
+import {holdValue} from './held-values.js';
+import {closuresOf} from './scopes-port.js';
 import {ANONYMOUS_FUNCTION, isObject, readVariables, SCOPE_BODY, type ScopeVariable} from './scope-shape.js';
 
 export interface ScopeBlock {
   id: string;
   opcode: string;
+  next?: string | null;
   parent?: string | null;
   inputs: Record<string, {block: string | null} | undefined>;
+  fields?: Record<string, {value?: unknown} | undefined>;
   mutation?: {ids?: unknown; names?: unknown};
 }
 interface Blocks {
@@ -42,11 +46,28 @@ interface Entry {
 }
 type Entries = Map<string, Entry[]>;
 
+/** The scopes around a block, from the inside out. */
+interface Chain {
+  scopes: readonly {id: string; names: ReadonlySet<string>}[];
+  /** The scopes end at an anonymous function, which has a copy of what is outside. */
+  inFunction: boolean;
+}
+export interface ScopeProblem {
+  name: string;
+  /** The variable is outside an anonymous function, and the function wants to change it. */
+  readOnly: boolean;
+}
+
 export class Scopes {
   private readonly threads = new WeakMap<object, Entries>();
-  private readonly chains = new WeakMap<object, Map<string, readonly {id: string; names: ReadonlySet<string>}[]>>();
+  private readonly chains = new WeakMap<object, Map<string, Chain>>();
 
-  public constructor(private readonly opcode: string, private readonly undeclared: (name: string) => void) {}
+  /** `uses` are the opcodes of the blocks that name a variable in their field `NAME`. */
+  public constructor(
+    private readonly opcode: string,
+    private readonly uses: ReadonlySet<string>,
+    private readonly report: (problem: ScopeProblem) => void
+  ) {}
 
   /** The `scope` block: it runs once before its blocks, and once after them. */
   public run(args: Record<string, unknown>, util: ScopeUtility): void {
@@ -65,26 +86,55 @@ export class Scopes {
     util.startBranch(1, true);
   }
 
-  public get(name: string, util: ScopeUtility): unknown {
-    return this.find(name, util)?.get(name) ?? '';
+  public get(name: string, {thread}: ScopeUtility): unknown {
+    const found = this.find(name, thread, thread.peekStack());
+    if (!found) return this.stop({name, readOnly: false}, thread);
+    return found.values.get(name) ?? '';
   }
 
-  public update(name: string, util: ScopeUtility, next: (value: unknown) => unknown): void {
-    const values = this.find(name, util);
-    values?.set(name, next(values.get(name)));
+  public update(name: string, {thread}: ScopeUtility, next: (value: unknown) => unknown): void {
+    const found = this.find(name, thread, thread.peekStack());
+    if (!found || found.copy) this.stop({name, readOnly: found !== undefined}, thread);
+    else found.values.set(name, next(found.values.get(name)));
   }
 
-  private find(name: string, {thread}: ScopeUtility): Map<string, unknown> | undefined {
-    for (const {id, names} of this.chainOf(thread)) {
-      if (!names.has(name)) continue;
-      const entry = this.entriesOf(thread, id).at(-1);
-      if (entry) return entry.values;
-      break;
+  /** The variables around an anonymous function that the blocks in it use, with their values now. */
+  public capture(functionId: string, thread: Thread): Record<string, unknown> | undefined {
+    const blocks = blocksOf(thread);
+    const free = new Set<string>();
+    const visit = (id: string | null | undefined, bound: ReadonlySet<string>): void => {
+      for (let block = id ? blocks.getBlock(id) : undefined; block; block = block.next ? blocks.getBlock(block.next) : undefined) {
+        const name = this.uses.has(block.opcode) ? block.fields?.NAME?.value : undefined;
+        if (typeof name === 'string' && !bound.has(name)) free.add(name);
+        const inner = block.opcode === this.opcode ? new Set([...bound, ...variablesOf(block).map((variable) => variable.name)]) : bound;
+        for (const [input, value] of Object.entries(block.inputs)) visit(value?.block, input === SCOPE_BODY ? inner : bound);
+      }
+    };
+    visit(blocks.getBlock(functionId)?.inputs[SCOPE_BODY]?.block, new Set());
+    const values = [...free].flatMap((name) => {
+      const found = this.find(name, thread, functionId);
+      return found ? [[name, found.values.get(name) ?? ''] as const] : [];
+    });
+    return values.length ? Object.fromEntries(values) : undefined;
+  }
+
+  /** The values that a name means at a block. A copy cannot be changed. */
+  private find(name: string, thread: Thread, blockId: string): {values: Map<string, unknown>; copy: boolean} | undefined {
+    const {scopes, inFunction} = this.chainOf(thread, blockId);
+    const scope = scopes.find(({names}) => names.has(name));
+    if (scope) {
+      const entry = this.entriesOf(thread, scope.id).at(-1);
+      return entry && {values: entry.values, copy: false};
     }
-    // Going on would work with a value that nobody set. Only this script stops.
-    this.undeclared(name);
+    const kept = inFunction ? closuresOf(thread.target.runtime)?.scopeVariables(thread) : undefined;
+    return kept && Object.hasOwn(kept, name) ? {values: new Map([[name, holdValue(kept[name])]]), copy: true} : undefined;
+  }
+
+  /** Going on would work with a value that nobody set. Only this script stops. */
+  private stop(problem: ScopeProblem, thread: Thread): '' {
+    this.report(problem);
     thread.target.runtime?.sequencer?.retireThread(thread);
-    return undefined;
+    return '';
   }
 
   private entriesOf(thread: Thread, id: string): Entry[] {
@@ -103,25 +153,25 @@ export class Scopes {
     return entries;
   }
 
-  /** The scopes around the block that runs, from the inside out. The first values of a scope are outside it. */
-  private chainOf(thread: Thread): readonly {id: string; names: ReadonlySet<string>}[] {
+  /** The first values of a scope are outside it. */
+  private chainOf(thread: Thread, id: string): Chain {
     const blocks = blocksOf(thread);
-    const id = thread.peekStack();
     const key = blocks._cache?.inputs;
     let known = key && this.chains.get(key);
     if (key && !known) this.chains.set(key, known = new Map());
     const found = known?.get(id);
     if (found) return found;
-    const chain: {id: string; names: ReadonlySet<string>}[] = [];
-    for (let block = blocks.getBlock(id); block?.parent;) {
+    const scopes: {id: string; names: ReadonlySet<string>}[] = [];
+    let inFunction = false;
+    for (let block = blocks.getBlock(id); block?.parent && !inFunction;) {
       const parent = blocks.getBlock(block.parent);
       if (parent?.inputs[SCOPE_BODY]?.block === block.id) {
-        // It runs later, in a thread of its own.
-        if (parent.opcode.endsWith(ANONYMOUS_FUNCTION)) break;
-        if (parent.opcode === this.opcode) chain.push({id: parent.id, names: new Set(variablesOf(parent).map(({name}) => name))});
+        inFunction = parent.opcode.endsWith(ANONYMOUS_FUNCTION);
+        if (parent.opcode === this.opcode) scopes.push({id: parent.id, names: new Set(variablesOf(parent).map(({name}) => name))});
       }
       block = parent;
     }
+    const chain = {scopes, inFunction};
     known?.set(id, chain);
     return chain;
   }

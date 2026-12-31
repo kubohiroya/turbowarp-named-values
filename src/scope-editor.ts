@@ -49,8 +49,8 @@ interface ScopeBlockSvg {
   rendered: boolean;
   scopeVariables: ScopeVariable[];
   scopeInputs: string[];
-  /** Whether the block shows that its variable is missing. */
-  scopeMissing?: boolean;
+  /** What the block shows to be wrong with its variable. */
+  scopeProblem?: 'missing' | 'readOnly' | null;
   /** Put into the code from the palette, and not yet in a scope. */
   scopeFresh?: boolean;
   getParent(): ScopeBlockSvg | null;
@@ -101,21 +101,28 @@ interface BlocklyLike {
 export interface ScopeTexts {
   noScope: string;
   missing: string;
+  readOnly: string;
   remove(name: string): string;
 }
 export const scopeTexts = (inJapanese: boolean): ScopeTexts => inJapanese ? {
   noScope: '（スコープの中で選べます）',
   missing: 'この場所を囲むスコープに、この名前の変数がありません。ここに来るとスクリプトが止まります。',
+  readOnly: '無名関数の外側の変数は、読むだけで変えられません。ここに来るとスクリプトが止まります。',
   remove: (name) => `変数「${name}」を削除する`
 } : {
   noScope: '(choose inside a scope)',
   missing: 'No scope around this block has a variable of this name. The script stops when it gets here.',
+  readOnly: 'An anonymous function can read a variable from around it, but not change it. The script stops when it gets here.',
   remove: (name) => `Delete the variable "${name}"`
 };
 export interface ScopeOpcodes {
   scope: string;
   /** The blocks that name a variable in their field `NAME`. */
   uses: readonly string[];
+  /** The one of them that does not change the variable. */
+  reads: string;
+  /** Whether an anonymous function gets the variables around it. */
+  reachesFunctions(): boolean;
 }
 
 const BUTTONS = 'SCOPE_BUTTONS';
@@ -163,19 +170,21 @@ export function installScopeBlocks(blockly: unknown, opcodes: ScopeOpcodes, text
     }
   };
 
-  /** The scopes around a block from the inside out. */
-  const scopesAround = (block: ScopeBlockSvg): ScopeBlockSvg[] => {
+  /** The scopes around a block from the inside out. With `own`, only as far as the anonymous function that it is in. */
+  const scopesAround = (block: ScopeBlockSvg, own = false): ScopeBlockSvg[] => {
     const scopes: ScopeBlockSvg[] = [];
     let child = block;
     for (let parent = child.getParent(); parent; child = parent, parent = child.getParent()) {
       if (parent.getInput(SCOPE_BODY)?.connection.targetBlock() !== child) continue;
-      if (parent.type.endsWith(ANONYMOUS_FUNCTION)) break;
+      if (own && parent.type.endsWith(ANONYMOUS_FUNCTION)) break;
       if (parent.type === opcodes.scope) scopes.push(parent);
     }
     return scopes;
   };
   const has = (scope: ScopeBlockSvg, name: string) => scope.scopeVariables.some((variable) => variable.name === name);
   const isUse = (block: ScopeBlockSvg) => opcodes.uses.includes(block.type);
+  /** The scopes whose variables a block can use for what it does. */
+  const scopesFor = (block: ScopeBlockSvg) => scopesAround(block, block.type !== opcodes.reads || !opcodes.reachesFunctions());
   const usesIn = (scope: ScopeBlockSvg) => scope.getDescendants(false).filter(isUse);
   /** The blocks that use a variable, without those that mean an inner one of the same name. */
   const usesOf = (scope: ScopeBlockSvg, name: string) => usesIn(scope).filter((block) =>
@@ -373,30 +382,32 @@ export function installScopeBlocks(blockly: unknown, opcodes: ScopeOpcodes, text
         const name = field.getValue();
         // The menu is also asked for the text of a saved name, before the block is in its place.
         if (!opening) return [[name, name]];
-        const names = [...new Set(scopesAround(this).flatMap((scope) => scope.scopeVariables.map((variable) => variable.name)))];
+        const names = [...new Set(scopesFor(this).flatMap((scope) => scope.scopeVariables.map((variable) => variable.name)))];
         return names.length ? names.map((item) => [item, item]) : [[texts().noScope, name]];
       };
     },
     onchange(this: ScopeBlockSvg, event: BlockEvent) {
       if (this.isInFlyout || this.isInsertionMarker() || !this.rendered) return;
       if (event.type === 'create' && event.ids?.includes(this.id) && !this.getParent()) this.scopeFresh = true;
-      const scopes = scopesAround(this);
+      const scopes = scopesFor(this);
       const name = this.getFieldValue(FIELD);
-      let missing = !scopes.some((scope) => has(scope, name));
+      const meant = scopesAround(this).find((scope) => has(scope, name));
+      let problem: 'missing' | 'readOnly' | null = meant && scopes.includes(meant) ? null :
+        meant && opcodes.reachesFunctions() ? 'readOnly' : 'missing';
       const first = scopes.find(({scopeVariables}) => scopeVariables.length)?.scopeVariables[0];
       if (this.scopeFresh && first) {
         // The palette cannot know the names of a scope, so a new block takes the nearest.
         this.scopeFresh = false;
-        if (missing) together(() => this.setFieldValue(first.name, FIELD), event.group || true);
-        missing = false;
+        if (problem) together(() => this.setFieldValue(first.name, FIELD), event.group || true);
+        problem = null;
       }
-      if (this.scopeMissing === missing) return;
-      this.scopeMissing = missing;
+      if (this.scopeProblem === problem) return;
+      this.scopeProblem = problem;
       const box = this.getField(FIELD)?.box_;
-      box?.setAttribute('stroke', missing ? '#ffeb3b' : this.getColourTertiary());
-      box?.setAttribute('stroke-width', missing ? '3' : '1');
-      box?.setAttribute('stroke-dasharray', missing ? '5 3' : 'none');
-      this.setTooltip(missing ? texts().missing : '');
+      box?.setAttribute('stroke', problem ? '#ffeb3b' : this.getColourTertiary());
+      box?.setAttribute('stroke-width', problem ? '3' : '1');
+      box?.setAttribute('stroke-dasharray', problem ? '5 3' : 'none');
+      this.setTooltip(problem ? texts()[problem] : '');
     }
   });
 

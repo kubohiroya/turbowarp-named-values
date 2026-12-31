@@ -1747,6 +1747,8 @@ var DefinitionTools = class {
 };
 // src/scope-shape.ts
 var SCOPE_BODY = "SUBSTACK";
+/** The end of the opcode of Named Functions' anonymous function, in a bundle as well. */
+var ANONYMOUS_FUNCTION = "_anonymousFunction";
 var isObject = (value) => typeof value === "object" && value !== null;
 /** The variables that the mutation of a block saves, as two JSON lists. A broken one has none. */
 function readVariables(ids, names) {
@@ -1781,10 +1783,12 @@ function readTexts(text) {
 var scopeTexts = (inJapanese) => inJapanese ? {
 	noScope: "（スコープの中で選べます）",
 	missing: "この場所を囲むスコープに、この名前の変数がありません。ここに来るとスクリプトが止まります。",
+	readOnly: "無名関数の外側の変数は、読むだけで変えられません。ここに来るとスクリプトが止まります。",
 	remove: (name) => `変数「${name}」を削除する`
 } : {
 	noScope: "(choose inside a scope)",
 	missing: "No scope around this block has a variable of this name. The script stops when it gets here.",
+	readOnly: "An anonymous function can read a variable from around it, but not change it. The script stops when it gets here.",
 	remove: (name) => `Delete the variable "${name}"`
 };
 var BUTTONS = "SCOPE_BUTTONS";
@@ -1825,19 +1829,21 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			if (!outer) Events.setGroup(false);
 		}
 	};
-	/** The scopes around a block from the inside out. */
-	const scopesAround = (block) => {
+	/** The scopes around a block from the inside out. With `own`, only as far as the anonymous function that it is in. */
+	const scopesAround = (block, own = false) => {
 		const scopes = [];
 		let child = block;
 		for (let parent = child.getParent(); parent; child = parent, parent = child.getParent()) {
 			if (parent.getInput("SUBSTACK")?.connection.targetBlock() !== child) continue;
-			if (parent.type.endsWith("_anonymousFunction")) break;
+			if (own && parent.type.endsWith("_anonymousFunction")) break;
 			if (parent.type === opcodes.scope) scopes.push(parent);
 		}
 		return scopes;
 	};
 	const has = (scope, name) => scope.scopeVariables.some((variable) => variable.name === name);
 	const isUse = (block) => opcodes.uses.includes(block.type);
+	/** The scopes whose variables a block can use for what it does. */
+	const scopesFor = (block) => scopesAround(block, block.type !== opcodes.reads || !opcodes.reachesFunctions());
 	const usesIn = (scope) => scope.getDescendants(false).filter(isUse);
 	/** The blocks that use a variable, without those that mean an inner one of the same name. */
 	const usesOf = (scope, name) => usesIn(scope).filter((block) => block.getFieldValue(FIELD) === name && scopesAround(block).find((around) => has(around, name)) === scope);
@@ -2021,29 +2027,30 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			field.menuGenerator_ = () => {
 				const name = field.getValue();
 				if (!opening) return [[name, name]];
-				const names = [...new Set(scopesAround(this).flatMap((scope) => scope.scopeVariables.map((variable) => variable.name)))];
+				const names = [...new Set(scopesFor(this).flatMap((scope) => scope.scopeVariables.map((variable) => variable.name)))];
 				return names.length ? names.map((item) => [item, item]) : [[texts().noScope, name]];
 			};
 		},
 		onchange(event) {
 			if (this.isInFlyout || this.isInsertionMarker() || !this.rendered) return;
 			if (event.type === "create" && event.ids?.includes(this.id) && !this.getParent()) this.scopeFresh = true;
-			const scopes = scopesAround(this);
+			const scopes = scopesFor(this);
 			const name = this.getFieldValue(FIELD);
-			let missing = !scopes.some((scope) => has(scope, name));
+			const meant = scopesAround(this).find((scope) => has(scope, name));
+			let problem = meant && scopes.includes(meant) ? null : meant && opcodes.reachesFunctions() ? "readOnly" : "missing";
 			const first = scopes.find(({ scopeVariables }) => scopeVariables.length)?.scopeVariables[0];
 			if (this.scopeFresh && first) {
 				this.scopeFresh = false;
-				if (missing) together(() => this.setFieldValue(first.name, FIELD), event.group || true);
-				missing = false;
+				if (problem) together(() => this.setFieldValue(first.name, FIELD), event.group || true);
+				problem = null;
 			}
-			if (this.scopeMissing === missing) return;
-			this.scopeMissing = missing;
+			if (this.scopeProblem === problem) return;
+			this.scopeProblem = problem;
 			const box = this.getField(FIELD)?.box_;
-			box?.setAttribute("stroke", missing ? "#ffeb3b" : this.getColourTertiary());
-			box?.setAttribute("stroke-width", missing ? "3" : "1");
-			box?.setAttribute("stroke-dasharray", missing ? "5 3" : "none");
-			this.setTooltip(missing ? texts().missing : "");
+			box?.setAttribute("stroke", problem ? "#ffeb3b" : this.getColourTertiary());
+			box?.setAttribute("stroke-width", problem ? "3" : "1");
+			box?.setAttribute("stroke-dasharray", problem ? "5 3" : "none");
+			this.setTooltip(problem ? texts()[problem] : "");
 		}
 	});
 	/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
@@ -2066,6 +2073,20 @@ function installScopeBlocks(blockly, opcodes, texts) {
 	extend(opcodes.scope, extendScope);
 	for (const type of opcodes.uses) extend(type, extendUse);
 }
+// src/scopes-port.ts
+/**
+* How the variables of scopes get into the anonymous functions of Named Functions. Such a function runs later, as a
+* script of its own. So its value keeps a copy of the variables that its blocks use, from when the function was made.
+* Each extension offers one half on the VM's runtime. Without the other half, a function has none of the variables.
+*/
+var SCOPES_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/scopes/v1");
+/** Offered by Named Functions. */
+var CLOSURES_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/closures/v1");
+function offerScopes(runtime, port) {
+	Object.assign(runtime, { [SCOPES_PORT]: Object.freeze(port) });
+}
+/** Looked up at each use, as the other extension can be loaded later. */
+var closuresOf = (runtime) => runtime?.[CLOSURES_PORT];
 // src/scopes.ts
 /**
 * The variables of `scope` blocks while a project runs.
@@ -2075,9 +2096,11 @@ function installScopeBlocks(blockly, opcodes, texts) {
 * only the name of a variable; which one it is follows from the scopes around the block.
 */
 var Scopes = class {
-	constructor(opcode, undeclared) {
+	/** `uses` are the opcodes of the blocks that name a variable in their field `NAME`. */
+	constructor(opcode, uses, report) {
 		this.opcode = opcode;
-		this.undeclared = undeclared;
+		this.uses = uses;
+		this.report = report;
 		this.threads = /* @__PURE__ */ new WeakMap();
 		this.chains = /* @__PURE__ */ new WeakMap();
 	}
@@ -2102,22 +2125,63 @@ var Scopes = class {
 		});
 		util.startBranch(1, true);
 	}
-	get(name, util) {
-		return this.find(name, util)?.get(name) ?? "";
+	get(name, { thread }) {
+		const found = this.find(name, thread, thread.peekStack());
+		if (!found) return this.stop({
+			name,
+			readOnly: false
+		}, thread);
+		return found.values.get(name) ?? "";
 	}
-	update(name, util, next) {
-		const values = this.find(name, util);
-		values?.set(name, next(values.get(name)));
+	update(name, { thread }, next) {
+		const found = this.find(name, thread, thread.peekStack());
+		if (!found || found.copy) this.stop({
+			name,
+			readOnly: found !== void 0
+		}, thread);
+		else found.values.set(name, next(found.values.get(name)));
 	}
-	find(name, { thread }) {
-		for (const { id, names } of this.chainOf(thread)) {
-			if (!names.has(name)) continue;
-			const entry = this.entriesOf(thread, id).at(-1);
-			if (entry) return entry.values;
-			break;
+	/** The variables around an anonymous function that the blocks in it use, with their values now. */
+	capture(functionId, thread) {
+		const blocks = blocksOf(thread);
+		const free = /* @__PURE__ */ new Set();
+		const visit = (id, bound) => {
+			for (let block = id ? blocks.getBlock(id) : void 0; block; block = block.next ? blocks.getBlock(block.next) : void 0) {
+				const name = this.uses.has(block.opcode) ? block.fields?.NAME?.value : void 0;
+				if (typeof name === "string" && !bound.has(name)) free.add(name);
+				const inner = block.opcode === this.opcode ? /* @__PURE__ */ new Set([...bound, ...variablesOf(block).map((variable) => variable.name)]) : bound;
+				for (const [input, value] of Object.entries(block.inputs)) visit(value?.block, input === "SUBSTACK" ? inner : bound);
+			}
+		};
+		visit(blocks.getBlock(functionId)?.inputs[SCOPE_BODY]?.block, /* @__PURE__ */ new Set());
+		const values = [...free].flatMap((name) => {
+			const found = this.find(name, thread, functionId);
+			return found ? [[name, found.values.get(name) ?? ""]] : [];
+		});
+		return values.length ? Object.fromEntries(values) : void 0;
+	}
+	/** The values that a name means at a block. A copy cannot be changed. */
+	find(name, thread, blockId) {
+		const { scopes, inFunction } = this.chainOf(thread, blockId);
+		const scope = scopes.find(({ names }) => names.has(name));
+		if (scope) {
+			const entry = this.entriesOf(thread, scope.id).at(-1);
+			return entry && {
+				values: entry.values,
+				copy: false
+			};
 		}
-		this.undeclared(name);
+		const kept = inFunction ? closuresOf(thread.target.runtime)?.scopeVariables(thread) : void 0;
+		return kept && Object.hasOwn(kept, name) ? {
+			values: /* @__PURE__ */ new Map([[name, holdValue(kept[name])]]),
+			copy: true
+		} : void 0;
+	}
+	/** Going on would work with a value that nobody set. Only this script stops. */
+	stop(problem, thread) {
+		this.report(problem);
 		thread.target.runtime?.sequencer?.retireThread(thread);
+		return "";
 	}
 	entriesOf(thread, id) {
 		let all = this.threads.get(thread);
@@ -2133,27 +2197,31 @@ var Scopes = class {
 		}
 		return entries;
 	}
-	/** The scopes around the block that runs, from the inside out. The first values of a scope are outside it. */
-	chainOf(thread) {
+	/** The first values of a scope are outside it. */
+	chainOf(thread, id) {
 		const blocks = blocksOf(thread);
-		const id = thread.peekStack();
 		const key = blocks._cache?.inputs;
 		let known = key && this.chains.get(key);
 		if (key && !known) this.chains.set(key, known = /* @__PURE__ */ new Map());
 		const found = known?.get(id);
 		if (found) return found;
-		const chain = [];
-		for (let block = blocks.getBlock(id); block?.parent;) {
+		const scopes = [];
+		let inFunction = false;
+		for (let block = blocks.getBlock(id); block?.parent && !inFunction;) {
 			const parent = blocks.getBlock(block.parent);
 			if (parent?.inputs["SUBSTACK"]?.block === block.id) {
-				if (parent.opcode.endsWith("_anonymousFunction")) break;
-				if (parent.opcode === this.opcode) chain.push({
+				inFunction = parent.opcode.endsWith(ANONYMOUS_FUNCTION);
+				if (parent.opcode === this.opcode) scopes.push({
 					id: parent.id,
 					names: new Set(variablesOf(parent).map(({ name }) => name))
 				});
 			}
 			block = parent;
 		}
+		const chain = {
+			scopes,
+			inFunction
+		};
 		known?.set(id, chain);
 		return chain;
 	}
@@ -2198,10 +2266,13 @@ var NamedValuesExtension = class {
 			"setScopeVariable",
 			"changeScopeVariable"
 		].map(opcodeOf);
-		this.scopes = new Scopes(opcodeOf("scope"), (name) => console.error(`${extensionConfig.name}: a script stopped, as no scope around the block has the variable ${JSON.stringify(name)}.`));
+		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
+		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
 		scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, {
 			scope: opcodeOf("scope"),
-			uses
+			uses,
+			reads: opcodeOf("scopeVariable"),
+			reachesFunctions: () => closuresOf(runtime) !== void 0
 		}, () => scopeTexts(this.isJapanese()))).catch(() => void 0);
 		keepHeld(runtime, {
 			usesValues: () => this.definitions.usesValues(),

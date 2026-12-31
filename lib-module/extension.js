@@ -6,6 +6,7 @@ import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
 import { CONSTANT_KIND } from './constants.js';
 import { DefinitionTools } from './definition-tools.js';
 import { installScopeBlocks, scopeTexts, scopeXml } from './scope-editor.js';
+import { closuresOf, offerScopes } from './scopes-port.js';
 import { Scopes } from './scopes.js';
 import { SYMBOL_KIND } from './symbols.js';
 const blockDefinitions = definitions.blocks;
@@ -26,8 +27,12 @@ export class NamedValuesExtension {
         this.made.registerMenu(SYMBOL_KIND, opcodeOf('symbol'), 'SYMBOL');
         this.made.registerMenu(CONSTANT_KIND, opcodeOf('symbolConstant'), 'CONSTANT');
         const uses = ['scopeVariable', 'setScopeVariable', 'changeScopeVariable'].map(opcodeOf);
-        this.scopes = new Scopes(opcodeOf('scope'), (name) => console.error(`${extensionConfig.name}: a script stopped, as no scope around the block has the variable ${JSON.stringify(name)}.`));
-        scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, { scope: opcodeOf('scope'), uses }, () => scopeTexts(this.isJapanese()))).catch(() => undefined);
+        this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
+            'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
+        offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+        scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, {
+            scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
+        }, () => scopeTexts(this.isJapanese()))).catch(() => undefined);
         keepHeld(runtime, {
             usesValues: () => this.definitions.usesValues(),
             holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'

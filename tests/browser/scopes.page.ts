@@ -39,7 +39,23 @@ const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
     const {x, y, width, height} = element.getBoundingClientRect();
     return {x: x + width / 2, y: y + height / 2};
   };
+  // The shape of the anonymous function of Named Functions is all that the editor side looks at.
+  blockly.Blocks.x_anonymousFunction = {
+    init(this: any) {
+      this.appendStatementInput('SUBSTACK');
+      this.setOutput(true);
+    }
+  };
   (globalThis as any).scopes = {
+    /** Named Functions is there, in a version that keeps variables. */
+    offerClosures: () => {
+      vm.runtime[Symbol.for('@kubohiroya/turbowarp-named-functions/closures/v1')] = {scopeVariables: () => undefined};
+    },
+    problem: (id: string) => block(id).scopeProblem,
+    rename: async (id: string, index: number, name: string) => {
+      inputs(block(id))[index].fieldRow[0].setText(name);
+      await wait();
+    },
     show: async (xml: string) => {
       workspace.clear();
       blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml>${xml}</xml>`), workspace);
@@ -51,7 +67,7 @@ const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
       await wait();
       block(scopeId).getInput('SUBSTACK').connection.connect(made.previousConnection);
       await wait();
-      return [made.getFieldValue('NAME'), saved()[made.id].fields.NAME.value, made.scopeMissing];
+      return [made.getFieldValue('NAME'), saved()[made.id].fields.NAME.value, made.scopeProblem !== null];
     },
     button: (id: string, sign: string) => point(block(id).getSvgRoot().querySelector(`[data-scope-button="${sign}"]`)),
     name: (id: string, index: number) => point(inputs(block(id))[index].fieldRow[0].fieldGroup_),
@@ -72,7 +88,7 @@ const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
         inEditor: inputs(scope).map((input: any) => input.connection.targetBlock()?.getFieldValue('TEXT') ?? input.connection.targetBlock()?.type)
       };
     },
-    use: (id: string) => [block(id).getFieldValue('NAME'), block(id).getField('NAME').getText(), saved()[id].fields.NAME.value, block(id).scopeMissing],
+    use: (id: string) => [block(id).getFieldValue('NAME'), block(id).getField('NAME').getText(), saved()[id].fields.NAME.value, block(id).scopeProblem !== null],
     options: (id: string) => {
       const options: any[] = [];
       block(id).customContextMenu(options);
