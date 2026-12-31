@@ -45,7 +45,7 @@
 npmパッケージとして使う場合は、版を固定します。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.4.1
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.5.0
 ```
 
 ## クイックスタート
@@ -136,7 +136,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.4.1
 - スコープの中から呼び出した定義ブロックには、変数は見えません。引数で渡します。
 - 初期値はスコープの外側で計算します。`[x] = (x)`と書くと、外側のスコープの`x`が入ります。
 - 囲むスコープに変数がないブロックには、黄色い破線の枠が付きます。実行がそこに来るとそのスクリプトだけが止まり、ブラウザーのコンソールに理由が出ます。
-- [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)の無名関数の中では、外側のスコープの変数を読めます。値は関数を作った時点の写しで、そのあと変数が変わっても、スコープが終わっても同じです。関数の中から変えることはできず、変えるブロックには黄色い枠が付きます。中で変える値には、関数の中にスコープを置きます。対応した版のNamed Functionsが必要です。
+- [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)の無名関数の中では、外側のスコープの変数を読めます。値は関数を作った時点の写しで、そのあと変数が変わっても、スコープが終わっても同じです。関数の中から変えることはできず、変えるブロックには黄色い枠が付きます。中で変える値には、関数の中にスコープを置きます。Named Functions 0.29.0以降が必要です。
 
 | 値 | 使うもの |
 |---|---|
