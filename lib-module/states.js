@@ -159,7 +159,7 @@ export class States {
         const marks = [...this.marks(target).filter((id) => target.variables[id] && !ids.includes(id)), ...(on ? ids : [])];
         const storage = target.extensionStorage ?? (target.extensionStorage = {});
         const saved = storage[this.options.storageKey];
-        // Definitions and public variables are in the same record, and all go by its version.
+        // Preserve definitions and unrecognized fields in the same versioned record.
         const { transient, version, ...rest } = isRecord(saved) ? saved : {};
         void transient;
         storage[this.options.storageKey] = marks.length || Object.keys(rest).length ?
