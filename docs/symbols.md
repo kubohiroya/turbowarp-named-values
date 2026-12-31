@@ -30,7 +30,7 @@ A symbol is one kind of definition. A definition has five parts:
 | Kind | Content | State |
 |---|---|---|
 | Symbol | None | Implemented |
-| Event | None. It is a symbol whose use is "event" | Only the use is implemented. The blocks that send and receive are planned |
+| Event | None. It is a symbol whose use is "event" | Implemented. [Events](events.md) has the blocks that send and receive |
 | Constant | A value that does not change (text) | Implemented |
 | Choices | A row of values | Made with definition blocks today. Making them in a dialog is planned |
 | Variable | A value that changes | Still the variables of Scratch. Choosing across sprites is planned. [Scope variables](scopes.md) are not definitions in this sense: their block is the definition |
@@ -146,7 +146,7 @@ Definitions are in the `extensionStorage` of their owner, global ones too, not o
 - The menu of a block saves `<unique id>:<name>`. Only the id has a meaning. The name is there to tell what it was when the definition is gone.
 
 > [!WARNING]
-> The VM saves `extensionStorage` **only when the project has a block of that extension**. If only blocks of another extension use symbols, and there is no block of Named Values, the definitions are lost on saving. This has to be settled before the event blocks are made ([section 7](#7-planned-and-undecided)).
+> The VM saves `extensionStorage` **only when the project has a block of that extension**. If only blocks of another extension use symbols, and there is no block of Named Values, the definitions are lost on saving. So the blocks for events are in this extension ([section 7](#7-planned-and-undecided)).
 
 ## 4. Making blocks that use symbols
 
@@ -271,15 +271,6 @@ pnpm run build && pnpm run test:browser               # the real VM and ScratchB
 
 **None of this is implemented.**
 
-### Events (the direction is agreed)
-
-- A symbol whose use is "event" is the kind of an event. Events do not reach the ordinary message hats.
-- What is sent is an object passed by reference, not JSON text. The receiver reads it under the read-only name `@event`, only within that thread.
-- "Send" waits only while the queue of a receiver is full, until there is room. "Send and wait" waits until every receiver is done.
-- The receiver is "each time event [M] arrives [up to N at once]". One that arrives while it runs does not restart it, but goes into the queue. Threads are reused.
-- With anonymous functions, receivers can be added and removed while the project runs.
-- Events go from the stage to many sprites and clones. There is no way to send to one chosen target.
-
 ### Choices
 
 To be made with the same dialog and scopes as symbols and constants. Today's definition blocks will still be read.
@@ -290,6 +281,6 @@ An idea: variables that a sprite makes public can be chosen from the same menu b
 
 ### To be decided
 
-- **How to save symbols that only blocks of other extensions use** (the warning in section 3). The options are that the using extension keeps a copy too, or that the VM saves under another condition.
+- **How to save symbols that only blocks of other extensions use** (the warning in section 3). Events do not need this, as their blocks are here. The options are that the using extension keeps a copy too, or that the VM saves under another condition.
 - **Open definition** in the Properties panel of TurboWarp Plus Editor. A constant has no block (its `blockId` is empty text), so `turbowarp-plus-editor-sprite-panes` needs a change to open the dialog instead.
 - What to do when pasted blocks, such as from the backpack, have a symbol that the project does not. Today they show `⚠`, and **Define on the stage** is chosen by hand.

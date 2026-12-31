@@ -1,5 +1,5 @@
 import { type MenuItem } from './definition-menu.js';
-import { type StoreRuntime } from './definition-store.js';
+import { type OwnedDefinition, type StoreRuntime } from './definition-store.js';
 import type { ScratchApi } from './runtime-api.js';
 import { CONSTANT_KIND } from './constants.js';
 import { SYMBOL_KIND } from './symbols.js';
@@ -29,10 +29,10 @@ export declare class DefinitionTools {
     private refreshPalette;
     constructor(scratch: ScratchApi, runtime: EditedRuntime, extensionId: string, isJapanese: () => boolean);
     /** Declares a menu of this extension's own blocks. */
-    registerMenu(kind: Kind, opcode: string, field: string): void;
-    menu(kind: Kind): MenuItem[];
+    registerMenu(kind: Kind, opcode: string, field: string, use?: string): void;
+    menu(kind: Kind, use?: string): MenuItem[];
     /** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
-    paletteValue(kind: Kind): string | undefined;
+    paletteValue(kind: Kind, use?: string): string | undefined;
     /** The value of the constant that a menu has. Undefined without a definition. */
     constant(menuValue: unknown): string | undefined;
     /** The constants, with the number of blocks that read each. */
@@ -45,13 +45,18 @@ export declare class DefinitionTools {
     /** The value in scripts of the symbol that a menu has. It is the same with and without a definition. */
     valueOf(menuValue: unknown): string;
     nameOf(value: unknown): string;
-    openMake(kind: Kind): void;
+    /** With a use, the dialog has it chosen. */
+    openMake(kind: Kind, use?: string): void;
     openManage(kind: Kind): void;
     buttonTexts(kind: Kind): {
         make: string;
         manage: string;
     };
-    private symbol;
+    /** The id in the value of a menu or of a script, with and without a definition. */
+    symbolId(value: unknown): string | undefined;
+    symbol(value: unknown): OwnedDefinition | undefined;
+    /** Has the blocks made again, for when their shape changed. */
+    showAgain(): void;
     private texts;
     /** The VM shows the blocks of another sprite before it tells the runtime, so its own answer comes first. */
     private editedId;

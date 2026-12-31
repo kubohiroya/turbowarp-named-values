@@ -1,5 +1,6 @@
 import { type InspectorConstant, type ListDeclaration, type ListStorage } from './definitions.js';
 import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
+import { type EventUtility } from './events.js';
 import { type ScopeUtility } from './scopes.js';
 type Args = Record<string, unknown>;
 type MenuItem = {
@@ -11,6 +12,8 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly definitions;
     private readonly made;
     private readonly scopes;
+    private readonly events;
+    private shapesReceivers;
     private readonly opcodeOf;
     constructor(scratch: ScratchApi);
     getInfo(): Record<string, unknown>;
@@ -32,6 +35,16 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     scopeVariable(args: Args, util: ScopeUtility): unknown;
     setScopeVariable(args: Args, util: ScopeUtility): void;
     changeScopeVariable(args: Args, util: ScopeUtility): void;
+    whenEvent(args: Args, util: EventUtility): void;
+    eventData(args: Args, util: EventUtility): unknown;
+    keepEvent(args: Args, util: EventUtility): void;
+    sendEvent(args: Args, util: EventUtility): Promise<void> | undefined;
+    sendEventAndWait(args: Args, util: EventUtility): Promise<void> | undefined;
+    addEventHandler(args: Args, util: EventUtility): void;
+    removeEventHandler(args: Args, util: EventUtility): void;
+    lastEventError(): string;
+    /** For the button in the palette. */
+    makeEvent(): void;
     /** For the button in the palette. */
     makeSymbol(): void;
     /** For the button in the palette. */
@@ -51,10 +64,13 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];
     symbolMenu(): MenuItem[];
+    eventMenu(): MenuItem[];
+    eventTimesMenu(): MenuItem[];
     /** The editor fills the menu from the scopes around each block. */
     scopeVariableMenu(): MenuItem[];
     symbolConstantMenu(): MenuItem[];
     private buttons;
+    private eventButton;
     /** The block needs its first variable, which only XML can give it. */
     private scopeInPalette;
     /** Tells when a named constant is the right one. The other kind is safer, and comes first. */

@@ -12,6 +12,7 @@ const KINDS = {
         ] },
     [CONSTANT_KIND]: { texts: constantTexts, hasValue: true, uses: () => [] }
 };
+const latestKey = (kind, use = '') => `${kind}/${use}`;
 const isKind = (kind) => Object.hasOwn(KINDS, kind);
 /** What the extension and the editor need for the definitions that are made in dialogs: their menus, values and dialogs. */
 export class DefinitionTools {
@@ -45,17 +46,17 @@ export class DefinitionTools {
         gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => undefined);
     }
     /** Declares a menu of this extension's own blocks. */
-    registerMenu(kind, opcode, field) {
-        this.store.registerField({ opcode, field, kind, use: undefined });
+    registerMenu(kind, opcode, field, use) {
+        this.store.registerField({ opcode, field, kind, use });
     }
-    menu(kind) {
+    menu(kind, use) {
         const id = this.editedId();
-        return id === undefined ? [] : menuItems(this.store, id, kind, undefined, this.texts(kind));
+        return id === undefined ? [] : menuItems(this.store, id, kind, use, this.texts(kind));
     }
     /** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
-    paletteValue(kind) {
-        const items = this.menu(kind).filter(({ value }) => this.store.find(readMenuValue(value).id));
-        return (items.find(({ value }) => readMenuValue(value).id === this.latest.get(kind)) ?? items[0])?.value;
+    paletteValue(kind, use) {
+        const items = this.menu(kind, use).filter(({ value }) => this.store.find(readMenuValue(value).id));
+        return (items.find(({ value }) => readMenuValue(value).id === this.latest.get(latestKey(kind, use))) ?? items[0])?.value;
     }
     /** The value of the constant that a menu has. Undefined without a definition. */
     constant(menuValue) {
@@ -76,10 +77,11 @@ export class DefinitionTools {
         const id = readSymbol(value);
         return (id && this.store.find(id)?.name) || '';
     }
-    openMake(kind) {
-        this.withOptions(kind, (options) => openMakeDialog(options, ({ id }) => {
-            this.latest.set(kind, id);
-        }));
+    /** With a use, the dialog has it chosen. */
+    openMake(kind, use) {
+        this.withOptions(kind, (options) => openMakeDialog(options, (made) => {
+            this.latest.set(latestKey(kind), made.id).set(latestKey(kind, made.use), made.id);
+        }, use));
     }
     openManage(kind) {
         this.withOptions(kind, (options) => openManageDialog(options));
@@ -87,10 +89,18 @@ export class DefinitionTools {
     buttonTexts(kind) {
         return this.texts(kind);
     }
+    /** The id in the value of a menu or of a script, with and without a definition. */
+    symbolId(value) {
+        return readSymbol(value) ?? readMenuValue(value)?.id;
+    }
     symbol(value) {
-        const id = readSymbol(value) ?? readMenuValue(value)?.id;
+        const id = this.symbolId(value);
         const found = id === undefined ? undefined : this.store.find(id);
         return found?.kind === SYMBOL_KIND ? found : undefined;
+    }
+    /** Has the blocks made again, for when their shape changed. */
+    showAgain() {
+        this.refresh = this.refreshPalette = true;
     }
     texts(kind) {
         return KINDS[kind].texts(this.isJapanese());
