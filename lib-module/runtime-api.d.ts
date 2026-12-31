@@ -20,8 +20,15 @@ export interface ScratchApi {
     };
     vm?: {
         runtime?: unknown;
+        refreshWorkspace?(): void;
     };
-    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string>;
+    /** Only in an editor. */
+    gui?: {
+        getBlockly?(): Promise<unknown>;
+    };
+    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string> & {
+        readonly BUTTON?: string;
+    };
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
     Cast: {
         toString(value: unknown): string;

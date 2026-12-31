@@ -13,7 +13,9 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   isChoice: '[VALUE] は [CHOICES] のどれか',
   choiceAt: '[CHOICES] の [INDEX] 番目',
   choiceCount: '[CHOICES] の個数',
-  jsonValue: 'JSON [TEXT] の値'
+  jsonValue: 'JSON [TEXT] の値',
+  symbol: 'シンボル [SYMBOL]',
+  symbolName: 'シンボル [VALUE] の名前'
 };
 
 /** The Japanese default of an argument, by opcode and name. */

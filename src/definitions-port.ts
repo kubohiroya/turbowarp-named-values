@@ -1,0 +1,35 @@
+import type {DefinitionStore, OwnedDefinition} from './definition-store.js';
+import {SYMBOL_KIND, symbolText} from './symbols.js';
+
+/** Where another extension finds, on the VM's runtime, the symbols of the project. */
+export const SYMBOLS_PORT = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
+
+export interface SymbolsPort {
+  /**
+   * Declares a menu that holds a symbol, for one use such as `event` or for any. The menu then opens by sprite, and
+   * its blocks follow a rename and count as uses. `opcode` is the one saved in the project.
+   */
+  registerMenu(menu: {opcode: string; field: string; use?: string}): void;
+  /** The items for such a menu. */
+  menuItems(targetId: string, use?: string): {text: string; value: string}[];
+  /** The symbol that a value of a menu or of the `symbol` block stands for. */
+  resolve(value: unknown): OwnedDefinition | undefined;
+  /** The value of a symbol in scripts. */
+  valueOf(id: string): string;
+  onChange(listener: () => void): () => void;
+}
+
+export function offerSymbols(runtime: object, store: DefinitionStore, parts: {
+  menuItems: SymbolsPort['menuItems'];
+  resolve: SymbolsPort['resolve'];
+}): void {
+  const port: SymbolsPort = Object.freeze({
+    ...parts,
+    registerMenu: ({opcode, field, use}: {opcode: string; field: string; use?: string}) =>
+      store.registerField({opcode, field, kind: SYMBOL_KIND, use}),
+    valueOf: symbolText,
+    onChange: (listener: () => void) => store.onChange(listener)
+  });
+  Object.assign(runtime, {[SYMBOLS_PORT]: port});
+}
+

@@ -3,6 +3,7 @@ import { extensionConfig } from './config.js';
 import { readDefinitions } from './definitions.js';
 import { keepHeld, readValue } from './held-values.js';
 import { japaneseDefaults, japaneseLabels } from './japanese-labels.js';
+import { SymbolTools } from './symbol-tools.js';
 const blockDefinitions = definitions.blocks;
 /** One choice as the block saves it, the same in every language. */
 const choiceKey = (name, value) => `${name}: ${value}`;
@@ -14,7 +15,10 @@ export class NamedValuesExtension {
             throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
         // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
         Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
-        this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+        const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+        this.definitions = readDefinitions(runtime, opcodeOf);
+        this.symbols = new SymbolTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
+        this.symbols.registerMenu(opcodeOf('symbol'), 'SYMBOL');
         keepHeld(runtime, {
             usesValues: () => this.definitions.usesValues(),
             holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
@@ -29,7 +33,11 @@ export class NamedValuesExtension {
             color3: '#7f391d',
             docsURI: extensionConfig.docsURI,
             blockIconURI: extensionConfig.blockIconURI,
-            blocks: blockDefinitions.flatMap((block) => block.opcode === 'constant' ? ['---', this.toScratchBlock(block)] : [this.toScratchBlock(block)]),
+            blocks: blockDefinitions.flatMap((block) => [
+                ...(block.opcode === 'constant' ? ['---'] : []),
+                ...(block.opcode === 'symbol' ? ['---', ...this.symbolButtons()] : []),
+                this.toScratchBlock(block)
+            ]),
             menus: definitions.menus
         };
     }
@@ -60,6 +68,20 @@ export class NamedValuesExtension {
         const value = readValue(this.text(args.TEXT));
         return value === undefined ? '' : value;
     }
+    symbol(args) {
+        return this.symbols.valueOf(this.text(args.SYMBOL));
+    }
+    symbolName(args) {
+        return this.symbols.nameOf(args.VALUE);
+    }
+    /** For the button in the palette. */
+    makeSymbol() {
+        this.symbols.openMake();
+    }
+    /** For the button in the palette. */
+    manageSymbols() {
+        this.symbols.openManage();
+    }
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants() {
         return this.definitions.inspectConstants();
@@ -89,6 +111,19 @@ export class NamedValuesExtension {
             value: choiceKey(name, value)
         })));
     }
+    symbolMenu() {
+        return this.menu(this.symbols.menu());
+    }
+    symbolButtons() {
+        const { BUTTON } = this.scratch.BlockType;
+        if (!BUTTON)
+            return [];
+        const { make, manage } = this.symbols.buttonTexts();
+        return [
+            { blockType: BUTTON, text: make, func: 'makeSymbol' },
+            { blockType: BUTTON, text: manage, func: 'manageSymbols' }
+        ];
+    }
     choiceItems() {
         return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({ name, value })));
     }
@@ -115,7 +150,8 @@ export class NamedValuesExtension {
             text: (japanese ? japaneseLabels[block.opcode] : undefined) ?? this.scratch.translate(block.text),
             ...(block.blockType === 'REPORTER' ? { disableMonitor: true } : {}),
             arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-                const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ?? argument.defaultValue;
+                const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
+                    (argument.menu === 'symbols' ? this.symbols.paletteValue() : argument.defaultValue);
                 return [name, {
                         type: this.scratch.ArgumentType[argument.type],
                         ...(argument.menu === undefined ? {} : { menu: argument.menu }),

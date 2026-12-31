@@ -150,6 +150,27 @@
           "type": "STRING"
         }
       ]
+    },
+    {
+      "opcode": "symbol",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "SYMBOL",
+          "type": "STRING",
+          "menu": "symbols"
+        }
+      ]
+    },
+    {
+      "opcode": "symbolName",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
     }
   ],
   "menus": [
@@ -167,6 +188,10 @@
     },
     {
       "id": "storages",
+      "acceptReporters": false
+    },
+    {
+      "id": "symbols",
       "acceptReporters": false
     }
   ]

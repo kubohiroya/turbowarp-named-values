@@ -21,6 +21,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Pick one choice from a menu, so scripts need no typed copies of the value.
 - Check whether a value is one of the choices, count them, or take one by position.
 - Declare which set of choices a variable takes its values from.
+- Make [symbols](#symbols) in a dialog of the editor. Two never mix, also with the same name.
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - Put arrays and objects in lists and variables as they are, instead of as JSON text.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
@@ -93,6 +94,19 @@ add (value of JSON [{"name":"A","score":10}]) to [players]
 - `value of JSON [TEXT]` returns empty text for text that is not JSON, and for a whole number too large to keep all its digits.
 - The block that chooses does not change the items that are already in the list.
 - Where this extension is missing, blocks use the text `[object Object]` for a value.
+
+## Symbols
+
+A symbol is a value that stands only for itself, to mark a kind of event or a state. Unlike text, two symbols that were made separately are never equal, also with the same name.
+
+1. Press **Make a Symbol** in the palette and choose its name, use and scope: for all sprites, or for this sprite only.
+2. In the menu of `symbol [SYMBOL]`, choose the stage or sprite that defines it, then the symbol.
+
+- After a rename, the blocks and kept values still work. Rename and delete under **Manage Symbols**.
+- Duplicating a sprite makes new symbols for those of this sprite only. Those for all sprites are shared.
+- Symbols are saved only while the project has at least one block of this extension.
+
+The saved format, the use from other extensions and the reasons for the design are in [Symbols and definitions](docs/symbols.md).
 
 ## Block reference
 
@@ -217,6 +231,26 @@ Returns the object, array or other value that JSON text stands for, to put it in
 | Type | Reporter |
 | Opcode | `jsonValue` |
 | `TEXT` | String, default: `{"name":"A","score":10}` |
+
+### `symbol [SYMBOL]`
+
+Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `symbol` |
+| `SYMBOL` | String, menu |
+
+### `name of symbol [VALUE]`
+
+Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `symbolName` |
+| `VALUE` | String, default: empty text |
 
 <!-- END GENERATED BLOCKS -->
 

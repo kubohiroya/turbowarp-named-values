@@ -178,6 +178,26 @@ var block_definitions_default = {
 				"type": "STRING",
 				"defaultValue": "{\"name\":\"A\",\"score\":10}"
 			} }
+		},
+		{
+			"opcode": "symbol",
+			"blockType": "REPORTER",
+			"text": "symbol [SYMBOL]",
+			"description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
+			"arguments": { "SYMBOL": {
+				"type": "STRING",
+				"menu": "symbols"
+			} }
+		},
+		{
+			"opcode": "symbolName",
+			"blockType": "REPORTER",
+			"text": "name of symbol [VALUE]",
+			"description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
+			"arguments": { "VALUE": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
 		}
 	],
 	menus: {
@@ -196,6 +216,10 @@ var block_definitions_default = {
 		"storages": {
 			"acceptReporters": false,
 			"items": "storageMenu"
+		},
+		"symbols": {
+			"acceptReporters": false,
+			"items": "symbolMenu"
 		}
 	}
 };
@@ -486,7 +510,9 @@ var japaneseLabels = {
 	isChoice: "[VALUE] は [CHOICES] のどれか",
 	choiceAt: "[CHOICES] の [INDEX] 番目",
 	choiceCount: "[CHOICES] の個数",
-	jsonValue: "JSON [TEXT] の値"
+	jsonValue: "JSON [TEXT] の値",
+	symbol: "シンボル [SYMBOL]",
+	symbolName: "シンボル [VALUE] の名前"
 };
 /** The Japanese default of an argument, by opcode and name. */
 var japaneseDefaults = {
@@ -500,6 +526,999 @@ var japaneseDefaults = {
 	holdList: { LIST: "リスト" },
 	isChoice: { VALUE: "北" }
 };
+// src/cascading-menu.ts
+var STYLE$1 = `
+.kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
+.kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
+.kubohiroya-cascade ul+ul{border-inline-start:1px solid rgba(255,255,255,.4)}
+.kubohiroya-cascade li{padding:7px 12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;outline:none}
+.kubohiroya-cascade li[aria-expanded]{display:flex;justify-content:space-between}
+.kubohiroya-cascade li[aria-expanded]::after{content:"\\25B8";padding-inline-start:10px;opacity:.8}
+.kubohiroya-cascade li[aria-expanded=true],.kubohiroya-cascade li[aria-checked]:hover,.kubohiroya-cascade li[aria-checked]:focus{background:rgba(0,0,0,.22)}
+.kubohiroya-cascade li[aria-checked]::before{content:"";display:inline-block;width:16px}
+.kubohiroya-cascade li[aria-checked=true]::before{content:"\\2713"}`;
+/**
+* Opens the menus that hold definitions by owner: the owners on one side, and beside them what the chosen one
+* defines. The menu itself, what it saves and what it shows stay those of ScratchBlocks, so a project is the same in an
+* editor without this. Returns how to undo it, or undefined where ScratchBlocks does not have what this needs.
+*/
+function installCascadingMenus(blockly, read) {
+	const { FieldDropdown, DropDownDiv } = blockly ?? {};
+	const prototype = FieldDropdown?.prototype;
+	if (typeof prototype?.showEditor_ !== "function" || typeof DropDownDiv?.show !== "function") return void 0;
+	const original = prototype.showEditor_;
+	let installed = true;
+	const showEditor = function(...args) {
+		const { sourceBlock_: block, name, fieldGroup_ } = this;
+		const groups = installed && block && name && fieldGroup_ ? read(block.type, name) : void 0;
+		if (!groups || groups.length < 2) return original.apply(this, args);
+		open(this, block, fieldGroup_, groups, blockly);
+	};
+	prototype.showEditor_ = showEditor;
+	return () => {
+		installed = false;
+		if (prototype.showEditor_ === showEditor) prototype.showEditor_ = original;
+	};
+}
+function open(field, block, anchor, groups, { DropDownDiv, Events }) {
+	DropDownDiv.hideWithoutAnimation();
+	DropDownDiv.clearContent();
+	const content = DropDownDiv.getContentDiv();
+	const { ownerDocument: document } = content;
+	const current = field.getValue();
+	const style = document.createElement("style");
+	style.textContent = STYLE$1;
+	const menu = document.createElement("div");
+	menu.className = "kubohiroya-cascade";
+	menu.dir = block.RTL ? "rtl" : "ltr";
+	const owners = list(document, menu);
+	const items = list(document, menu);
+	const choose = (value) => {
+		const valid = field.callValidator ? field.callValidator(value) : value;
+		if (valid !== null) field.setValue(valid);
+		DropDownDiv.hide();
+		Events?.setGroup(false);
+	};
+	const ownerRows = groups.map((group) => {
+		const row = add(owners, group.text, "aria-expanded");
+		const show = () => {
+			if (row.getAttribute("aria-expanded") === "true") return;
+			for (const other of ownerRows) other.setAttribute("aria-expanded", String(other === row));
+			items.replaceChildren();
+			items.setAttribute("aria-label", group.text);
+			for (const { text, value } of group.items) {
+				const item = add(items, text, "aria-checked");
+				item.setAttribute("role", "menuitemradio");
+				item.setAttribute("aria-checked", String(value === current));
+				item.addEventListener("click", () => choose(value));
+			}
+		};
+		row.addEventListener("pointerenter", (event) => {
+			if (event.pointerType === "mouse") row.focus();
+		});
+		row.addEventListener("click", show);
+		row.addEventListener("focus", show);
+		return row;
+	});
+	menu.addEventListener("keydown", (event) => {
+		const row = document.activeElement;
+		const inItems = row?.parentElement === items;
+		const step = (to) => to?.focus();
+		const [forward, back] = block.RTL ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+		if (event.key === "ArrowDown") step(row?.nextElementSibling);
+		else if (event.key === "ArrowUp") step(row?.previousElementSibling);
+		else if (event.key === back && inItems) step(owners.querySelector("[aria-expanded=true]"));
+		else if ([
+			forward,
+			"Enter",
+			" "
+		].includes(event.key) && !inItems) step(items.querySelector("[aria-checked=true]") ?? items.firstElementChild);
+		else if (event.key === "Enter" || event.key === " ") row?.click();
+		else if (event.key === "Escape") DropDownDiv.hide();
+		else return;
+		event.preventDefault();
+		event.stopPropagation();
+	});
+	content.append(style, menu);
+	const chosen = Math.max(0, groups.findIndex((group) => group.items.some(({ value }) => value === current)));
+	let width = 0;
+	let height = 0;
+	for (const row of [...ownerRows, ownerRows[chosen]]) {
+		row.click();
+		width = Math.max(width, items.offsetWidth);
+		height = Math.max(height, items.offsetHeight);
+	}
+	items.style.minWidth = `${width}px`;
+	menu.style.minHeight = `${Math.max(height, owners.offsetHeight)}px`;
+	field.dropDownOpen_ = true;
+	DropDownDiv.setColour(block.getColour(), block.getColourTertiary());
+	DropDownDiv.setCategory?.(block.getCategory?.() ?? null);
+	DropDownDiv.setBoundsElement(block.workspace.getParentSvg().parentNode);
+	const { left, top, width: across, bottom } = anchor.getBoundingClientRect();
+	DropDownDiv.show(field, left + across / 2, bottom, left + across / 2, top, () => field.onHide?.());
+	ownerRows[chosen].focus();
+	if (block.getColourQuaternary) field.box_?.setAttribute("fill", block.getColourQuaternary());
+}
+function list(document, menu) {
+	const element = document.createElement("ul");
+	element.setAttribute("role", "menu");
+	menu.append(element);
+	return element;
+}
+function add(parent, text, state) {
+	const row = parent.ownerDocument.createElement("li");
+	row.textContent = text;
+	row.title = text;
+	row.tabIndex = -1;
+	row.setAttribute("role", "menuitem");
+	row.setAttribute(state, "false");
+	parent.append(row);
+	return row;
+}
+// src/definition-dialogs.ts
+var STYLE = `
+.kubohiroya-definitions{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;border:0;border-radius:8px;background:#fff;color:#2e3440;color-scheme:light;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+.kubohiroya-definitions::backdrop{background:rgba(0,0,0,.45)}
+.kubohiroya-definitions h2{margin:0 0 12px;font-size:18px}
+.kubohiroya-definitions h3{margin:14px 0 4px;font-size:14px}
+.kubohiroya-definitions p{margin:8px 0}
+.kubohiroya-definitions .note{color:#5b6472;font-size:12px}
+.kubohiroya-definitions .problem{min-height:1.5em;margin:4px 0;color:#b3261e}
+.kubohiroya-definitions label{display:block}
+.kubohiroya-definitions input[type=text]{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions fieldset{margin:12px 0;padding:0;border:0}
+.kubohiroya-definitions legend{padding:0;font-weight:bold}
+.kubohiroya-definitions fieldset label{display:inline-block;margin-inline-end:18px;padding:4px 0}
+.kubohiroya-definitions menu{display:flex;justify-content:flex-end;gap:8px;margin:16px 0 0;padding:0}
+.kubohiroya-definitions button{padding:7px 14px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.kubohiroya-definitions button.main{border-color:#9c4725;background:#9c4725;color:#fff}
+.kubohiroya-definitions ul{margin:0;padding:0;list-style:none}
+.kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
+.kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
+.kubohiroya-definitions li small{display:block;color:#5b6472}
+.kubohiroya-definitions li button{padding:4px 10px}`;
+function make(document, tag, set = {}, ...children) {
+	const element = document.createElement(tag);
+	Object.assign(element, set);
+	element.append(...children);
+	return element;
+}
+/** A dialog that takes its content again and again, so that steps do not lie over each other. */
+var Dialog = class {
+	constructor(document) {
+		this.document = document;
+		this.style = make(document, "style", { textContent: STYLE });
+		this.element = make(document, "dialog", { className: "kubohiroya-definitions" });
+		for (const event of [
+			"keydown",
+			"keyup",
+			"keypress"
+		]) this.element.addEventListener(event, (given) => given.stopPropagation());
+		this.element.addEventListener("close", () => this.element.remove());
+		document.body.append(this.element);
+		this.element.showModal();
+	}
+	show(title, ...children) {
+		const heading = make(this.document, "h2", { id: "kubohiroya-definitions-title" }, title);
+		this.element.setAttribute("aria-labelledby", heading.id);
+		this.element.replaceChildren(this.style, heading, ...children);
+		this.element.querySelector("input,[autofocus]")?.focus();
+	}
+	close() {
+		this.element.close();
+	}
+};
+function openMakeDialog(options, onMade) {
+	const { store, kind, texts, uses, owner, document } = options;
+	const dialog = new Dialog(document);
+	const use = radios(document, texts.use, "use", uses);
+	const scope = radios(document, texts.scope, "scope", [{
+		value: "global",
+		label: texts.everySprite
+	}, {
+		value: "sprite",
+		label: texts.onlyThisSprite
+	}]);
+	const extra = [
+		use.element,
+		...owner.isStage ? [note(document, texts.stageScope)] : [scope.element, note(document, texts.scopeFixed)],
+		note(document, texts.savedOnlyInUse)
+	];
+	nameForm(dialog, options, texts.makeTitle(owner.isStage ? texts.stage : owner.name), "", void 0, extra, (name) => {
+		const made = store.create(owner.id, {
+			kind,
+			name,
+			use: use.value(),
+			scope: owner.isStage ? "global" : scope.value()
+		});
+		dialog.close();
+		onMade(made);
+	}, () => dialog.close());
+}
+function openManageDialog(options) {
+	const { store, kind, texts, uses, document } = options;
+	const dialog = new Dialog(document);
+	const button = (text, onclick) => make(document, "button", {
+		type: "button",
+		onclick
+	}, text);
+	const row = (name, detail, ...buttons) => make(document, "li", {}, make(document, "span", {}, name, make(document, "small", {}, detail)), ...buttons);
+	const showList = () => {
+		const groups = /* @__PURE__ */ new Map();
+		for (const definition of store.all().filter((item) => item.kind === kind)) {
+			const { id, name, ownerId, ownerName, scope, use } = definition;
+			const group = groups.get(ownerId) ?? {
+				title: ownerName ?? texts.stage,
+				rows: []
+			};
+			groups.set(ownerId, group);
+			group.rows.push(row(name, [
+				uses.find(({ value }) => value === use)?.label ?? use,
+				texts.scopeOf(scope === "global" ? texts.everySprite : texts.onlyThisSprite),
+				texts.uses(store.placesOf(id).length)
+			].join(" / "), button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+		}
+		const sections = [...groups.values()].flatMap(({ title, rows }) => [make(document, "h3", {}, title), make(document, "ul", {}, ...rows)]);
+		const missing = store.missing().filter((lost) => lost.kind === kind);
+		if (missing.length) sections.push(make(document, "h3", {}, texts.missingGroup), note(document, texts.missingNote), make(document, "ul", {}, ...missing.map((lost) => row(lost.name, texts.uses(lost.places.length), button(texts.restore, () => {
+			store.restore(lost.id);
+			showList();
+		})))));
+		const close = button(texts.close, () => dialog.close());
+		close.autofocus = true;
+		dialog.show(texts.manage, ...sections.length ? sections : [make(document, "p", {}, texts.none)], make(document, "menu", {}, close));
+	};
+	const showRename = ({ id, name, ownerId }) => nameForm(dialog, {
+		...options,
+		owner: {
+			...options.owner,
+			id: ownerId
+		}
+	}, texts.renameTitle(name), name, id, [], (next) => {
+		store.rename(id, next);
+		showList();
+	}, showList);
+	const showRemove = ({ id, name }) => {
+		const count = store.placesOf(id).length;
+		const cancel = button(texts.cancel, showList);
+		cancel.autofocus = true;
+		const remove = button(texts.remove, () => {
+			store.remove(id);
+			showList();
+		});
+		remove.className = "main";
+		dialog.show(texts.removeTitle(name), make(document, "p", {}, count ? texts.removeInUse(count) : texts.removeUnused), make(document, "menu", {}, cancel, remove));
+	};
+	showList();
+}
+function nameForm(dialog, { store, kind, texts, owner, document }, title, initial, exceptId, extra, onName, onCancel) {
+	const input = make(document, "input", {
+		type: "text",
+		value: initial,
+		autocomplete: "off"
+	});
+	const problem = make(document, "p", {
+		className: "problem",
+		id: "kubohiroya-definitions-problem"
+	});
+	problem.setAttribute("role", "alert");
+	input.setAttribute("aria-describedby", problem.id);
+	input.addEventListener("input", () => {
+		problem.textContent = store.nameProblem(owner.id, kind, input.value, exceptId) === "taken" ? texts.taken(input.value.trim()) : "";
+	});
+	const form = make(document, "form", { noValidate: true }, make(document, "label", {}, texts.name, input), problem, ...extra, make(document, "menu", {}, make(document, "button", {
+		type: "button",
+		onclick: onCancel
+	}, texts.cancel), make(document, "button", {
+		type: "submit",
+		className: "main"
+	}, texts.ok)));
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const found = store.nameProblem(owner.id, kind, input.value, exceptId);
+		if (!found) return onName(input.value);
+		problem.textContent = found === "empty" ? texts.empty : texts.taken(input.value.trim());
+		input.focus();
+	});
+	dialog.show(title, form);
+	input.select();
+}
+var note = (document, text) => make(document, "p", { className: "note" }, text);
+function radios(document, label, name, choices) {
+	const inputs = choices.map(({ value }, index) => make(document, "input", {
+		type: "radio",
+		name,
+		value,
+		checked: index === 0
+	}));
+	return {
+		element: make(document, "fieldset", {}, make(document, "legend", {}, label), ...inputs.map((input, index) => make(document, "label", {}, input, ` ${choices[index].label}`))),
+		value: () => inputs.find((input) => input.checked).value
+	};
+}
+// src/definition-store.ts
+var FORMAT_VERSION = 1;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isDefinition = (value) => isRecord(value) && [
+	"id",
+	"kind",
+	"name",
+	"use"
+].every((key) => typeof value[key] === "string") && value.id !== "" && (value.scope === "global" || value.scope === "sprite");
+/** What a menu saves: the id, and the name for when the definition is not there. */
+var menuValue = ({ id, name }) => `${id}:${name}`;
+function readMenuValue(value) {
+	const text = typeof value === "string" ? value : "";
+	const end = text.indexOf(":");
+	return end > 0 ? {
+		id: text.slice(0, end),
+		name: text.slice(end + 1)
+	} : void 0;
+}
+/** Not `randomUUID`, which a page without HTTPS does not have. */
+function randomId() {
+	return [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+var DefinitionStore = class {
+	constructor(runtime, storageKey, defaultUse, newId = randomId) {
+		this.runtime = runtime;
+		this.storageKey = storageKey;
+		this.defaultUse = defaultUse;
+		this.newId = newId;
+		this.fields = [];
+		this.listeners = /* @__PURE__ */ new Set();
+		for (const event of [
+			"PROJECT_CHANGED",
+			"PROJECT_LOADED",
+			"targetWasRemoved"
+		]) runtime.on(event, () => this.forget());
+		runtime.on("RUNTIME_DISPOSED", () => {
+			this.forget();
+			this.known = void 0;
+		});
+	}
+	/** Tells the store which menus hold definitions, so that it can count, rename and repair what they refer to. */
+	registerField(field) {
+		if (this.fieldFor(field.opcode, field.field)) return;
+		this.fields.push(field);
+		this.uses = void 0;
+	}
+	fieldFor(opcode, field) {
+		return this.fields.find((item) => item.opcode === opcode && item.field === field);
+	}
+	/** Called after a definition was made, changed or removed, also by a repair. */
+	onChange(listener) {
+		this.listeners.add(listener);
+		return () => void this.listeners.delete(listener);
+	}
+	/** All definitions: those of the stage, then sprite by sprite. */
+	all() {
+		return [...this.read().values()];
+	}
+	find(id) {
+		const found = this.read().get(id);
+		if (found) return found;
+		this.index = void 0;
+		return this.read().get(id);
+	}
+	/** What the menus of a sprite or the stage offer: its own ones, and the global ones of the others. */
+	visibleTo(targetId, kind, use) {
+		this.index = void 0;
+		return this.all().filter((item) => item.kind === kind && (use === void 0 || item.use === use) && (item.scope === "global" || item.ownerId === targetId));
+	}
+	/** A name is unique among the definitions of one kind in one sprite or the stage. */
+	nameProblem(ownerId, kind, name, exceptId) {
+		const wanted = name.trim();
+		if (!wanted) return "empty";
+		return this.all().some((item) => item.ownerId === ownerId && item.kind === kind && item.name === wanted && item.id !== exceptId) ? "taken" : void 0;
+	}
+	create(ownerId, { kind, name, scope, use }) {
+		this.requireName(ownerId, kind, name);
+		const id = this.add(this.original(ownerId), {
+			id: this.newId(),
+			kind,
+			name: name.trim(),
+			scope,
+			use
+		});
+		this.changed();
+		return this.find(id);
+	}
+	/** The id stays, so blocks and values that were kept still mean the same definition. */
+	rename(id, name) {
+		const before = this.require(id);
+		this.requireName(before.ownerId, before.kind, name, id);
+		const owner = this.original(before.ownerId);
+		const next = name.trim();
+		this.write(owner, this.stored(owner).map((item) => isDefinition(item) && item.id === id ? {
+			...item,
+			name: next
+		} : item));
+		this.point(this.references().get(id)?.places ?? [], {
+			id,
+			name: next
+		});
+		this.changed();
+	}
+	/** Blocks that refer to it stay, and do so without a definition. */
+	remove(id) {
+		const owner = this.original(this.require(id).ownerId);
+		this.write(owner, this.stored(owner).filter((item) => !isDefinition(item) || item.id !== id));
+		this.changed();
+	}
+	/** What blocks refer to without a definition, such as after its sprite was deleted. */
+	missing() {
+		return [...this.references().values()].filter(({ id }) => !this.find(id));
+	}
+	/** What blocks show for each definition that they refer to: its name and its owner's, or nothing when missing. */
+	shownNames() {
+		return new Map([...this.references().keys()].map((id) => {
+			const found = this.find(id);
+			return [id, found ? JSON.stringify([found.name, found.ownerName]) : ""];
+		}));
+	}
+	/** Defines a missing one again, on the stage, under the id that the blocks have. */
+	restore(id) {
+		const lost = this.missing().find((item) => item.id === id);
+		if (!lost) throw new Error("Nothing refers to this definition, or it is defined.");
+		this.restoreOnStage(lost);
+		this.changed();
+		return this.find(id);
+	}
+	/** The values that menus have for one id: the name in them can differ while it is missing. */
+	savedValues({ places }) {
+		return [...new Set(places.map(({ targetId, blockId, field }) => String(this.original(targetId).blocks._blocks[blockId]?.fields?.[field]?.value)))];
+	}
+	/** The blocks that refer to a definition. */
+	placesOf(id) {
+		return this.references().get(id)?.places ?? [];
+	}
+	/**
+	* Puts the definitions right after sprites or blocks came from elsewhere, as the VM does for variables:
+	*
+	* - The VM duplicates a sprite without what extensions store in it, and blocks can be dragged to another sprite.
+	*   A sprite whose blocks refer to a definition only for another sprite gets one of its own.
+	* - The same sprite file can be added twice. The later sprite gets new ids for the definitions only for it. Of a
+	*   global one there is only one, so the later sprite uses that of the earlier, as a duplicate does.
+	* - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage.
+	* - Blocks that were kept elsewhere can have an old name.
+	*
+	* Returns whether blocks were changed.
+	*/
+	reconcile() {
+		const targets = this.originals();
+		if (!targets.some((target) => target.isStage)) return false;
+		this.forget();
+		const before = this.known;
+		this.known = new Set(targets);
+		const renewed = this.renewRepeated(targets);
+		const own = this.giveOwn();
+		const restored = before ? this.restoreFor(targets, before) : {
+			defined: false,
+			pointed: false
+		};
+		let pointed = renewed.pointed || own.pointed || restored.pointed;
+		for (const { id, places } of [...this.references().values()]) {
+			const definition = this.find(id);
+			if (definition) pointed = this.point(places, definition) || pointed;
+		}
+		if (renewed.defined || own.defined || restored.defined || pointed) this.changed();
+		return pointed;
+	}
+	/** Whether sprites were added or removed since the last `reconcile`. Cheap enough to ask at every frame. */
+	targetsChanged() {
+		const { known } = this;
+		if (!known) return true;
+		let count = 0;
+		for (const target of this.runtime.targets) {
+			if (target.isOriginal === false) continue;
+			if (!known.has(target)) return true;
+			count += 1;
+		}
+		return count !== known.size;
+	}
+	renewRepeated(targets) {
+		const repair = {
+			defined: false,
+			pointed: false
+		};
+		const seen = /* @__PURE__ */ new Map();
+		for (const target of targets) {
+			const renewed = /* @__PURE__ */ new Map();
+			const items = this.stored(target).flatMap((item) => {
+				if (!isDefinition(item)) return [item];
+				const first = seen.get(item.id);
+				if (!first) {
+					seen.set(item.id, item.scope);
+					return [item];
+				}
+				if (first === "global" && item.scope === "global") return [];
+				const next = {
+					...item,
+					id: this.newId()
+				};
+				renewed.set(item.id, next);
+				seen.set(next.id, next.scope);
+				return [next];
+			});
+			if (items.length === this.stored(target).length && !renewed.size) continue;
+			const references = this.references();
+			for (const [old, next] of renewed) {
+				const places = references.get(old)?.places.filter(({ targetId }) => targetId === target.id) ?? [];
+				repair.pointed = this.point(places, next) || repair.pointed;
+			}
+			this.write(target, items);
+			repair.defined = true;
+		}
+		return repair;
+	}
+	giveOwn() {
+		const repair = {
+			defined: false,
+			pointed: false
+		};
+		for (const { id, places } of [...this.references().values()]) {
+			const definition = this.find(id);
+			if (definition?.scope !== "sprite") continue;
+			const { kind, name, use } = definition;
+			for (const targetId of new Set(places.map((place) => place.targetId))) {
+				if (targetId === definition.ownerId) continue;
+				const target = this.original(targetId);
+				const same = this.all().find((item) => item.ownerId === targetId && item.kind === kind && item.use === use && item.name === name);
+				const own = same?.id ?? this.add(target, {
+					id: this.newId(),
+					kind,
+					use,
+					name: this.freeName(targetId, kind, name),
+					scope: target.isStage ? "global" : "sprite"
+				});
+				repair.pointed = this.point(places.filter((place) => place.targetId === targetId), this.find(own)) || repair.pointed;
+				repair.defined || (repair.defined = !same);
+			}
+		}
+		return repair;
+	}
+	restoreFor(targets, before) {
+		const repair = {
+			defined: false,
+			pointed: false
+		};
+		const old = new Set(targets.filter((target) => before.has(target)).map(({ id }) => id));
+		if (old.size === targets.length) return repair;
+		for (const lost of this.missing()) {
+			if (lost.places.some(({ targetId }) => old.has(targetId))) continue;
+			repair.pointed = this.restoreOnStage(lost) || repair.pointed;
+			repair.defined = true;
+		}
+		return repair;
+	}
+	restoreOnStage({ id, kind, name, use, places }) {
+		const stage = this.originals().find((target) => target.isStage);
+		if (!stage) return false;
+		const free = this.freeName(stage.id, kind, name || "?");
+		this.add(stage, {
+			id,
+			kind,
+			use: use ?? this.defaultUse,
+			scope: "global",
+			name: free
+		});
+		return free !== name && this.point(places, {
+			id,
+			name: free
+		});
+	}
+	read() {
+		if (this.index) return this.index;
+		const index = /* @__PURE__ */ new Map();
+		for (const target of this.originals()) for (const item of this.stored(target)) {
+			if (!isDefinition(item) || index.has(item.id)) continue;
+			const { id, kind, name, scope, use } = item;
+			index.set(id, {
+				id,
+				kind,
+				name,
+				scope,
+				use,
+				ownerId: target.id,
+				ownerName: target.isStage ? void 0 : target.getName?.() ?? ""
+			});
+		}
+		this.index = index;
+		return index;
+	}
+	references() {
+		if (this.uses) return this.uses;
+		const uses = /* @__PURE__ */ new Map();
+		const byOpcode = /* @__PURE__ */ new Map();
+		for (const item of this.fields) byOpcode.set(item.opcode, [...byOpcode.get(item.opcode) ?? [], item]);
+		for (const target of this.originals()) for (const [blockId, block] of Object.entries(target.blocks._blocks)) for (const { field, kind, use } of block && byOpcode.get(block.opcode) || []) {
+			const found = readMenuValue(block.fields?.[field]?.value);
+			if (!found) continue;
+			const known = uses.get(found.id) ?? {
+				...found,
+				kind,
+				use,
+				places: []
+			};
+			known.use ?? (known.use = use);
+			known.places.push({
+				targetId: target.id,
+				blockId,
+				field
+			});
+			uses.set(found.id, known);
+		}
+		this.uses = uses;
+		return uses;
+	}
+	/** Makes blocks refer to a definition. Returns whether any did not already. */
+	point(places, definition) {
+		const value = menuValue(definition);
+		let changed = false;
+		for (const { targetId, blockId, field } of places) {
+			const { blocks } = this.original(targetId);
+			const saved = blocks._blocks[blockId]?.fields?.[field];
+			if (!saved || saved.value === value) continue;
+			saved.value = value;
+			blocks.resetCache?.();
+			changed = true;
+		}
+		this.uses = void 0;
+		return changed;
+	}
+	originals() {
+		const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);
+		return [...targets.filter((target) => target.isStage), ...targets.filter((target) => !target.isStage)];
+	}
+	original(id) {
+		const target = this.originals().find((item) => item.id === id);
+		if (!target) throw new Error("The sprite is gone.");
+		return target;
+	}
+	/** Also what this version cannot read, so that it is not lost when the project is saved. */
+	stored(target) {
+		const saved = target.extensionStorage?.[this.storageKey];
+		return isRecord(saved) && Array.isArray(saved.definitions) ? saved.definitions : [];
+	}
+	write(target, definitions) {
+		const storage = target.extensionStorage ?? (target.extensionStorage = {});
+		const saved = storage[this.storageKey];
+		const { version, ...rest } = isRecord(saved) ? { ...saved } : {};
+		delete rest.definitions;
+		storage[this.storageKey] = definitions.length === 0 && Object.keys(rest).length === 0 ? void 0 : {
+			...rest,
+			version: version ?? FORMAT_VERSION,
+			definitions
+		};
+		this.index = void 0;
+	}
+	add(target, definition) {
+		this.write(target, [...this.stored(target), definition]);
+		return definition.id;
+	}
+	freeName(ownerId, kind, name) {
+		let free = name;
+		for (let count = 2; this.nameProblem(ownerId, kind, free) === "taken"; count += 1) free = `${name}${count}`;
+		return free;
+	}
+	require(id) {
+		const found = this.find(id);
+		if (!found) throw new Error("The definition is gone.");
+		return found;
+	}
+	requireName(ownerId, kind, name, exceptId) {
+		const problem = this.nameProblem(ownerId, kind, name, exceptId);
+		if (problem) throw new Error(problem === "empty" ? "A definition needs a name." : `"${name.trim()}" is already defined here.`);
+	}
+	forget() {
+		this.index = void 0;
+		this.uses = void 0;
+	}
+	changed() {
+		this.forget();
+		this.runtime.emitProjectChanged?.();
+		for (const listener of this.listeners) listener();
+	}
+};
+// src/definition-menu.ts
+/**
+* What a menu offers in a sprite, by owner: first the ones only for this sprite, then the global ones of the stage and
+* of each sprite that has any. `text` is the short name; the menu shows it under that of its owner.
+*/
+function menuGroups(store, targetId, kind, use, texts) {
+	const visible = store.visibleTo(targetId, kind, use);
+	const item = (definition) => ({
+		text: definition.name,
+		value: menuValue(definition)
+	});
+	const groups = [{
+		text: texts.onlyThisSprite,
+		items: visible.filter(({ scope }) => scope === "sprite").map(item)
+	}];
+	const owners = /* @__PURE__ */ new Map();
+	for (const definition of visible) {
+		if (definition.scope === "sprite") continue;
+		let group = owners.get(definition.ownerId);
+		if (!group) {
+			group = {
+				text: definition.ownerName ?? texts.stage,
+				items: []
+			};
+			owners.set(definition.ownerId, group);
+			groups.push(group);
+		}
+		group.items.push(item(definition));
+	}
+	const missing = store.missing().filter((lost) => lost.kind === kind && (use === void 0 || lost.use === use) && lost.places.some((place) => place.targetId === targetId));
+	groups.push({
+		text: texts.missingGroup,
+		items: missing.flatMap((lost) => store.savedValues(lost).map((value) => ({
+			text: texts.missing(readMenuValue(value).name),
+			value
+		})))
+	});
+	return groups.filter(({ items }) => items.length > 0);
+}
+/** The same in one level: what a block shows, and the whole menu where the editor cannot show it by owner. */
+function menuItems(store, targetId, kind, use, texts) {
+	return menuGroups(store, targetId, kind, use, texts).flatMap(({ text: owner, items }) => items.map(({ text, value }) => {
+		const definition = store.find(readMenuValue(value).id);
+		return {
+			value,
+			text: definition && definition.ownerId !== targetId ? texts.within(owner, text) : text
+		};
+	}));
+}
+// src/symbols.ts
+/** A symbol is a definition with nothing but its identity: two are equal only when they are the same one. */
+var SYMBOL_KIND = "symbol";
+var GENERAL_USE = "general";
+var EVENT_USE = "event";
+/** The value of a symbol in scripts. It has no name in it: a kept value must stay equal after a rename. */
+var symbolText = (id) => JSON.stringify({ $symbol: id });
+/** The id in a symbol's value; undefined for any other value. */
+function readSymbol(value) {
+	let found = value;
+	if (typeof value === "string") {
+		if (!value.trimStart().startsWith("{")) return void 0;
+		try {
+			found = JSON.parse(value);
+		} catch {
+			return;
+		}
+	}
+	const id = typeof found === "object" && found !== null ? found.$symbol : void 0;
+	return typeof id === "string" ? id : void 0;
+}
+// src/definitions-port.ts
+/** Where another extension finds, on the VM's runtime, the symbols of the project. */
+var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
+function offerSymbols(runtime, store, parts) {
+	const port = Object.freeze({
+		...parts,
+		registerMenu: ({ opcode, field, use }) => store.registerField({
+			opcode,
+			field,
+			kind: SYMBOL_KIND,
+			use
+		}),
+		valueOf: symbolText,
+		onChange: (listener) => store.onChange(listener)
+	});
+	Object.assign(runtime, { [SYMBOLS_PORT]: port });
+}
+// src/symbol-texts.ts
+var english = {
+	make: "Make a Symbol",
+	manage: "Manage Symbols",
+	makeTitle: (where) => `New Symbol in ${where}`,
+	name: "Name",
+	use: "Use",
+	general: "General",
+	event: "Event",
+	scope: "Scope",
+	everySprite: "For all sprites",
+	onlyThisSprite: "For this sprite only",
+	stageScope: "A symbol of the stage is for all sprites.",
+	scopeOf: (scope) => `Scope: ${scope}`,
+	scopeFixed: "The scope cannot be changed later.",
+	savedOnlyInUse: "Symbols are saved only while the project has a block of this extension.",
+	ok: "OK",
+	cancel: "Cancel",
+	close: "Close",
+	empty: "Enter a name.",
+	taken: (name) => `"${name}" is already defined here.`,
+	stage: "Stage",
+	within: (owner, name) => `${owner}: ${name}`,
+	none: "There are no symbols yet.",
+	uses: (count) => count === 1 ? "used by 1 block" : `used by ${count} blocks`,
+	rename: "Rename",
+	renameTitle: (name) => `Rename "${name}"`,
+	remove: "Delete",
+	removeTitle: (name) => `Delete "${name}"?`,
+	removeInUse: (count) => `${count === 1 ? "1 block uses" : `${count} blocks use`} this symbol. They stay, without a definition.`,
+	removeUnused: "No block uses this symbol.",
+	missing: (name) => `⚠ ${name} (not defined)`,
+	missingGroup: "Not defined",
+	missingNote: "Blocks use these symbols, but they were deleted, or the sprite that defined them was.",
+	restore: "Define on the stage"
+};
+var japanese = {
+	make: "シンボルを作る",
+	manage: "シンボルを管理",
+	makeTitle: (where) => `新しいシンボル（${where}）`,
+	name: "名前",
+	use: "用途",
+	general: "一般",
+	event: "イベント",
+	scope: "範囲",
+	everySprite: "すべて",
+	onlyThisSprite: "このスプライトのみ",
+	stageScope: "ステージのシンボルの範囲は、いつも「すべて」です。",
+	scopeOf: (scope) => `範囲：${scope}`,
+	scopeFixed: "範囲は、あとから変えられません。",
+	savedOnlyInUse: "シンボルが保存されるのは、この拡張機能のブロックがプロジェクトにある間だけです。",
+	ok: "OK",
+	cancel: "キャンセル",
+	close: "閉じる",
+	empty: "名前を入れてください。",
+	taken: (name) => `「${name}」は、ここにもう定義されています。`,
+	stage: "ステージ",
+	within: (owner, name) => `${owner}：${name}`,
+	none: "シンボルはまだありません。",
+	uses: (count) => `${count}個のブロックで使用`,
+	rename: "名前を変える",
+	renameTitle: (name) => `「${name}」の名前を変える`,
+	remove: "削除",
+	removeTitle: (name) => `「${name}」を削除しますか？`,
+	removeInUse: (count) => `${count}個のブロックがこのシンボルを使っています。ブロックは、定義がないまま残ります。`,
+	removeUnused: "このシンボルを使っているブロックはありません。",
+	missing: (name) => `⚠ ${name}（定義なし）`,
+	missingGroup: "定義なし",
+	missingNote: "ブロックで使われていますが、シンボルか、それを定義したスプライトが削除されています。",
+	restore: "ステージに定義する"
+};
+var symbolTexts = (inJapanese) => inJapanese ? japanese : english;
+// src/symbol-tools.ts
+/** Everything about symbols that the extension and the editor need: the definitions, their menus and dialogs. */
+var SymbolTools = class {
+	constructor(scratch, runtime, extensionId, isJapanese) {
+		this.scratch = scratch;
+		this.runtime = runtime;
+		this.extensionId = extensionId;
+		this.isJapanese = isJapanese;
+		this.shown = /* @__PURE__ */ new Map();
+		this.check = true;
+		this.refresh = false;
+		this.refreshPalette = false;
+		this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE);
+		this.store.onChange(() => {
+			this.check = this.refreshPalette = true;
+		});
+		for (const event of [
+			"PROJECT_CHANGED",
+			"PROJECT_LOADED",
+			"targetWasRemoved"
+		]) runtime.on(event, () => {
+			this.check = true;
+		});
+		runtime.on("BEFORE_EXECUTE", () => this.step());
+		offerSymbols(runtime, this.store, {
+			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.menuTexts()),
+			resolve: (value) => this.resolve(value)
+		});
+		const { gui } = scratch;
+		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
+	}
+	/** Declares a menu of this extension's own blocks. */
+	registerMenu(opcode, field) {
+		this.store.registerField({
+			opcode,
+			field,
+			kind: SYMBOL_KIND,
+			use: void 0
+		});
+	}
+	menu() {
+		const id = this.editedId();
+		return id === void 0 ? [] : menuItems(this.store, id, SYMBOL_KIND, void 0, this.menuTexts());
+	}
+	/** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
+	paletteValue() {
+		const items = this.menu().filter(({ value }) => this.resolve(value));
+		return (items.find(({ value }) => readMenuValue(value).id === this.latest) ?? items[0])?.value;
+	}
+	/** The value in scripts of what a menu has. It is the same with and without a definition. */
+	valueOf(menuValue) {
+		const found = readMenuValue(menuValue);
+		return found ? symbolText(found.id) : "";
+	}
+	nameOf(value) {
+		const id = readSymbol(value);
+		return id && this.store.find(id)?.name || "";
+	}
+	openMake() {
+		this.withOptions((options) => openMakeDialog(options, ({ id }) => {
+			this.latest = id;
+		}));
+	}
+	openManage() {
+		this.withOptions((options) => openManageDialog(options));
+	}
+	buttonTexts() {
+		return this.texts();
+	}
+	resolve(value) {
+		const id = readSymbol(value) ?? readMenuValue(value)?.id;
+		const found = id === void 0 ? void 0 : this.store.find(id);
+		return found?.kind === "symbol" ? found : void 0;
+	}
+	texts() {
+		return symbolTexts(this.isJapanese());
+	}
+	menuTexts() {
+		return this.texts();
+	}
+	editedId() {
+		return this.runtime.getEditingTarget?.()?.id;
+	}
+	withOptions(open) {
+		const target = this.runtime.targets.find(({ id }) => id === this.editedId());
+		if (!target || typeof document === "undefined") return;
+		const texts = this.texts();
+		open({
+			store: this.store,
+			kind: SYMBOL_KIND,
+			texts,
+			document,
+			uses: [{
+				value: GENERAL_USE,
+				label: texts.general
+			}, {
+				value: EVENT_USE,
+				label: texts.event
+			}],
+			owner: {
+				id: target.id,
+				isStage: target.isStage === true,
+				name: target.getName?.() ?? ""
+			}
+		});
+	}
+	attach(blockly) {
+		this.blockly = blockly;
+		installCascadingMenus(blockly, (opcode, field) => {
+			const known = this.store.fieldFor(opcode, field);
+			const id = this.editedId();
+			return known?.kind === "symbol" && id !== void 0 ? menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts()) : void 0;
+		});
+	}
+	step() {
+		if (this.check || this.store.targetsChanged()) {
+			this.check = false;
+			if (this.store.reconcile()) this.refresh = true;
+			const shown = this.store.shownNames();
+			for (const [id, name] of shown) if ((this.shown.get(id) ?? name) !== name) this.refresh = true;
+			this.shown = shown;
+		}
+		const editing = this.editedId();
+		if (editing !== this.editing) {
+			this.editing = editing;
+			this.refreshPalette = true;
+		}
+		if (editing === void 0 || !this.refresh && !this.refreshPalette) return;
+		if (this.blockly?.getMainWorkspace?.()?.isDragging?.()) return;
+		const { refresh } = this;
+		this.refresh = this.refreshPalette = false;
+		const show = () => {
+			if (refresh) this.scratch.vm?.refreshWorkspace?.();
+		};
+		const palette = this.runtime.extensionManager?.refreshBlocks?.(this.extensionId);
+		if (palette) palette.then(show, show);
+		else show();
+	}
+};
 // src/extension.ts
 var blockDefinitions = block_definitions_default.blocks;
 /** One choice as the block saves it, the same in every language. */
@@ -510,7 +1529,10 @@ var NamedValuesExtension = class {
 		const runtime = scratch.vm?.runtime;
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
-		this.definitions = readDefinitions(runtime, (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`);
+		const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+		this.definitions = readDefinitions(runtime, opcodeOf);
+		this.symbols = new SymbolTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
+		this.symbols.registerMenu(opcodeOf("symbol"), "SYMBOL");
 		keepHeld(runtime, {
 			usesValues: () => this.definitions.usesValues(),
 			holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === "native"
@@ -525,7 +1547,11 @@ var NamedValuesExtension = class {
 			color3: "#7f391d",
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
-			blocks: blockDefinitions.flatMap((block) => block.opcode === "constant" ? ["---", this.toScratchBlock(block)] : [this.toScratchBlock(block)]),
+			blocks: blockDefinitions.flatMap((block) => [
+				...block.opcode === "constant" ? ["---"] : [],
+				...block.opcode === "symbol" ? ["---", ...this.symbolButtons()] : [],
+				this.toScratchBlock(block)
+			]),
 			menus: block_definitions_default.menus
 		};
 	}
@@ -554,6 +1580,20 @@ var NamedValuesExtension = class {
 	jsonValue(args) {
 		const value = readValue(this.text(args.TEXT));
 		return value === void 0 ? "" : value;
+	}
+	symbol(args) {
+		return this.symbols.valueOf(this.text(args.SYMBOL));
+	}
+	symbolName(args) {
+		return this.symbols.nameOf(args.VALUE);
+	}
+	/** For the button in the palette. */
+	makeSymbol() {
+		this.symbols.openMake();
+	}
+	/** For the button in the palette. */
+	manageSymbols() {
+		this.symbols.openManage();
 	}
 	/** TurboWarp Plus Editor lists these in its Properties panel. */
 	getInspectorConstants() {
@@ -600,6 +1640,23 @@ var NamedValuesExtension = class {
 			value: choiceKey(name, value)
 		})));
 	}
+	symbolMenu() {
+		return this.menu(this.symbols.menu());
+	}
+	symbolButtons() {
+		const { BUTTON } = this.scratch.BlockType;
+		if (!BUTTON) return [];
+		const { make, manage } = this.symbols.buttonTexts();
+		return [{
+			blockType: BUTTON,
+			text: make,
+			func: "makeSymbol"
+		}, {
+			blockType: BUTTON,
+			text: manage,
+			func: "manageSymbols"
+		}];
+	}
 	choiceItems() {
 		return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({
 			name,
@@ -630,7 +1687,7 @@ var NamedValuesExtension = class {
 			text: (japanese ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
 			...block.blockType === "REPORTER" ? { disableMonitor: true } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? argument.defaultValue;
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "symbols" ? this.symbols.paletteValue() : argument.defaultValue);
 				return [name, {
 					type: this.scratch.ArgumentType[argument.type],
 					...argument.menu === void 0 ? {} : { menu: argument.menu },

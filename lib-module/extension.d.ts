@@ -8,6 +8,7 @@ type MenuItem = {
 export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly definitions;
+    private readonly symbols;
     constructor(scratch: ScratchApi);
     getInfo(): Record<string, unknown>;
     defineConstant(): void;
@@ -21,6 +22,12 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     choiceAt(args: Args): string;
     choiceCount(args: Args): number;
     jsonValue(args: Args): unknown;
+    symbol(args: Args): string;
+    symbolName(args: Args): string;
+    /** For the button in the palette. */
+    makeSymbol(): void;
+    /** For the button in the palette. */
+    manageSymbols(): void;
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants(): InspectorConstant[];
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
@@ -31,6 +38,8 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     constantMenu(): MenuItem[];
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];
+    symbolMenu(): MenuItem[];
+    private symbolButtons;
     private choiceItems;
     private choicesOf;
     /** A menu must have an item, so one without definitions says so. */
