@@ -20,7 +20,7 @@ const japanese = {
   absent: (names: string) => `いまの作品にないもの：${names}。`, reset: (names: string) => `状態になかったので、0か空にした変数：${names}。`,
   different: (names: string) => `いまと違うもの：${names}`,
   still: (names: string) => `「クローンが復元されたとき」のブロックがないので、クローンが動きません：${names}`,
-  marked: (names: readonly string[]) => `入れない：${names.slice(0, 3).join('、')}${names.length > 3 ? ` ほか${names.length - 3}` : ''}`
+  marked: (names: readonly string[]) => `入れない：${names.slice(0, 2).join('、')}${names.length > 2 ? ` ほか${names.length - 2}` : ''}`
 };
 export type StateTexts = typeof japanese;
 
@@ -46,6 +46,6 @@ const english: StateTexts = {
   absent: (names: string) => `Not in the project now: ${names}.`, reset: (names: string) => `Not in the state, so set to 0 or empty: ${names}.`,
   different: (names: string) => `Different now: ${names}`,
   still: (names: string) => `Clones will do nothing, as there is no block "when I come back as a clone": ${names}`,
-  marked: (names: readonly string[]) => `left out: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+  marked: (names: readonly string[]) => `left out: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}`
 };
 export const stateTexts = (inJapanese: boolean): StateTexts => inJapanese ? japanese : english;

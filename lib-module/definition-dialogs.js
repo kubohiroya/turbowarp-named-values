@@ -24,6 +24,7 @@ const STYLE = `
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
 .kubohiroya-definitions li button{padding:4px 10px}
 .kubohiroya-definitions select{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions li.tall>span{flex-basis:100%}
 .kubohiroya-definitions .warning{color:#b3261e}
 .kubohiroya-definitions li label{flex:1;padding:2px 0;cursor:pointer}`;
 export function make(document, tag, set = {}, ...children) {

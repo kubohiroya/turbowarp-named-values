@@ -72,7 +72,7 @@ export function openManageStates(options: Options, dialog = new Dialog(options.d
       store.remove(state.id);
       openManageStates(options, dialog);
     });
-    return make(document, 'li', {}, make(document, 'span', {}, state.name, make(document, 'small', {}, about,
+    return make(document, 'li', {className: 'tall'}, make(document, 'span', {}, state.name, make(document, 'small', {}, about,
       make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale,
       ...(still.length ? [make(document, 'span', {className: 'warning'}, texts.still(still.join(', ')))] : []))), again, remove);
   });

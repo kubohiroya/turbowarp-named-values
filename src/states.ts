@@ -135,6 +135,9 @@ const put = (record: Values, name: string, value: unknown) =>
 const get = (record: unknown, key: string): unknown => isRecord(record) && Object.hasOwn(record, key) ? record[key] : undefined;
 
 const isNumber = (value: unknown) => typeof decode(value) === 'number';
+/** Two records with the same content are the same text, whatever was made first. */
+const inOrder = (value: unknown): unknown => isRecord(value) ?
+  Object.keys(value).sort().map((key) => [key, inOrder(value[key])]) : value;
 const LOOKS: Readonly<Record<string, (value: unknown) => boolean>> = {
   ...Object.fromEntries(['x', 'y', 'direction', 'size', 'volume', 'tempo'].map((name) => [name, isNumber])),
   ...Object.fromEntries(['rotationStyle', 'costume', 'costumeId'].map((name) => [name, (value: unknown) => typeof value === 'string'])),
@@ -463,11 +466,11 @@ export class States {
     this.lastProblem = problem;
     const matched = this.match(saved);
     const content = (item: SavedTarget | undefined) => item && JSON.stringify([item, ...item.clones ?? []].map((body) =>
-      Object.entries(body).filter(([key]) => !['ids', 'name', 'clones', 'order'].includes(key))));
+      inOrder(Object.fromEntries(Object.entries(body).filter(([key]) => !['ids', 'name', 'clones', 'order', 'costumeId'].includes(key))))));
     const different = now.filter((item) => {
       const target = this.originals().find((each) => each.isStage ? item.isStage : !item.isStage && each.getName() === item.name);
       return content(target && matched.get(target)) !== content(item);
-    }).map(({name}) => name);
+    }).map(({name, isStage}) => isStage ? this.options.texts().stage : name);
     const found = new Set(matched.values());
     const still = [...matched].filter(([target, {clones}]) => clones?.length &&
       !Object.values(target.blocks._blocks).some((block) => block?.opcode === this.options.whenCloneRestored)).map(([target]) => target.getName());

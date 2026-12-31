@@ -1035,6 +1035,7 @@ var STYLE = `
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
 .kubohiroya-definitions li button{padding:4px 10px}
 .kubohiroya-definitions select{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions li.tall>span{flex-basis:100%}
 .kubohiroya-definitions .warning{color:#b3261e}
 .kubohiroya-definitions li label{flex:1;padding:2px 0;cursor:pointer}`;
 function make(document, tag, set = {}, ...children) {
@@ -1855,6 +1856,8 @@ var put = (record, name, value) => Object.defineProperty(record, name, {
 });
 var get = (record, key) => isRecord(record) && Object.hasOwn(record, key) ? record[key] : void 0;
 var isNumber = (value) => typeof decode(value) === "number";
+/** Two records with the same content are the same text, whatever was made first. */
+var inOrder = (value) => isRecord(value) ? Object.keys(value).sort().map((key) => [key, inOrder(value[key])]) : value;
 var LOOKS = {
 	...Object.fromEntries([
 		"x",
@@ -2174,16 +2177,17 @@ var States = class {
 		const now = savedTargets(this.capture(use === "_project_" || use === "_stage_" ? use : this.spriteOf(value) ?? ""));
 		this.lastProblem = problem;
 		const matched = this.match(saved);
-		const content = (item) => item && JSON.stringify([item, ...item.clones ?? []].map((body) => Object.entries(body).filter(([key]) => ![
+		const content = (item) => item && JSON.stringify([item, ...item.clones ?? []].map((body) => inOrder(Object.fromEntries(Object.entries(body).filter(([key]) => ![
 			"ids",
 			"name",
 			"clones",
-			"order"
-		].includes(key))));
+			"order",
+			"costumeId"
+		].includes(key))))));
 		const different = now.filter((item) => {
 			const target = this.originals().find((each) => each.isStage ? item.isStage : !item.isStage && each.getName() === item.name);
 			return content(target && matched.get(target)) !== content(item);
-		}).map(({ name }) => name);
+		}).map(({ name, isStage }) => isStage ? this.options.texts().stage : name);
 		const found = new Set(matched.values());
 		const still = [...matched].filter(([target, { clones }]) => clones?.length && !Object.values(target.blocks._blocks).some((block) => block?.opcode === this.options.whenCloneRestored)).map(([target]) => target.getName());
 		return {
@@ -3270,7 +3274,7 @@ function openManageStates(options, dialog = new Dialog(options.document)) {
 			store.remove(state.id);
 			openManageStates(options, dialog);
 		});
-		return make(document, "li", {}, make(document, "span", {}, state.name, make(document, "small", {}, about, make(document, "span", {}, texts.used(store.placesOf(state.id).length)), stale, ...still.length ? [make(document, "span", { className: "warning" }, texts.still(still.join(", ")))] : [])), again, remove);
+		return make(document, "li", { className: "tall" }, make(document, "span", {}, state.name, make(document, "small", {}, about, make(document, "span", {}, texts.used(store.placesOf(state.id).length)), stale, ...still.length ? [make(document, "span", { className: "warning" }, texts.still(still.join(", ")))] : [])), again, remove);
 	});
 	const close = make(document, "button", {
 		type: "button",
@@ -3382,7 +3386,7 @@ var japanese = {
 	reset: (names) => `状態になかったので、0か空にした変数：${names}。`,
 	different: (names) => `いまと違うもの：${names}`,
 	still: (names) => `「クローンが復元されたとき」のブロックがないので、クローンが動きません：${names}`,
-	marked: (names) => `入れない：${names.slice(0, 3).join("、")}${names.length > 3 ? ` ほか${names.length - 3}` : ""}`
+	marked: (names) => `入れない：${names.slice(0, 2).join("、")}${names.length > 2 ? ` ほか${names.length - 2}` : ""}`
 };
 var english = {
 	make: "Prepare the Current State",
@@ -3426,7 +3430,7 @@ var english = {
 	reset: (names) => `Not in the state, so set to 0 or empty: ${names}.`,
 	different: (names) => `Different now: ${names}`,
 	still: (names) => `Clones will do nothing, as there is no block "when I come back as a clone": ${names}`,
-	marked: (names) => `left out: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`
+	marked: (names) => `left out: ${names.slice(0, 2).join(", ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`
 };
 var stateTexts = (inJapanese) => inJapanese ? japanese : english;
 // src/scopes-port.ts

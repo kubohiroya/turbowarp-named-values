@@ -322,6 +322,9 @@ it('tells what a prepared state lacks', () => {
   const value = states.capture('Cat');
   expect(countState(value)).toEqual({variables: 1, sprites: 1, clones: 1});
   expect(states.review({use: 'sprite', value})).toEqual({different: [], still: ['Cat']});
+  const {targets: [saved], ...rest} = parsed(value);
+  const reordered = JSON.stringify({...rest, targets: [Object.fromEntries(Object.entries(saved!).reverse())]});
+  expect(states.review({use: 'sprite', value: reordered}).different).toEqual([]);
   cat.blocks._blocks.hat = {opcode: 'x_whenCloneRestored'};
   cat.sprite.name = 'Tiger';
   cat.x = 3;

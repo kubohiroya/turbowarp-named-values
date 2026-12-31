@@ -20,7 +20,7 @@ const japanese = {
     absent: (names) => `いまの作品にないもの：${names}。`, reset: (names) => `状態になかったので、0か空にした変数：${names}。`,
     different: (names) => `いまと違うもの：${names}`,
     still: (names) => `「クローンが復元されたとき」のブロックがないので、クローンが動きません：${names}`,
-    marked: (names) => `入れない：${names.slice(0, 3).join('、')}${names.length > 3 ? ` ほか${names.length - 3}` : ''}`
+    marked: (names) => `入れない：${names.slice(0, 2).join('、')}${names.length > 2 ? ` ほか${names.length - 2}` : ''}`
 };
 const english = {
     make: 'Prepare the Current State', manage: 'Manage Prepared States', transient: 'Variables Not in States',
@@ -44,6 +44,6 @@ const english = {
     absent: (names) => `Not in the project now: ${names}.`, reset: (names) => `Not in the state, so set to 0 or empty: ${names}.`,
     different: (names) => `Different now: ${names}`,
     still: (names) => `Clones will do nothing, as there is no block "when I come back as a clone": ${names}`,
-    marked: (names) => `left out: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+    marked: (names) => `left out: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}`
 };
 export const stateTexts = (inJapanese) => inJapanese ? japanese : english;

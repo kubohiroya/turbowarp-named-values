@@ -65,7 +65,7 @@ export function openManageStates(options, dialog = new Dialog(options.document))
             store.remove(state.id);
             openManageStates(options, dialog);
         });
-        return make(document, 'li', {}, make(document, 'span', {}, state.name, make(document, 'small', {}, about, make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale, ...(still.length ? [make(document, 'span', { className: 'warning' }, texts.still(still.join(', ')))] : []))), again, remove);
+        return make(document, 'li', { className: 'tall' }, make(document, 'span', {}, state.name, make(document, 'small', {}, about, make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale, ...(still.length ? [make(document, 'span', { className: 'warning' }, texts.still(still.join(', ')))] : []))), again, remove);
     });
     const close = make(document, 'button', { type: 'button', onclick: () => dialog.close(), autofocus: true }, texts.close);
     dialog.show(texts.manage, ...(items.length ? [make(document, 'ul', {}, ...items), note(document, texts.staleNote)] : [make(document, 'p', {}, texts.none)]), make(document, 'menu', {}, close));

@@ -333,7 +333,7 @@ test('the state starts again, and is saved and loaded with the clones', () => ed
 
   await call('press', 'manageStates');
   await expect(dialog.getByText('1か所で使用中')).toBeVisible();
-  await expect(dialog.getByText(/^いまと違うもの：.*とら/)).toBeVisible();
+  await expect(dialog.getByText(/^いまと違うもの：ステージ, とら$/)).toBeVisible();
   await expect(dialog.getByText(/クローンが動きません：とら$/)).toBeVisible();
   await shoot(page, 'states-manage');
   await dialog.getByRole('button', {name: 'いまの状態で作り直す'}).click();
