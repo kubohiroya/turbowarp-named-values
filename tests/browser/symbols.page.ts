@@ -59,7 +59,7 @@ const project = {
         <block type="data_setvariableto"><field name="VARIABLE" id="value">value</field><value name="VALUE">
         <block type="${ID}_symbolConstant" id="read"><field name="CONSTANT">${value}</field></block></value></block></next></block></xml>`), workspace);
     },
-    constantShown: () => workspace.getBlockById('read').getField('CONSTANT').getText(),
+    constantShown: () => workspace.getAllBlocks().find(({type}: any) => type === `${ID}_symbolConstant`)?.getField('CONSTANT').getText(),
     run: (compiled: boolean) => {
       vm.setCompilerOptions({enabled: compiled});
       vm.runtime.greenFlag();

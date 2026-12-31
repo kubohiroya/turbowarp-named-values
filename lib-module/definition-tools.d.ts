@@ -53,6 +53,7 @@ export declare class DefinitionTools {
     };
     private symbol;
     private texts;
+    /** The VM shows the blocks of another sprite before it tells the runtime, so its own answer comes first. */
     private editedId;
     private withOptions;
     private attach;

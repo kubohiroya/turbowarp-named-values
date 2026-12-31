@@ -20,6 +20,9 @@ export interface ScratchApi {
     };
     vm?: {
         runtime?: unknown;
+        editingTarget?: {
+            id: string;
+        } | null;
         refreshWorkspace?(): void;
     };
     /** Only in an editor. */
