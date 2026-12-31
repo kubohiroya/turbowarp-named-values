@@ -1837,6 +1837,18 @@ var PROJECT = "_project_";
 var STAGE = "_stage_";
 /** The use of a name for a state that scripts record while the project runs. It has no value in the project. */
 var RECORD_USE = "_record_";
+var LOOK_FIELDS = [
+	"x",
+	"y",
+	"direction",
+	"size",
+	"visible",
+	"draggable",
+	"rotationStyle",
+	"currentCostume",
+	"volume",
+	"tempo"
+];
 var KIND = "project-state";
 var VERSION = 1;
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1948,6 +1960,8 @@ var States = class {
 		this.lastProblem = "";
 		this.names = /* @__PURE__ */ new Map();
 		this.pending = /* @__PURE__ */ new Map();
+		this.before = /* @__PURE__ */ new Map();
+		this.layersBefore = [];
 		this.problems = {
 			refused: /* @__PURE__ */ new Set(),
 			absent: /* @__PURE__ */ new Set(),
@@ -1957,14 +1971,16 @@ var States = class {
 		this.records = /* @__PURE__ */ new Map();
 		runtime.on("PROJECT_START", () => {
 			this.begin();
-			for (const target of this.originals()) for (const block of Object.values(target.blocks._blocks)) if (block?.opcode === options.atFlag) this.putBack(this.preparedText(block.fields?.STATE?.value));
+			for (const target of this.originals()) for (const block of Object.values(target.blocks._blocks)) if (block?.opcode === options.atFlag && !this.putBack(this.preparedText(block.fields?.STATE?.value))) return;
 		});
 		runtime.on("PROJECT_STOP_ALL", () => {
 			this.pending.clear();
+			this.before.clear();
 			this.records.clear();
 		});
 		runtime.on("RUNTIME_DISPOSED", () => {
 			this.pending.clear();
+			this.before.clear();
 			this.records.clear();
 			this.names.clear();
 		});
@@ -2134,6 +2150,8 @@ var States = class {
 	}
 	begin() {
 		this.pending.clear();
+		this.before.clear();
+		this.layersBefore = this.layers();
 		this.problems = {
 			refused: /* @__PURE__ */ new Set(),
 			absent: /* @__PURE__ */ new Set(),
@@ -2142,7 +2160,7 @@ var States = class {
 		};
 		this.lastProblem = "";
 	}
-	/** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
+	/** The stage and sprites themselves. Of two states with the same sprite, the later one counts. False when it failed and all was undone. */
 	putBack(text, without = this.options.texts().noState) {
 		const texts = this.options.texts();
 		const saved = readState(text);
@@ -2155,39 +2173,105 @@ var States = class {
 		else {
 			const found = new Set(matched.values());
 			for (const item of saved) if (!found.has(item)) this.problems.absent.add(item.name);
-			for (const [target, item] of matched) {
-				for (const clone of this.clonesOf(target)) {
-					this.runtime.disposeTarget(clone);
-					this.runtime.stopForTarget(clone);
+			if (!this.attempt(() => {
+				for (const [target, item] of matched) {
+					this.remember(target);
+					this.pending.set(target, item);
+					this.apply(target, target, item, item);
 				}
-				this.apply(target, target, item, item);
-				this.pending.set(target, item);
-			}
+			})) return false;
 		}
 		this.tell();
+		return true;
+	}
+	remember(target) {
+		if (this.before.has(target)) return;
+		this.before.set(target, {
+			values: Object.values(target.variables).flatMap((variable) => variable ? [[variable, variable.value]] : []),
+			looks: Object.fromEntries(LOOK_FIELDS.map((name) => [name, target[name]])),
+			effects: { ...target.effects },
+			clones: this.clonesOf(target)
+		});
+	}
+	/** All or nothing: when something fails, also in another extension that is told of a new clone, everything is as it was. */
+	attempt(change) {
+		try {
+			change();
+			return true;
+		} catch (error) {
+			console.error("Named Values could not put back a state.", error);
+			this.undo();
+			this.problems = {
+				refused: /* @__PURE__ */ new Set([this.options.texts().failed(error instanceof Error ? error.message : String(error))]),
+				absent: /* @__PURE__ */ new Set(),
+				reset: /* @__PURE__ */ new Set(),
+				kept: /* @__PURE__ */ new Set()
+			};
+			this.tell();
+			return false;
+		}
+	}
+	undo() {
+		const each = (steps) => {
+			for (const step of steps) try {
+				step();
+			} catch (error) {
+				console.error("Named Values could not undo all of a state.", error);
+			}
+		};
+		for (const [target, { values, looks, effects, clones }] of this.before) {
+			const known = /* @__PURE__ */ new Set([target, ...clones]);
+			each([...new Set([...this.clonesOf(target), ...target.sprite.clones ?? []].filter((clone) => !known.has(clone)))].map((clone) => () => this.runtime.targets.includes(clone) ? this.runtime.disposeTarget(clone) : clone.dispose?.()));
+			for (const [variable, value] of values) {
+				variable.value = value;
+				if (variable.type === "list") variable._monitorUpToDate = false;
+			}
+			Object.assign(target, looks);
+			Object.assign(target.effects, effects);
+			each([
+				() => target.updateAllDrawableProperties?.(),
+				() => this.runtime.ext_scratch3_sound?._syncEffectsForTarget?.(target),
+				() => this.runtime.requestTargetsUpdate?.(target)
+			]);
+		}
+		each(this.layersBefore.filter((target) => this.runtime.targets.includes(target)).map((target) => () => target.goToFront()));
+		this.before.clear();
+		this.pending.clear();
 	}
 	/** The clones, and what is in front of what. */
 	finish() {
 		const orders = /* @__PURE__ */ new Map();
 		const clones = [];
-		const pending = [...this.pending];
-		this.pending.clear();
-		for (const [target, item] of pending) {
-			if (item.order !== void 0) orders.set(target, item.order);
-			for (const body of item.clones ?? []) {
-				const clone = target.makeClone();
-				if (!clone) break;
-				this.runtime.addTarget(clone);
-				this.runtime.stopForTarget(clone);
-				this.apply(clone, target, body, item);
-				if (body.order !== void 0) orders.set(clone, body.order);
-				clones.push(clone);
+		const old = [...this.before.values()].flatMap((before) => before.clones);
+		if (!this.attempt(() => {
+			this.runtime.changeCloneCounter?.(-old.length);
+			try {
+				for (const [target, item] of this.pending) {
+					if (item.order !== void 0) orders.set(target, item.order);
+					for (const body of target.isStage ? [] : item.clones ?? []) {
+						const clone = target.makeClone();
+						if (!clone) throw new Error(this.options.texts().tooMany);
+						this.runtime.addTarget(clone);
+						this.runtime.stopForTarget(clone);
+						this.apply(clone, target, body, item);
+						if (body.order !== void 0) orders.set(clone, body.order);
+						clones.push(clone);
+					}
+				}
+			} finally {
+				this.runtime.changeCloneCounter?.(old.length);
 			}
-		}
-		if (orders.size) {
-			const layers = this.layers().filter((target) => !orders.has(target));
-			for (const [target, order] of [...orders].sort(([, one], [, other]) => one - other)) layers.splice(order, 0, target);
-			for (const target of layers) target.goToFront();
+			if (orders.size) {
+				const layers = this.layers().filter((target) => !orders.has(target) && !old.includes(target));
+				for (const [target, order] of [...orders].sort(([, one], [, other]) => one - other)) layers.splice(order, 0, target);
+				for (const target of layers) target.goToFront();
+			}
+		})) return;
+		this.pending.clear();
+		this.before.clear();
+		for (const clone of old) {
+			this.runtime.disposeTarget(clone);
+			this.runtime.stopForTarget(clone);
 		}
 		this.tell();
 		for (const clone of clones) this.runtime.startHats(this.options.whenCloneRestored, null, clone);
@@ -3501,6 +3585,7 @@ var japanese = {
 	noRecordName: "記録の名前がありません。何も記録していません。",
 	kept: (names) => `状態に値がないので、変えなかった変数：${names}。`,
 	tooMany: "クローンが多すぎます。何も変えていません。",
+	failed: (why) => `状態を戻す途中で失敗したので、元のままにしました：${why}`,
 	absent: (names) => `いまの作品にないもの：${names}。`,
 	reset: (names) => `状態になかったので、0か空にした変数：${names}。`,
 	different: (names) => `いまと違うもの：${names}`,
@@ -3551,6 +3636,7 @@ var english = {
 	noRecordName: "There is no such name for a record. Nothing was recorded.",
 	kept: (names) => `Left as they were, as the state has no value for them: ${names}.`,
 	tooMany: "There are too many clones. Nothing was changed.",
+	failed: (why) => `Putting back the state failed, so everything is as it was: ${why}`,
 	absent: (names) => `Not in the project now: ${names}.`,
 	reset: (names) => `Not in the state, so set to 0 or empty: ${names}.`,
 	different: (names) => `Different now: ${names}`,

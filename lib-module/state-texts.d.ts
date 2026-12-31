@@ -42,6 +42,7 @@ declare const japanese: {
     noRecordName: string;
     kept: (names: string) => string;
     tooMany: string;
+    failed: (why: string) => string;
     absent: (names: string) => string;
     reset: (names: string) => string;
     different: (names: string) => string;
