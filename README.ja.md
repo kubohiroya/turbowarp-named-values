@@ -47,7 +47,7 @@
 npmパッケージとして使う場合は、版を固定します。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.6.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.7.0
 ```
 
 ## クイックスタート

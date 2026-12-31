@@ -47,7 +47,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.6.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.7.0
 ```
 
 ## Quick start
