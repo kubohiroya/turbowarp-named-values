@@ -49,9 +49,13 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     restorePrepared(args: Args): void;
     /** The green flag does this. Here it is for a click on the block. */
     restoreAtFlag(args: Args): void;
+    recordState(args: Args): void;
+    isRecorded(args: Args): boolean;
     lastStateProblem(): string;
     /** For the button in the palette. */
     makeState(): void;
+    /** For the button in the palette. */
+    makeRecord(): void;
     /** For the button in the palette. */
     manageStates(): void;
     /** For the button in the palette. */
@@ -80,6 +84,9 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     eventMenu(): MenuItem[];
     eventTimesMenu(): MenuItem[];
     stateMenu(): MenuItem[];
+    /** Records end with the green flag, so its block has only what is in the project. */
+    preparedMenu(): MenuItem[];
+    recordMenu(): MenuItem[];
     whoMenu(): MenuItem[];
     /** The editor fills the menu from the scopes around each block. */
     scopeVariableMenu(): MenuItem[];
@@ -89,6 +96,7 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     private stateOptions;
     /** The marks are on variables, which do not show them, so the palette tells which there are. */
     private stateButtons;
+    private recordButton;
     private eventButton;
     /** The block needs its first variable, which only XML can give it. */
     private scopeInPalette;

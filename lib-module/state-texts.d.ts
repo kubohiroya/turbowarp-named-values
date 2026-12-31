@@ -3,6 +3,9 @@ declare const japanese: {
     manage: string;
     transient: string;
     explain: string;
+    makeRecord: string;
+    explainRecord: string;
+    isRecord: string;
     where: string;
     project: string;
     stage: string;
@@ -35,6 +38,9 @@ declare const japanese: {
     unsaved: (names: string) => string;
     unreadable: string;
     noState: string;
+    notRecorded: string;
+    noRecordName: string;
+    kept: (names: string) => string;
     tooMany: string;
     absent: (names: string) => string;
     reset: (names: string) => string;

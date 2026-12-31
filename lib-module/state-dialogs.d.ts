@@ -13,6 +13,7 @@ export declare const whoItems: (states: States, texts: StateTexts) => {
     value: string;
 }[];
 export declare function openMakeState({ document, texts, states, store }: Options): void;
+export declare function openMakeRecord({ document, texts, store }: Options): void;
 export declare function openManageStates(options: Options, dialog?: Dialog): void;
 export declare function openTransient({ document, texts, states }: Options): void;
 interface MenuOption {

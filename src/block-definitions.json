@@ -107,7 +107,7 @@
       "opcode": "restorePrepared",
       "blockType": "COMMAND",
       "text": "go back to [STATE]",
-      "description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\".",
+      "description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\", or one that `record the state of` took. Without a record it changes nothing.",
       "arguments": {
         "STATE": {
           "type": "STRING",

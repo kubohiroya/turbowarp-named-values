@@ -111,14 +111,14 @@ var block_definitions_default = {
 			"description": "With every green flag, puts back a prepared state before any script starts. It connects to nothing, and works in any sprite or the stage. A click on the block does it at once.",
 			"arguments": { "STATE": {
 				"type": "STRING",
-				"menu": "states"
+				"menu": "preparedStates"
 			} }
 		},
 		{
 			"opcode": "restorePrepared",
 			"blockType": "COMMAND",
 			"text": "go back to [STATE]",
-			"description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\".",
+			"description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\", or one that `record the state of` took. Without a record it changes nothing.",
 			"arguments": { "STATE": {
 				"type": "STRING",
 				"menu": "states"
@@ -151,6 +151,33 @@ var block_definitions_default = {
 			"text": "when I come back as a clone",
 			"description": "Starts in each clone that a state brought back, in place of \"when I start as a clone\", after its variables and looks came back.",
 			"arguments": {}
+		},
+		{
+			"opcode": "recordState",
+			"blockType": "COMMAND",
+			"text": "record the state of [WHO] as [STATE]",
+			"description": "Records the present state under a name, so that any script can go back to it with `go back to [STATE]`. Recording again replaces it. Records end with the green flag or when all stops, and are not saved in the project.",
+			"arguments": {
+				"WHO": {
+					"type": "STRING",
+					"menu": "stateOwners",
+					"defaultValue": "_project_"
+				},
+				"STATE": {
+					"type": "STRING",
+					"menu": "records"
+				}
+			}
+		},
+		{
+			"opcode": "isRecorded",
+			"blockType": "BOOLEAN",
+			"text": "[STATE] is recorded?",
+			"description": "Tells whether a state was recorded under the name since the project started.",
+			"arguments": { "STATE": {
+				"type": "STRING",
+				"menu": "records"
+			} }
 		},
 		{
 			"opcode": "lastStateProblem",
@@ -485,6 +512,14 @@ var block_definitions_default = {
 		"stateOwners": {
 			"acceptReporters": false,
 			"items": "whoMenu"
+		},
+		"preparedStates": {
+			"acceptReporters": false,
+			"items": "preparedMenu"
+		},
+		"records": {
+			"acceptReporters": false,
+			"items": "recordMenu"
 		}
 	}
 };
@@ -789,6 +824,8 @@ var japaneseLabels = {
 	captureState: "[WHO] の状態",
 	restoreState: "状態 [TEXT] に戻す",
 	whenCloneRestored: "クローンが復元されたとき",
+	recordState: "[WHO] の状態を [STATE] に記録する",
+	isRecorded: "[STATE] が記録されている",
 	lastStateProblem: "直前の状態の問題",
 	whenEvent: "イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで",
 	eventData: "届いたイベントの [PATH]",
@@ -1798,6 +1835,8 @@ var constantTexts = (inJapanese) => inJapanese ? japanese$2("定数", "名前と
 var STATE_KIND = "state";
 var PROJECT = "_project_";
 var STAGE = "_stage_";
+/** The use of a name for a state that scripts record while the project runs. It has no value in the project. */
+var RECORD_USE = "_record_";
 var KIND = "project-state";
 var VERSION = 1;
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1912,15 +1951,21 @@ var States = class {
 		this.problems = {
 			refused: /* @__PURE__ */ new Set(),
 			absent: /* @__PURE__ */ new Set(),
-			reset: /* @__PURE__ */ new Set()
+			reset: /* @__PURE__ */ new Set(),
+			kept: /* @__PURE__ */ new Set()
 		};
+		this.records = /* @__PURE__ */ new Map();
 		runtime.on("PROJECT_START", () => {
 			this.begin();
 			for (const target of this.originals()) for (const block of Object.values(target.blocks._blocks)) if (block?.opcode === options.atFlag) this.putBack(this.preparedText(block.fields?.STATE?.value));
 		});
-		runtime.on("PROJECT_STOP_ALL", () => this.pending.clear());
+		runtime.on("PROJECT_STOP_ALL", () => {
+			this.pending.clear();
+			this.records.clear();
+		});
 		runtime.on("RUNTIME_DISPOSED", () => {
 			this.pending.clear();
+			this.records.clear();
 			this.names.clear();
 		});
 		runtime.on("BEFORE_EXECUTE", () => {
@@ -2055,7 +2100,9 @@ var States = class {
 	}
 	/** `value` is what a menu of prepared states has. */
 	restorePrepared(value) {
-		this.restore(this.preparedText(value));
+		this.begin();
+		this.putBack(this.preparedText(value), this.definition(value)?.use === "_record_" ? this.options.texts().notRecorded : void 0);
+		this.finish();
 	}
 	/** Reads and checks all before it changes any. Undefined stands for a state that is not defined. */
 	restore(text) {
@@ -2064,28 +2111,46 @@ var States = class {
 		this.finish();
 	}
 	preparedText(value) {
-		const id = readMenuValue(value)?.id;
+		const state = this.definition(value);
+		return state?.use === "_record_" ? this.records.get(state.id) : state && (state.value ?? "");
+	}
+	definition(menuValue) {
+		const id = readMenuValue(menuValue)?.id;
 		const state = id === void 0 ? void 0 : this.options.store.find(id);
-		return state?.kind === "state" ? state.value ?? "" : void 0;
+		return state?.kind === "state" ? state : void 0;
+	}
+	/** Keeps the present state under a name. One that cannot be taken leaves the earlier one. */
+	record(who, menuValue) {
+		const name = this.definition(menuValue);
+		if (name?.use !== "_record_") {
+			this.lastProblem = this.options.texts().noRecordName;
+			return;
+		}
+		const text = this.capture(who);
+		if (text !== "") this.records.set(name.id, text);
+	}
+	isRecorded(menuValue) {
+		return this.records.has(this.definition(menuValue)?.id ?? "");
 	}
 	begin() {
 		this.pending.clear();
 		this.problems = {
 			refused: /* @__PURE__ */ new Set(),
 			absent: /* @__PURE__ */ new Set(),
-			reset: /* @__PURE__ */ new Set()
+			reset: /* @__PURE__ */ new Set(),
+			kept: /* @__PURE__ */ new Set()
 		};
 		this.lastProblem = "";
 	}
 	/** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
-	putBack(text) {
+	putBack(text, without = this.options.texts().noState) {
 		const texts = this.options.texts();
 		const saved = readState(text);
 		const matched = Array.isArray(saved) ? this.match(saved) : /* @__PURE__ */ new Map();
 		const next = new Map([...this.pending, ...matched]);
 		const others = this.runtime.targets.filter((target) => target.isOriginal === false && ![...next.keys()].some(({ sprite }) => sprite === target.sprite)).length;
 		const clones = [...next.values()].reduce((sum, item) => sum + (item.clones?.length ?? 0), others);
-		const refused = text === void 0 ? texts.noState : saved === "newer" ? texts.newer : !saved ? texts.unreadable : clones > (this.runtime.runtimeOptions?.maxClones ?? 300) ? texts.tooMany : void 0;
+		const refused = text === void 0 ? without : saved === "newer" ? texts.newer : !saved ? texts.unreadable : clones > (this.runtime.runtimeOptions?.maxClones ?? 300) ? texts.tooMany : void 0;
 		if (refused !== void 0) this.problems.refused.add(refused);
 		else {
 			const found = new Set(matched.values());
@@ -2129,11 +2194,12 @@ var States = class {
 	}
 	tell() {
 		const texts = this.options.texts();
-		const { refused, absent, reset } = this.problems;
+		const { refused, absent, reset, kept } = this.problems;
 		this.lastProblem = [
 			...refused,
 			...absent.size ? [texts.absent([...absent].join(", "))] : [],
-			...reset.size ? [texts.reset([...reset].join(", "))] : []
+			...reset.size ? [texts.reset([...reset].join(", "))] : [],
+			...kept.size ? [texts.kept([...kept].join(", "))] : []
 		].join(" ");
 	}
 	apply(target, original, body, item) {
@@ -2143,6 +2209,10 @@ var States = class {
 			const old = Object.entries(item.ids[part]).find(([, id]) => id === variable.id)?.[0];
 			const owner = get(item.ids[part], variable.name);
 			const saved = old !== void 0 ? get(body[part], old) : typeof owner === "string" && target.variables[owner] ? void 0 : get(body[part], variable.name);
+			if (saved === void 0 && old !== void 0) {
+				this.problems.kept.add(variable.name);
+				continue;
+			}
 			if (saved === void 0) this.problems.reset.add(variable.name);
 			variable.value = saved === void 0 ? variable.type === "list" ? [] : 0 : decodeAny(saved, variable.type);
 			if (variable.type === "list") variable._monitorUpToDate = false;
@@ -2197,7 +2267,11 @@ var States = class {
 		};
 	}
 	prepared() {
-		return this.options.store.all().filter(({ kind }) => kind === STATE_KIND);
+		return this.options.store.all().filter(({ kind, use }) => kind === "state" && use !== "_record_");
+	}
+	/** The names for states that scripts record. */
+	recordNames() {
+		return this.options.store.all().filter(({ kind, use }) => kind === "state" && use === "_record_");
 	}
 	/**
 	* The VM renames sprites only in the menus of its own blocks, and duplicates them without what extensions store.
@@ -2218,7 +2292,7 @@ var States = class {
 		if (!renamed.size) return;
 		let changed = false;
 		for (const { blocks } of this.originals()) for (const block of Object.values(blocks._blocks)) {
-			const field = block?.opcode === this.options.who ? block.fields?.WHO : void 0;
+			const field = block && this.options.who.has(block.opcode) ? block.fields?.WHO : void 0;
 			const name = renamed.get(String(field?.value));
 			if (name === void 0) continue;
 			field.value = name;
@@ -3246,8 +3320,57 @@ function openMakeState({ document, texts, states, store }) {
 	dialog.show(texts.make, form);
 	name.select();
 }
+function openMakeRecord({ document, texts, store }) {
+	const dialog = new Dialog(document);
+	const owner = store.stageId();
+	if (owner === void 0) return dialog.close();
+	const name = make(document, "input", {
+		type: "text",
+		autocomplete: "off"
+	});
+	const problem = make(document, "p", { className: "problem" });
+	problem.setAttribute("role", "alert");
+	name.addEventListener("input", () => void (problem.textContent = ""));
+	const form = make(document, "form", { noValidate: true }, note(document, texts.explainRecord), make(document, "label", {}, texts.name, name), problem, make(document, "menu", {}, make(document, "button", {
+		type: "button",
+		onclick: () => dialog.close()
+	}, texts.cancel), make(document, "button", {
+		type: "submit",
+		className: "main"
+	}, texts.ok)));
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const found = store.nameProblem(owner, STATE_KIND, name.value);
+		if (found) return void (problem.textContent = found === "empty" ? texts.empty : texts.taken);
+		store.create(owner, {
+			kind: STATE_KIND,
+			name: name.value,
+			scope: "global",
+			use: RECORD_USE,
+			value: ""
+		});
+		dialog.close();
+	});
+	dialog.show(texts.makeRecord, form);
+	name.focus();
+}
 function openManageStates(options, dialog = new Dialog(options.document)) {
 	const { document, texts, states, store } = options;
+	const removeButton = (id) => {
+		const remove = make(document, "button", { type: "button" }, texts.remove);
+		let sure = false;
+		remove.addEventListener("click", () => {
+			if (!sure) {
+				sure = true;
+				remove.textContent = texts.reallyRemove;
+				return;
+			}
+			store.remove(id);
+			openManageStates(options, dialog);
+		});
+		return remove;
+	};
+	const records = states.recordNames().map(({ id, name }) => make(document, "li", {}, make(document, "span", {}, name, make(document, "small", {}, make(document, "span", {}, texts.isRecord), make(document, "span", {}, texts.used(store.placesOf(id).length)))), removeButton(id)));
 	const items = states.prepared().map((state) => {
 		const { different, still } = states.review(state);
 		const about = make(document, "span", {}, summary(state.value, texts));
@@ -3264,25 +3387,14 @@ function openManageStates(options, dialog = new Dialog(options.document)) {
 			about.textContent = summary(value, texts);
 			stale.textContent = texts.done;
 		});
-		const remove = make(document, "button", { type: "button" }, texts.remove);
-		let sure = false;
-		remove.addEventListener("click", () => {
-			if (!sure) {
-				sure = true;
-				remove.textContent = texts.reallyRemove;
-				return;
-			}
-			store.remove(state.id);
-			openManageStates(options, dialog);
-		});
-		return make(document, "li", { className: "tall" }, make(document, "span", {}, state.name, make(document, "small", {}, about, make(document, "span", {}, texts.used(store.placesOf(state.id).length)), stale, ...still.length ? [make(document, "span", { className: "warning" }, texts.still(still.join(", ")))] : [])), again, remove);
+		return make(document, "li", { className: "tall" }, make(document, "span", {}, state.name, make(document, "small", {}, about, make(document, "span", {}, texts.used(store.placesOf(state.id).length)), stale, ...still.length ? [make(document, "span", { className: "warning" }, texts.still(still.join(", ")))] : [])), again, removeButton(state.id));
 	});
 	const close = make(document, "button", {
 		type: "button",
 		onclick: () => dialog.close(),
 		autofocus: true
 	}, texts.close);
-	dialog.show(texts.manage, ...items.length ? [make(document, "ul", {}, ...items), note(document, texts.staleNote)] : [make(document, "p", {}, texts.none)], make(document, "menu", {}, close));
+	dialog.show(texts.manage, ...items.length + records.length ? [make(document, "ul", {}, ...items, ...records)] : [make(document, "p", {}, texts.none)], ...items.length ? [note(document, texts.staleNote)] : [], make(document, "menu", {}, close));
 }
 function openTransient({ document, texts, states }) {
 	const dialog = new Dialog(document);
@@ -3347,9 +3459,12 @@ function installTransientMenu(blocks, states, texts) {
 // src/state-texts.ts
 var japanese = {
 	make: "いまの状態を用意する",
-	manage: "用意した状態の管理",
+	manage: "状態の管理",
 	transient: "状態に入れない変数",
 	explain: "変数・リスト・位置・見た目と、クローンをまるごと入れておき、あとで戻せます。",
+	makeRecord: "記録の名前を作る",
+	explainRecord: "作品が動いている間に状態を記録しておく名前です。例：門の前。記録は、旗を押すか止めると消え、作品には保存されません。",
+	isRecord: "作品が動いている間に記録する名前",
 	where: "範囲",
 	project: "作品全体",
 	stage: "ステージ",
@@ -3363,7 +3478,7 @@ var japanese = {
 	done: "作り直しました",
 	remove: "削除する",
 	reallyRemove: "本当に削除する",
-	none: "用意した状態はまだありません。",
+	none: "状態はまだありません。",
 	staleNote: "スプライトの位置や変数の値を編集したら、「いまの状態で作り直す」を押してください。",
 	transientNote: "最高点のように、状態を戻しても変えたくない変数に印を付けます。ほかの変数は、あとで作るものも、すべて状態に入ります。",
 	automatic: "クラウド変数は、いつも状態に入りません。セーブデータは、変数ではなくスコープ変数に入れてください。",
@@ -3382,6 +3497,9 @@ var japanese = {
 	unsaved: (names) => `保存できない値が入っているので、状態に入れなかった変数：${names}`,
 	unreadable: "状態を読めませんでした。何も変えていません。",
 	noState: "状態の定義がありません。何も変えていません。",
+	notRecorded: "まだ記録されていません。何も変えていません。",
+	noRecordName: "記録の名前がありません。何も記録していません。",
+	kept: (names) => `状態に値がないので、変えなかった変数：${names}。`,
 	tooMany: "クローンが多すぎます。何も変えていません。",
 	absent: (names) => `いまの作品にないもの：${names}。`,
 	reset: (names) => `状態になかったので、0か空にした変数：${names}。`,
@@ -3391,9 +3509,12 @@ var japanese = {
 };
 var english = {
 	make: "Prepare the Current State",
-	manage: "Manage Prepared States",
+	manage: "Manage States",
 	transient: "Variables Not in States",
 	explain: "Keeps variables, lists, positions, looks and all clones as they are now, to put them back later.",
+	makeRecord: "Make a Name for a Record",
+	explainRecord: "A name to record the state under while the project runs, such as \"at the gate\". Records end with the green flag or when all stops, and are not saved in the project.",
+	isRecord: "a name to record under while the project runs",
 	where: "What",
 	project: "the whole project",
 	stage: "Stage",
@@ -3407,7 +3528,7 @@ var english = {
 	done: "Replaced",
 	remove: "Delete",
 	reallyRemove: "Really delete",
-	none: "There are no prepared states yet.",
+	none: "There are no states yet.",
 	staleNote: "After you edit positions or values, press \"Replace with the current state\".",
 	transientNote: "Tick what should stay when a state is put back, such as a best score. All others are in every state, also those that you make later.",
 	automatic: "Cloud variables are never in a state. Keep a saved game in a scope variable, not in one of these.",
@@ -3426,6 +3547,9 @@ var english = {
 	unsaved: (names) => `Not in the state, as their values cannot be saved: ${names}`,
 	unreadable: "The state could not be read. Nothing was changed.",
 	noState: "The state is not defined. Nothing was changed.",
+	notRecorded: "Nothing is recorded yet. Nothing was changed.",
+	noRecordName: "There is no such name for a record. Nothing was recorded.",
+	kept: (names) => `Left as they were, as the state has no value for them: ${names}.`,
 	tooMany: "There are too many clones. Nothing was changed.",
 	absent: (names) => `Not in the project now: ${names}.`,
 	reset: (names) => `Not in the state, so set to 0 or empty: ${names}.`,
@@ -3650,7 +3774,7 @@ var NamedValuesExtension = class {
 			storageKey: extensionConfig.id,
 			atFlag: opcodeOf("restoreAtFlag"),
 			whenCloneRestored: opcodeOf("whenCloneRestored"),
-			who: opcodeOf("captureState"),
+			who: new Set(["captureState", "recordState"].map(opcodeOf)),
 			texts: () => stateTexts(this.isJapanese()),
 			onChange: (what) => what === "names" ? this.made.showAgain() : this.made.showPaletteAgain()
 		});
@@ -3665,6 +3789,12 @@ var NamedValuesExtension = class {
 			field: "STATE",
 			kind: STATE_KIND,
 			use: void 0
+		});
+		for (const opcode of ["recordState", "isRecorded"]) store.registerField({
+			opcode: opcodeOf(opcode),
+			field: "STATE",
+			kind: STATE_KIND,
+			use: RECORD_USE
 		});
 		scratch.gui?.getBlockly?.().then((blockly) => {
 			installScopeBlocks(blockly, {
@@ -3703,6 +3833,7 @@ var NamedValuesExtension = class {
 				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
 				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
 				...block.opcode === "restoreAtFlag" ? ["---", ...this.stateButtons()] : [],
+				...block.opcode === "recordState" ? ["---", ...this.recordButton()] : [],
 				...block.opcode === "whenEvent" ? ["---", ...this.eventButton()] : [],
 				...SECTION_STARTS.has(block.opcode) ? ["---"] : [],
 				...block.opcode === "scope" ? this.scopeInPalette() : [],
@@ -3800,12 +3931,22 @@ var NamedValuesExtension = class {
 	restoreAtFlag(args) {
 		this.states.restorePrepared(args.STATE);
 	}
+	recordState(args) {
+		this.states.record(this.text(args.WHO), args.STATE);
+	}
+	isRecorded(args) {
+		return this.states.isRecorded(args.STATE);
+	}
 	lastStateProblem() {
 		return this.states.lastProblem;
 	}
 	/** For the button in the palette. */
 	makeState() {
 		if (typeof document !== "undefined") openMakeState(this.stateOptions());
+	}
+	/** For the button in the palette. */
+	makeRecord() {
+		if (typeof document !== "undefined") openMakeRecord(this.stateOptions());
 	}
 	/** For the button in the palette. */
 	manageStates() {
@@ -3907,6 +4048,14 @@ var NamedValuesExtension = class {
 	stateMenu() {
 		return this.menu(this.stateItems());
 	}
+	/** Records end with the green flag, so its block has only what is in the project. */
+	preparedMenu() {
+		const ids = new Set(this.states.recordNames().map(({ id }) => id));
+		return this.menu(this.stateItems().filter(({ value }) => !ids.has(readMenuValue(value)?.id ?? "")));
+	}
+	recordMenu() {
+		return this.menu(this.stateItems(RECORD_USE));
+	}
 	whoMenu() {
 		return whoItems(this.states, stateTexts(this.isJapanese()));
 	}
@@ -3934,11 +4083,11 @@ var NamedValuesExtension = class {
 			func: manageFunc
 		}];
 	}
-	stateItems() {
+	stateItems(use) {
 		const { store } = this.made;
 		const texts = stateTexts(this.isJapanese());
 		const id = this.scratch.vm?.editingTarget?.id ?? store.stageId();
-		return id === void 0 ? [] : menuItems(store, id, STATE_KIND, void 0, {
+		return id === void 0 ? [] : menuItems(store, id, STATE_KIND, use, {
 			stage: "",
 			onlyThisSprite: "",
 			missing: texts.missing,
@@ -3980,6 +4129,14 @@ var NamedValuesExtension = class {
 				text: marked(names)
 			}] : []
 		] : [];
+	}
+	recordButton() {
+		const { BUTTON } = this.scratch.BlockType;
+		return BUTTON ? [{
+			blockType: BUTTON,
+			text: stateTexts(this.isJapanese()).makeRecord,
+			func: "makeRecord"
+		}] : [];
 	}
 	eventButton() {
 		const { BUTTON } = this.scratch.BlockType;
@@ -4046,7 +4203,7 @@ var NamedValuesExtension = class {
 				...this.shapesReceivers ? { extensions: [RECEIVER_SHAPE] } : {}
 			} : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "states" ? this.stateItems()[0]?.value : argument.menu === "events" || argument.menu === "eventNames" ? this.made.paletteValue("symbol", "event") : argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "states" ? this.stateItems()[0]?.value : argument.menu === "preparedStates" ? this.preparedMenu()[0]?.value : argument.menu === "records" ? this.recordMenu()[0]?.value : argument.menu === "events" || argument.menu === "eventNames" ? this.made.paletteValue("symbol", "event") : argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
 				return [name, {
 					type: this.scratch.ArgumentType[argument.type],
 					...argument.menu === void 0 ? {} : { menu: argument.menu },

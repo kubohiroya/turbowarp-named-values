@@ -167,7 +167,7 @@ Get the **state** of the whole project, the stage or a sprite as one text, and p
 each time the green flag is clicked, first go back to [start]
 ```
 
-After you edit positions or values, press **Replace with the current state** in **Manage Prepared States**.
+After you edit positions or values, press **Replace with the current state** in **Manage States**.
 
 **Save and load.** Keep the saved game in a [scope variable](#scope-variables), which is never in a state. [TurboWarp-Browser-Storage](https://github.com/kubohiroya/turbowarp-browser-storage) keeps it in the browser.
 
@@ -185,11 +185,25 @@ when [l] key pressed
 
 In a variable of Scratch, the next save would have the one before in it, and each would be larger. If you use one, always choose **Leave out of states** for it.
 
+**Record a state on the way, and go back.** For a state that is only needed while the project runs, such as a checkpoint, press **Make a Name for a Record** in the palette. Any script can use the name.
+
+```text
+when I receive [checkpoint reached]
+  record the state of [the whole project] as [at the gate]
+
+when I receive [failed]
+  if <[at the gate] is recorded?> then
+    go back to [at the gate]
+```
+
+Recording again replaces the record. Records end with the green flag or when all stops, and are saved neither in the project nor in the browser.
+
 **What happens then.**
 
 - Clones that come back start with `when I come back as a clone`, not with "when I start as a clone". Without that block they do nothing.
 - The scripts of the stage and the sprites themselves go on. To continue from a scene, broadcast a message after going back, and use "stop other scripts in sprite" where it is received.
 - Variables that are not in the state become 0 or empty. `problem with the last state` tells which.
+- A variable whose value could not be saved, such as an object of another extension, stays as it is. The same block tells which.
 - A text that is not a state changes nothing.
 
 **Named data, too.** Data of [Structured Data](https://github.com/kubohiroya/turbowarp-structured-data) is not in a state. Keep `to JSON [bag]` in another scope variable and save it, and read it with `parse JSON […] as [bag]` when you load.
@@ -313,7 +327,7 @@ With every green flag, puts back a prepared state before any script starts. It c
 
 ### `go back to [STATE]`
 
-Puts back a state that was prepared in the editor with "Prepare the Current State".
+Puts back a state that was prepared in the editor with "Prepare the Current State", or one that `record the state of` took. Without a record it changes nothing.
 
 | Property | Value |
 |---|---|
@@ -349,6 +363,27 @@ Starts in each clone that a state brought back, in place of "when I start as a c
 |---|---|
 | Type | Event |
 | Opcode | `whenCloneRestored` |
+
+### `record the state of [WHO] as [STATE]`
+
+Records the present state under a name, so that any script can go back to it with `go back to [STATE]`. Recording again replaces it. Records end with the green flag or when all stops, and are not saved in the project.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `recordState` |
+| `WHO` | String, menu |
+| `STATE` | String, menu |
+
+### `[STATE] is recorded?`
+
+Tells whether a state was recorded under the name since the project started.
+
+| Property | Value |
+|---|---|
+| Type | Boolean |
+| Opcode | `isRecorded` |
+| `STATE` | String, menu |
 
 ### `problem with the last state`
 

@@ -26,6 +26,8 @@ export const japaneseLabels = {
     captureState: '[WHO] の状態',
     restoreState: '状態 [TEXT] に戻す',
     whenCloneRestored: 'クローンが復元されたとき',
+    recordState: '[WHO] の状態を [STATE] に記録する',
+    isRecorded: '[STATE] が記録されている',
     lastStateProblem: '直前の状態の問題',
     whenEvent: 'イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで',
     eventData: '届いたイベントの [PATH]',

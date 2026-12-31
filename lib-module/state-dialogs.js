@@ -1,6 +1,6 @@
 import { Dialog, make, note } from './definition-dialogs.js';
 import { extendBlock } from './extend-block.js';
-import { countState, PROJECT, STAGE, STATE_KIND } from './states.js';
+import { countState, PROJECT, RECORD_USE, STAGE, STATE_KIND } from './states.js';
 export const whoItems = (states, texts) => [
     { text: texts.project, value: PROJECT }, { text: texts.stage, value: STAGE },
     ...states.originals().filter(({ isStage }) => !isStage).map((target) => ({ text: target.getName(), value: target.getName() }))
@@ -37,8 +37,44 @@ export function openMakeState({ document, texts, states, store }) {
     dialog.show(texts.make, form);
     name.select();
 }
+export function openMakeRecord({ document, texts, store }) {
+    const dialog = new Dialog(document);
+    const owner = store.stageId();
+    if (owner === undefined)
+        return dialog.close();
+    const name = make(document, 'input', { type: 'text', autocomplete: 'off' });
+    const problem = make(document, 'p', { className: 'problem' });
+    problem.setAttribute('role', 'alert');
+    name.addEventListener('input', () => void (problem.textContent = ''));
+    const form = make(document, 'form', { noValidate: true }, note(document, texts.explainRecord), make(document, 'label', {}, texts.name, name), problem, make(document, 'menu', {}, make(document, 'button', { type: 'button', onclick: () => dialog.close() }, texts.cancel), make(document, 'button', { type: 'submit', className: 'main' }, texts.ok)));
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const found = store.nameProblem(owner, STATE_KIND, name.value);
+        if (found)
+            return void (problem.textContent = found === 'empty' ? texts.empty : texts.taken);
+        store.create(owner, { kind: STATE_KIND, name: name.value, scope: 'global', use: RECORD_USE, value: '' });
+        dialog.close();
+    });
+    dialog.show(texts.makeRecord, form);
+    name.focus();
+}
 export function openManageStates(options, dialog = new Dialog(options.document)) {
     const { document, texts, states, store } = options;
+    const removeButton = (id) => {
+        const remove = make(document, 'button', { type: 'button' }, texts.remove);
+        let sure = false;
+        remove.addEventListener('click', () => {
+            if (!sure) {
+                sure = true;
+                remove.textContent = texts.reallyRemove;
+                return;
+            }
+            store.remove(id);
+            openManageStates(options, dialog);
+        });
+        return remove;
+    };
+    const records = states.recordNames().map(({ id, name }) => make(document, 'li', {}, make(document, 'span', {}, name, make(document, 'small', {}, make(document, 'span', {}, texts.isRecord), make(document, 'span', {}, texts.used(store.placesOf(id).length)))), removeButton(id)));
     const items = states.prepared().map((state) => {
         const { different, still } = states.review(state);
         const about = make(document, 'span', {}, summary(state.value, texts));
@@ -54,21 +90,10 @@ export function openManageStates(options, dialog = new Dialog(options.document))
             about.textContent = summary(value, texts);
             stale.textContent = texts.done;
         });
-        const remove = make(document, 'button', { type: 'button' }, texts.remove);
-        let sure = false;
-        remove.addEventListener('click', () => {
-            if (!sure) {
-                sure = true;
-                remove.textContent = texts.reallyRemove;
-                return;
-            }
-            store.remove(state.id);
-            openManageStates(options, dialog);
-        });
-        return make(document, 'li', { className: 'tall' }, make(document, 'span', {}, state.name, make(document, 'small', {}, about, make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale, ...(still.length ? [make(document, 'span', { className: 'warning' }, texts.still(still.join(', ')))] : []))), again, remove);
+        return make(document, 'li', { className: 'tall' }, make(document, 'span', {}, state.name, make(document, 'small', {}, about, make(document, 'span', {}, texts.used(store.placesOf(state.id).length)), stale, ...(still.length ? [make(document, 'span', { className: 'warning' }, texts.still(still.join(', ')))] : []))), again, removeButton(state.id));
     });
     const close = make(document, 'button', { type: 'button', onclick: () => dialog.close(), autofocus: true }, texts.close);
-    dialog.show(texts.manage, ...(items.length ? [make(document, 'ul', {}, ...items), note(document, texts.staleNote)] : [make(document, 'p', {}, texts.none)]), make(document, 'menu', {}, close));
+    dialog.show(texts.manage, ...(items.length + records.length ? [make(document, 'ul', {}, ...items, ...records)] : [make(document, 'p', {}, texts.none)]), ...(items.length ? [note(document, texts.staleNote)] : []), make(document, 'menu', {}, close));
 }
 export function openTransient({ document, texts, states }) {
     const dialog = new Dialog(document);
