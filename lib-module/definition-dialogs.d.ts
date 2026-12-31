@@ -22,5 +22,5 @@ export interface DialogOptions {
     };
     document: Document;
 }
-export declare function openMakeDialog(options: DialogOptions, onMade: (definition: OwnedDefinition) => void): void;
+export declare function openMakeDialog(options: DialogOptions, onMade: (definition: OwnedDefinition) => void, firstUse?: string): void;
 export declare function openManageDialog(options: DialogOptions): void;

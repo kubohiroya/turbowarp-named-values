@@ -59,11 +59,44 @@ const project = {
         <block type="data_setvariableto"><field name="VARIABLE" id="value">value</field><value name="VALUE">
         <block type="${ID}_symbolConstant" id="read"><field name="CONSTANT">${value}</field></block></value></block></next></block></xml>`), workspace);
     },
+    /** The edited sprite adds what it gets to a variable; the stage sends three events in one frame, and waits for the last. */
+    eventScripts: async (event: string, sprite: string) => {
+      const blockly = (globalThis as any).Blockly;
+      const put = (xml: string) => blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml>${xml}</xml>`), workspace);
+      const text = (value: string) => `<shadow type="text"><field name="TEXT">${value}</field></shadow>`;
+      const join = (first: string, second: string) => `<block type="operator_join"><value name="STRING1">${first}</value><value name="STRING2">${second}</value></block>`;
+      const add = (value: string, next = '') => `<block type="data_setvariableto"><field name="VARIABLE" id="value">value</field><value name="VALUE">${
+        join('<block type="data_variable"><field name="VARIABLE" id="value">value</field></block>', value)}</value>${next && `<next>${next}</next>`}</block>`;
+      vm.setEditingTarget(named(sprite).id);
+      put(`<block type="${ID}_whenEvent" x="40" y="40"><field name="EVENT">${event}</field>
+        <value name="LIMIT"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
+        <statement name="SUBSTACK">${add(`<block type="${ID}_eventData"><value name="PATH">${text('n')}</value></block>`)}</statement></block>`);
+      // Scratch Blocks tells the VM a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      vm.setEditingTarget(vm.runtime.getTargetForStage().id);
+      const send = (opcode: string, data: string, next: string) => `<block type="${ID}_${opcode}">
+        <value name="EVENT"><shadow type="${ID}_menu_events"><field name="events">${event}</field></shadow></value>
+        <value name="DATA">${text(data)}</value><next>${next}</next></block>`;
+      put(`<block type="event_whenflagclicked" x="40" y="40"><next><block type="data_setvariableto"><field name="VARIABLE" id="value">value</field>
+        <value name="VALUE">${text('')}</value><next>${
+        send('sendEvent', '1', send('sendEvent', '2', send('sendEventAndWait', '3', add(text('end')))))}</next></block></next></block>`);
+      // Structured Data is not here. This is what it offers.
+      vm.runtime[Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1')] = {read: (_target: unknown, name: string) => ({n: name})};
+    },
+    receiver: (sprite: string) => {
+      vm.setEditingTarget(named(sprite).id);
+      const block = workspace.getAllBlocks().find(({type}: any) => type === `${ID}_whenEvent`);
+      return {shown: block.getField('EVENT').getText(), above: Boolean(block.previousConnection), below: Boolean(block.nextConnection)};
+    },
     constantShown: () => workspace.getAllBlocks().find(({type}: any) => type === `${ID}_symbolConstant`)?.getField('CONSTANT').getText(),
-    run: (compiled: boolean) => {
+    run: async (compiled: boolean) => {
       vm.setCompilerOptions({enabled: compiled});
       vm.runtime.greenFlag();
-      for (let step = 0; step < 3; step++) vm.runtime._step();
+      for (let step = 0; step < 6; step++) {
+        vm.runtime._step();
+        // Scripts that wait for a promise go on in a later step.
+        await new Promise((resolve) => setTimeout(resolve));
+      }
       const {variables} = vm.runtime.getTargetForStage();
       return {value: variables.value.value, name: variables.name.value};
     },
@@ -73,6 +106,8 @@ const project = {
       return {x: x + width / 2, y: y + height / 2};
     },
     shown: () => workspace.getAllBlocks().filter(({type}: any) => type === `${ID}_symbol`).map((block: any) => block.getField('SYMBOL').getText()),
+    /** A new block from the palette gets this event. */
+    eventOffered: () => /name="events">([^<]*)</.exec(vm.runtime.getBlocksXML(vm.editingTarget).find(({id}: any) => id === ID).xml)?.[1],
     saved: (name: string) => symbolBlocks(named(name)).map(({fields}) => fields.SYMBOL.value),
     definitions: () => originals().map((target: any) => [target.getName(),
       ((target.extensionStorage[ID]?.definitions ?? []) as any[]).map(({id, name, scope, use}) => ({id, name, scope, use}))]),

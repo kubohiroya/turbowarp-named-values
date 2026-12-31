@@ -82,10 +82,10 @@ class Dialog {
   }
 }
 
-export function openMakeDialog(options: DialogOptions, onMade: (definition: OwnedDefinition) => void): void {
+export function openMakeDialog(options: DialogOptions, onMade: (definition: OwnedDefinition) => void, firstUse?: string): void {
   const {store, kind, texts, uses, owner, document} = options;
   const dialog = new Dialog(document);
-  const use = radios(document, texts.use, 'use', uses);
+  const use = radios(document, texts.use, 'use', uses, firstUse);
   const scope = radios(document, texts.scope, 'scope', [
     scopeChoice('global', texts), scopeChoice('sprite', texts)
   ]);
@@ -205,8 +205,8 @@ const scopeChoice = (scope: DefinitionScope, texts: DefinitionTexts): Choice => 
 const marked = (document: Document, {label, icon}: Omit<Choice, 'value'>) =>
   make(document, 'span', {className: 'marked'}, drawIcon(document, icon), label);
 
-function radios(document: Document, label: string, name: string, choices: readonly Choice[]) {
-  const inputs = choices.map(({value}, index) => make(document, 'input', {type: 'radio', name, value, checked: index === 0}));
+function radios(document: Document, label: string, name: string, choices: readonly Choice[], first = choices[0]?.value) {
+  const inputs = choices.map(({value}) => make(document, 'input', {type: 'radio', name, value, checked: value === first}));
   return {
     element: make(document, 'fieldset', {}, make(document, 'legend', {}, label),
       ...inputs.map((input, index) => make(document, 'label', {}, input, marked(document, choices[index]!)))),

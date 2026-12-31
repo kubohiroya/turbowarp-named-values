@@ -23,6 +23,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Declare which set of choices a variable takes its values from.
 - Use [scope variables](#scope-variables): variables that exist only inside one block of a script, so nothing else can change them.
 - Make [symbols](#symbols) in a dialog of the editor. Two never mix, also with the same name.
+- Send [events](#events) with data to other sprites, which handle them in order
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - Put arrays and objects in lists and variables as they are, instead of as JSON text.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
@@ -117,6 +118,34 @@ A symbol is a value that stands only for itself, to mark a kind of event or a st
 - Symbols and constants are saved only while the project has at least one block of this extension.
 
 The saved format, the use from other extensions and the reasons for the design are in [Symbols and definitions](docs/symbols.md).
+
+## Events
+
+An event tells scripts of other sprites that something happened, with data. Unlike with the messages of Scratch, none is lost when they follow each other quickly, and nothing is restarted while it is being handled.
+
+```text
+Stage:
+  when green flag clicked
+  parse JSON [{"score":80}] as [info]
+  send event [score changed] with data [info]
+
+Sprite:
+  when event [score changed] arrives, up to [1] at once
+    say ([score] of the received event) for (2) seconds
+```
+
+1. Press **Make an Event** in the palette, and name it. An event is a [symbol](#symbols) whose use is "event".
+2. Put `when event [EVENT] arrives` into the sprite that receives it, with what to do inside. It needs no green flag.
+3. Send it with `send event [EVENT] with data [DATA]`. It reaches the receivers of all sprites, clones and the stage.
+
+- `[DATA]` is the name of a value of [Structured Data](https://github.com/kubohiroya/turbowarp-structured-data) (0.19.0 or later). Leave it empty for an event without data. The data is not turned into text, so a large one is fast, too.
+- In a receiver, the blocks of Structured Data also read the event under the name `@event`, with the data at `$.detail`. A receiver cannot change it.
+- An event that arrives while another is handled waits for its turn. Raise the number in `up to [LIMIT] at once` to handle some side by side.
+- `send event` goes on at once. Only when 256 events wait for one receiver does it wait for a place. `send event … and wait` waits until all receivers are done.
+- `make [FUNCTION] receiver [NAME] of event [EVENT]` adds a receiver while the project runs. Plug in a function or an anonymous function of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions). Its first argument is the event: if that is called `event`, read it with `function argument [event.detail.score]`. To use `@event` in a function, 0.29.1 or later is needed.
+- When an event could not be sent, `last event error` says why.
+
+The details are in [Events: design and development](docs/events.md).
 
 ## Scope variables
 
@@ -222,6 +251,93 @@ Adds a number to a variable of a scope around this block.
 | Opcode | `changeScopeVariable` |
 | `NAME` | String, menu |
 | `VALUE` | Number, default: `1` |
+
+### `when event [EVENT] arrives, up to [LIMIT] at once`
+
+Runs the blocks inside it once for each event of this kind, in the order the events were sent. It works wherever it is placed, without a green flag, in every sprite, clone and the stage. An event that arrives while LIMIT others are handled waits for its turn: nothing is restarted or lost. `stop this script` ends only the event that is handled.
+
+| Property | Value |
+|---|---|
+| Type | Loop |
+| Opcode | `whenEvent` |
+| `EVENT` | String, menu |
+| `LIMIT` | Number, default: `1` |
+
+### `[PATH] of the received event`
+
+Returns a part of the data that came with the event that this script handles, such as `score` or `items[0].name`. An empty PATH is all the data. It returns empty text for what is not there. With Structured Data, its blocks read the whole event under the name `@event`.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `eventData` |
+| `PATH` | String, default: `score` |
+
+### `keep the received event as [NAME]`
+
+Stores the event as named data of Structured Data, for use after it was handled or in other scripts. The data is at `$.detail`.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `keepEvent` |
+| `NAME` | String, default: `received` |
+
+### `send event [EVENT] with data [DATA]`
+
+Sends an event to every sprite, clone and the stage. DATA is the name of structured data of this sprite, or empty for an event without data. Receivers get the same data, not a copy as text, and cannot change it. The script goes on at once, unless 256 events already wait for one of the receivers; then it waits until there is a place.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `sendEvent` |
+| `EVENT` | String, menu |
+| `DATA` | String, default: empty text |
+
+### `send event [EVENT] with data [DATA] and wait`
+
+Sends an event as `send event` does, and waits until all receivers are done with it. When a receiver would in turn wait for this script, the event is not sent, and `last event error` tells so.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `sendEventAndWait` |
+| `EVENT` | String, menu |
+| `DATA` | String, default: empty text |
+
+### `make [FUNCTION] receiver [NAME] of event [EVENT] [TIMES], up to [LIMIT] at once`
+
+Adds a function of Named Functions as a receiver while the project runs. It gets the event as its first argument, with the data in `detail`. A receiver of this sprite or clone with the same name for the same event is replaced. It stays until it is removed, the clone is deleted or the project stops.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `addEventHandler` |
+| `EVENT` | String, menu |
+| `NAME` | String, default: `receiver 1` |
+| `FUNCTION` | String, default: empty text |
+| `TIMES` | String, menu |
+| `LIMIT` | Number, default: `1` |
+
+### `remove receiver [NAME] of event [EVENT]`
+
+Removes a receiver that this sprite or clone added. Events that it has not started on are dropped.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `removeEventHandler` |
+| `EVENT` | String, menu |
+| `NAME` | String, default: `receiver 1` |
+
+### `last event error`
+
+Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `lastEventError` |
 
 ### `define choices [NAME] as [TEXT] split by [SEPARATOR]`
 

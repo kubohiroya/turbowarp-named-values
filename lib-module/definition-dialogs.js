@@ -55,10 +55,10 @@ class Dialog {
         this.element.remove();
     }
 }
-export function openMakeDialog(options, onMade) {
+export function openMakeDialog(options, onMade, firstUse) {
     const { store, kind, texts, uses, owner, document } = options;
     const dialog = new Dialog(document);
-    const use = radios(document, texts.use, 'use', uses);
+    const use = radios(document, texts.use, 'use', uses, firstUse);
     const scope = radios(document, texts.scope, 'scope', [
         scopeChoice('global', texts), scopeChoice('sprite', texts)
     ]);
@@ -156,8 +156,8 @@ const scopeChoice = (scope, texts) => scope === 'global' ?
     { value: scope, label: texts.everySprite, icon: 'all' } : { value: scope, label: texts.onlyThisSprite, icon: 'sprite' };
 /** Words with their picture, kept on one line. */
 const marked = (document, { label, icon }) => make(document, 'span', { className: 'marked' }, drawIcon(document, icon), label);
-function radios(document, label, name, choices) {
-    const inputs = choices.map(({ value }, index) => make(document, 'input', { type: 'radio', name, value, checked: index === 0 }));
+function radios(document, label, name, choices, first = choices[0]?.value) {
+    const inputs = choices.map(({ value }) => make(document, 'input', { type: 'radio', name, value, checked: value === first }));
     return {
         element: make(document, 'fieldset', {}, make(document, 'legend', {}, label), ...inputs.map((input, index) => make(document, 'label', {}, input, marked(document, choices[index])))),
         value: () => inputs.find((input) => input.checked)?.value ?? ''

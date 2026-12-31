@@ -105,6 +105,126 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "whenEvent",
+			"blockType": "LOOP",
+			"text": "when event [EVENT] arrives, up to [LIMIT] at once",
+			"description": "Runs the blocks inside it once for each event of this kind, in the order the events were sent. It works wherever it is placed, without a green flag, in every sprite, clone and the stage. An event that arrives while LIMIT others are handled waits for its turn: nothing is restarted or lost. `stop this script` ends only the event that is handled.",
+			"arguments": {
+				"EVENT": {
+					"type": "STRING",
+					"menu": "eventNames"
+				},
+				"LIMIT": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			}
+		},
+		{
+			"opcode": "eventData",
+			"blockType": "REPORTER",
+			"text": "[PATH] of the received event",
+			"description": "Returns a part of the data that came with the event that this script handles, such as `score` or `items[0].name`. An empty PATH is all the data. It returns empty text for what is not there. With Structured Data, its blocks read the whole event under the name `@event`.",
+			"arguments": { "PATH": {
+				"type": "STRING",
+				"defaultValue": "score"
+			} }
+		},
+		{
+			"opcode": "keepEvent",
+			"blockType": "COMMAND",
+			"text": "keep the received event as [NAME]",
+			"description": "Stores the event as named data of Structured Data, for use after it was handled or in other scripts. The data is at `$.detail`.",
+			"arguments": { "NAME": {
+				"type": "STRING",
+				"defaultValue": "received"
+			} }
+		},
+		{
+			"opcode": "sendEvent",
+			"blockType": "COMMAND",
+			"text": "send event [EVENT] with data [DATA]",
+			"description": "Sends an event to every sprite, clone and the stage. DATA is the name of structured data of this sprite, or empty for an event without data. Receivers get the same data, not a copy as text, and cannot change it. The script goes on at once, unless 256 events already wait for one of the receivers; then it waits until there is a place.",
+			"arguments": {
+				"EVENT": {
+					"type": "STRING",
+					"menu": "events"
+				},
+				"DATA": {
+					"type": "STRING",
+					"defaultValue": ""
+				}
+			}
+		},
+		{
+			"opcode": "sendEventAndWait",
+			"blockType": "COMMAND",
+			"text": "send event [EVENT] with data [DATA] and wait",
+			"description": "Sends an event as `send event` does, and waits until all receivers are done with it. When a receiver would in turn wait for this script, the event is not sent, and `last event error` tells so.",
+			"arguments": {
+				"EVENT": {
+					"type": "STRING",
+					"menu": "events"
+				},
+				"DATA": {
+					"type": "STRING",
+					"defaultValue": ""
+				}
+			}
+		},
+		{
+			"opcode": "addEventHandler",
+			"blockType": "COMMAND",
+			"text": "make [FUNCTION] receiver [NAME] of event [EVENT] [TIMES], up to [LIMIT] at once",
+			"description": "Adds a function of Named Functions as a receiver while the project runs. It gets the event as its first argument, with the data in `detail`. A receiver of this sprite or clone with the same name for the same event is replaced. It stays until it is removed, the clone is deleted or the project stops.",
+			"arguments": {
+				"EVENT": {
+					"type": "STRING",
+					"menu": "events"
+				},
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "receiver 1"
+				},
+				"FUNCTION": {
+					"type": "STRING",
+					"defaultValue": ""
+				},
+				"TIMES": {
+					"type": "STRING",
+					"menu": "eventTimes",
+					"defaultValue": "always"
+				},
+				"LIMIT": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			}
+		},
+		{
+			"opcode": "removeEventHandler",
+			"blockType": "COMMAND",
+			"text": "remove receiver [NAME] of event [EVENT]",
+			"description": "Removes a receiver that this sprite or clone added. Events that it has not started on are dropped.",
+			"arguments": {
+				"EVENT": {
+					"type": "STRING",
+					"menu": "events"
+				},
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "receiver 1"
+				}
+			}
+		},
+		{
+			"opcode": "lastEventError",
+			"blockType": "REPORTER",
+			"text": "last event error",
+			"description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.",
+			"arguments": {}
+		},
+		{
 			"opcode": "defineChoices",
 			"blockType": "COMMAND",
 			"text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
@@ -290,6 +410,18 @@ var block_definitions_default = {
 		"scopeVariables": {
 			"acceptReporters": false,
 			"items": "scopeVariableMenu"
+		},
+		"events": {
+			"acceptReporters": true,
+			"items": "eventMenu"
+		},
+		"eventNames": {
+			"acceptReporters": false,
+			"items": "eventMenu"
+		},
+		"eventTimes": {
+			"acceptReporters": false,
+			"items": "eventTimesMenu"
 		}
 	}
 };
@@ -588,7 +720,15 @@ var japaneseLabels = {
 	scope: "スコープ",
 	scopeVariable: "[NAME]",
 	setScopeVariable: "[NAME] を [VALUE] にする",
-	changeScopeVariable: "[NAME] を [VALUE] ずつ変える"
+	changeScopeVariable: "[NAME] を [VALUE] ずつ変える",
+	whenEvent: "イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで",
+	eventData: "届いたイベントの [PATH]",
+	keepEvent: "届いたイベントを [NAME] として残す",
+	sendEvent: "イベント [EVENT] をデータ [DATA] 付きで送る",
+	sendEventAndWait: "イベント [EVENT] をデータ [DATA] 付きで送って待つ",
+	addEventHandler: "イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする [TIMES] 同時に [LIMIT] 件まで",
+	removeEventHandler: "イベント [EVENT] の受け手 [NAME] を外す",
+	lastEventError: "直前のイベントのエラー"
 };
 /** The Japanese default of an argument, by opcode and name. */
 var japaneseDefaults = {
@@ -600,7 +740,9 @@ var japaneseDefaults = {
 	declareVariable: { VARIABLE: "変数" },
 	declareList: { LIST: "リスト" },
 	holdList: { LIST: "リスト" },
-	isChoice: { VALUE: "北" }
+	isChoice: { VALUE: "北" },
+	addEventHandler: { NAME: "受け手1" },
+	removeEventHandler: { NAME: "受け手1" }
 };
 // src/constants.ts
 /** A constant made in a dialog: a definition with a value that stays the same, referred to by its id. */
@@ -855,10 +997,10 @@ var Dialog = class {
 		this.element.remove();
 	}
 };
-function openMakeDialog(options, onMade) {
+function openMakeDialog(options, onMade, firstUse) {
 	const { store, kind, texts, uses, owner, document } = options;
 	const dialog = new Dialog(document);
-	const use = radios(document, texts.use, "use", uses);
+	const use = radios(document, texts.use, "use", uses, firstUse);
 	const scope = radios(document, texts.scope, "scope", [scopeChoice("global", texts), scopeChoice("sprite", texts)]);
 	const extra = [
 		...uses.length ? [use.element] : [],
@@ -1013,12 +1155,12 @@ var scopeChoice = (scope, texts) => scope === "global" ? {
 };
 /** Words with their picture, kept on one line. */
 var marked = (document, { label, icon }) => make(document, "span", { className: "marked" }, drawIcon(document, icon), label);
-function radios(document, label, name, choices) {
-	const inputs = choices.map(({ value }, index) => make(document, "input", {
+function radios(document, label, name, choices, first = choices[0]?.value) {
+	const inputs = choices.map(({ value }) => make(document, "input", {
 		type: "radio",
 		name,
 		value,
-		checked: index === 0
+		checked: value === first
 	}));
 	return {
 		element: make(document, "fieldset", {}, make(document, "legend", {}, label), ...inputs.map((input, index) => make(document, "label", {}, input, marked(document, choices[index])))),
@@ -1498,7 +1640,7 @@ function offerSymbols(runtime, store, parts) {
 	Object.assign(runtime, { [SYMBOLS_PORT]: port });
 }
 // src/definition-texts.ts
-var english = (noun, change, plural = `${noun}s`) => ({
+var english$1 = (noun, change, plural = `${noun}s`) => ({
 	make: `Make a ${noun}`,
 	manage: `Manage ${plural}`,
 	makeTitle: (where) => `New ${noun} in ${where}`,
@@ -1535,7 +1677,7 @@ var english = (noun, change, plural = `${noun}s`) => ({
 	missingNote: `Blocks use these ${plural.toLowerCase()}, but they were deleted, or the sprite that defined them was.`,
 	restore: "Define on the stage"
 });
-var japanese = (noun, change) => ({
+var japanese$1 = (noun, change) => ({
 	make: `${noun}を作る`,
 	manage: `${noun}を管理`,
 	makeTitle: (where) => `新しい${noun}（${where}）`,
@@ -1572,8 +1714,8 @@ var japanese = (noun, change) => ({
 	missingNote: `ブロックで使われていますが、${noun}か、それを定義したスプライトが削除されています。`,
 	restore: "ステージに定義する"
 });
-var symbolTexts = (inJapanese) => inJapanese ? japanese("シンボル", "名前") : english("Symbol", "Rename");
-var constantTexts = (inJapanese) => inJapanese ? japanese("定数", "名前と値") : english("Constant", "Change");
+var symbolTexts = (inJapanese) => inJapanese ? japanese$1("シンボル", "名前") : english$1("Symbol", "Rename");
+var constantTexts = (inJapanese) => inJapanese ? japanese$1("定数", "名前と値") : english$1("Constant", "Change");
 // src/definition-tools.ts
 var KINDS = {
 	[SYMBOL_KIND]: {
@@ -1595,6 +1737,7 @@ var KINDS = {
 		uses: () => []
 	}
 };
+var latestKey = (kind, use = "") => `${kind}/${use}`;
 var isKind = (kind) => Object.hasOwn(KINDS, kind);
 /** What the extension and the editor need for the definitions that are made in dialogs: their menus, values and dialogs. */
 var DefinitionTools = class {
@@ -1628,22 +1771,22 @@ var DefinitionTools = class {
 		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
 	}
 	/** Declares a menu of this extension's own blocks. */
-	registerMenu(kind, opcode, field) {
+	registerMenu(kind, opcode, field, use) {
 		this.store.registerField({
 			opcode,
 			field,
 			kind,
-			use: void 0
+			use
 		});
 	}
-	menu(kind) {
+	menu(kind, use) {
 		const id = this.editedId();
-		return id === void 0 ? [] : menuItems(this.store, id, kind, void 0, this.texts(kind));
+		return id === void 0 ? [] : menuItems(this.store, id, kind, use, this.texts(kind));
 	}
 	/** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
-	paletteValue(kind) {
-		const items = this.menu(kind).filter(({ value }) => this.store.find(readMenuValue(value).id));
-		return (items.find(({ value }) => readMenuValue(value).id === this.latest.get(kind)) ?? items[0])?.value;
+	paletteValue(kind, use) {
+		const items = this.menu(kind, use).filter(({ value }) => this.store.find(readMenuValue(value).id));
+		return (items.find(({ value }) => readMenuValue(value).id === this.latest.get(latestKey(kind, use))) ?? items[0])?.value;
 	}
 	/** The value of the constant that a menu has. Undefined without a definition. */
 	constant(menuValue) {
@@ -1669,10 +1812,11 @@ var DefinitionTools = class {
 		const id = readSymbol(value);
 		return id && this.store.find(id)?.name || "";
 	}
-	openMake(kind) {
-		this.withOptions(kind, (options) => openMakeDialog(options, ({ id }) => {
-			this.latest.set(kind, id);
-		}));
+	/** With a use, the dialog has it chosen. */
+	openMake(kind, use) {
+		this.withOptions(kind, (options) => openMakeDialog(options, (made) => {
+			this.latest.set(latestKey(kind), made.id).set(latestKey(kind, made.use), made.id);
+		}, use));
 	}
 	openManage(kind) {
 		this.withOptions(kind, (options) => openManageDialog(options));
@@ -1680,10 +1824,18 @@ var DefinitionTools = class {
 	buttonTexts(kind) {
 		return this.texts(kind);
 	}
+	/** The id in the value of a menu or of a script, with and without a definition. */
+	symbolId(value) {
+		return readSymbol(value) ?? readMenuValue(value)?.id;
+	}
 	symbol(value) {
-		const id = readSymbol(value) ?? readMenuValue(value)?.id;
+		const id = this.symbolId(value);
 		const found = id === void 0 ? void 0 : this.store.find(id);
 		return found?.kind === "symbol" ? found : void 0;
+	}
+	/** Has the blocks made again, for when their shape changed. */
+	showAgain() {
+		this.refresh = this.refreshPalette = true;
 	}
 	texts(kind) {
 		return KINDS[kind].texts(this.isJapanese());
@@ -2074,6 +2226,440 @@ function installScopeBlocks(blockly, opcodes, texts) {
 	extend(opcodes.scope, extendScope);
 	for (const type of opcodes.uses) extend(type, extendUse);
 }
+/** Only reached by scripts that send to themselves for ever. Such senders cannot wait, as nothing would go on. */
+var QUEUE_MAX = 1e4;
+var EventQueue = class {
+	constructor(limit) {
+		this.limit = limit;
+		this.workers = /* @__PURE__ */ new Set();
+		this.waiting = [];
+		this.senders = [];
+	}
+	get length() {
+		return this.waiting.length;
+	}
+	get idle() {
+		return !this.workers.size && !this.waiting.length && !this.senders.length;
+	}
+	/** Whether a sender has to wait for a place. */
+	get full() {
+		return this.senders.length > 0 || this.waiting.length >= 256;
+	}
+	/** With `now`, the event goes in although the queue is full. Otherwise a promise tells when it is in. */
+	add(delivery, now) {
+		if (this.full && !now) return new Promise((entered) => this.senders.push({
+			delivery,
+			entered
+		}));
+		this.waiting.push(delivery);
+		this.fill();
+	}
+	/** Drops all events that nothing handles yet. */
+	clear() {
+		for (const { finish } of this.waiting.splice(0)) finish();
+		for (const { delivery, entered } of this.senders.splice(0)) {
+			delivery.finish();
+			entered();
+		}
+	}
+	take() {
+		const delivery = this.waiting.shift();
+		while (this.senders.length && this.waiting.length < 256) {
+			const next = this.senders.shift();
+			this.waiting.push(next.delivery);
+			next.entered();
+		}
+		return delivery;
+	}
+};
+/**
+* The queues among `needed` that would never go on if `sender` waited for them, because all that they do waits in turn
+* for the sender. `waits` has the queues that each waiting thread needs.
+*/
+function stuckQueues(sender, needed, waits) {
+	const waitsOf = ({ thread }) => thread === sender ? needed : thread && waits.get(thread);
+	const reached = new Set(needed);
+	for (const queue of reached) for (const worker of queue.workers) for (const next of waitsOf(worker) ?? []) reached.add(next);
+	const going = /* @__PURE__ */ new Set();
+	for (let found = true; found;) {
+		found = false;
+		for (const queue of reached) {
+			if (going.has(queue)) continue;
+			const goesOn = (worker) => [...waitsOf(worker) ?? []].every((next) => going.has(next));
+			if (queue.workers.size >= queue.limit && ![...queue.workers].some(goesOn)) continue;
+			going.add(queue);
+			found = true;
+		}
+	}
+	return new Set([...needed].filter((queue) => !going.has(queue)));
+}
+// src/events-port.ts
+/** Offered here, for the name `@event` of Structured Data. */
+var EVENTS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/events/v1");
+var DATA_PORT = Symbol.for("@kubohiroya/turbowarp-structured-data/data/v1");
+var FUNCTION_CALLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-calls/v1");
+function offerEvents(runtime, port) {
+	Object.assign(runtime, { [EVENTS_PORT]: Object.freeze(port) });
+}
+var dataOf = (runtime) => runtime[DATA_PORT];
+var functionsOf = (runtime) => runtime[FUNCTION_CALLS_PORT];
+// src/event-texts.ts
+var english = {
+	notDefined: "The event is not defined.",
+	notAnEvent: (name) => `"${name}" is a symbol, but not one for events.`,
+	noEvent: "This script does not handle an event.",
+	noData: (name) => `There is no structured data called "${name}".`,
+	needsData: "Data needs the extension Structured Data 0.19.0 or later.",
+	needsFunctions: "A function as a receiver needs the extension Named Functions.",
+	noFunction: (callee) => `The function to receive the event was not found: ${callee}`,
+	tooMany: (name, count) => `"${name}" was not sent, as ${count} events already wait for one receiver.`,
+	endless: (name) => `"${name}" was not sent, as this script and a receiver would wait for each other for ever. Send it without waiting.`
+};
+var japanese = {
+	notDefined: "イベントが定義されていません。",
+	notAnEvent: (name) => `「${name}」は、用途が「イベント」のシンボルではありません。`,
+	noEvent: "このスクリプトは、イベントを処理していません。",
+	noData: (name) => `「${name}」という名前付きデータがありません。`,
+	needsData: "データを扱うには、構造化データ（Structured Data）の拡張機能の0.19.0以降が必要です。",
+	needsFunctions: "関数を受け手にするには、名前付き関数（Named Functions）の拡張機能が必要です。",
+	noFunction: (callee) => `受け手にする関数が見つかりません：${callee}`,
+	tooMany: (name, count) => `1つの受け手に${count}件のイベントが溜まっているため、「${name}」を送りませんでした。`,
+	endless: (name) => `このスクリプトと受け手が互いを待ち続けるため、「${name}」を送りませんでした。待たずに送ってください。`
+};
+var eventTexts = (inJapanese) => inJapanese ? japanese : english;
+// src/events.ts
+/** `Thread.STATUS_DONE` of the VM. */
+var DONE = 4;
+/** A `when event` block of one sprite or clone. Its threads go on to the next event, and end when there is none. */
+var BlockQueue = class extends EventQueue {
+	constructor(target, blockId, start) {
+		super(1);
+		this.target = target;
+		this.blockId = blockId;
+		this.start = start;
+		this.starting = 0;
+		this.current = /* @__PURE__ */ new Map();
+	}
+	fill() {
+		while (this.workers.size < this.limit && this.length > this.starting) {
+			const worker = this.start(this);
+			this.workers.add(worker);
+			this.current.set(worker, void 0);
+			this.starting += 1;
+		}
+	}
+	/** The worker is done with its event and gets another. Undefined when it has to end. */
+	next(worker) {
+		this.done(worker);
+		const delivery = this.workers.size < this.limit ? this.take() : void 0;
+		if (!delivery) return void 0;
+		this.workers.add(worker);
+		this.current.set(worker, delivery);
+		return delivery;
+	}
+	/** The thread of the worker ended, whatever it was doing. */
+	done(worker) {
+		if (!this.workers.delete(worker)) return;
+		const delivery = this.current.get(worker);
+		this.current.delete(worker);
+		if (delivery) delivery.finish();
+		else this.starting -= 1;
+	}
+};
+/** A function that a script added. Each event is a call. */
+var FunctionQueue = class extends EventQueue {
+	constructor(limit, target, call, ended) {
+		super(limit);
+		this.target = target;
+		this.call = call;
+		this.ended = ended;
+		this.over = false;
+	}
+	fill() {
+		while (this.workers.size < this.limit) {
+			const delivery = this.take();
+			if (!delivery) return;
+			const worker = {};
+			this.workers.add(worker);
+			const end = (error) => {
+				this.workers.delete(worker);
+				delivery.finish();
+				this.ended(worker, this.over ? void 0 : error);
+				this.fill();
+			};
+			this.call(delivery, worker).then(() => end(), (error) => end(error ?? /* @__PURE__ */ new Error()));
+		}
+	}
+};
+var Events = class {
+	constructor(runtime, host) {
+		this.runtime = runtime;
+		this.host = host;
+		this.blocks = /* @__PURE__ */ new Map();
+		this.handlers = /* @__PURE__ */ new Map();
+		this.functions = /* @__PURE__ */ new Set();
+		this.workers = /* @__PURE__ */ new WeakMap();
+		this.events = /* @__PURE__ */ new WeakMap();
+		this.waits = /* @__PURE__ */ new Map();
+		this.found = /* @__PURE__ */ new WeakMap();
+		this.shown = /* @__PURE__ */ new WeakMap();
+		this.failure = "";
+		this.lastId = 0;
+		runtime.on("AFTER_EXECUTE", () => this.tidy());
+		runtime.on("PROJECT_STOP_ALL", () => this.reset());
+		offerEvents(runtime, { eventOf: (thread) => this.events.get(thread) });
+	}
+	get lastError() {
+		return this.failure;
+	}
+	/** The `when event` block. Only a thread that an event started has something to do. */
+	receive(limit, util) {
+		const { thread } = util;
+		const work = this.workers.get(thread);
+		if (!work) return;
+		const { queue, worker } = work;
+		queue.limit = atLeastOne(limit);
+		const delivery = queue.next(worker);
+		if (delivery) {
+			this.events.set(thread, delivery.event);
+			util.startBranch(1, true);
+		} else {
+			this.workers.delete(thread);
+			this.events.delete(thread);
+		}
+		queue.fill();
+	}
+	/** A part of the data that came with the event. Empty text for what is not there. */
+	read(path, thread) {
+		const value = valueAt(this.events.get(thread)?.detail, path);
+		if (typeof value !== "object" || value === null) return value ?? "";
+		if (!this.shown.has(value)) this.shown.set(value, holdValue(value));
+		return this.shown.get(value);
+	}
+	keep(name, { thread, target }) {
+		this.attempt((texts) => {
+			const event = this.events.get(thread);
+			if (!event) throw new Error(texts.noEvent);
+			const data = dataOf(this.runtime);
+			if (!data) throw new Error(texts.needsData);
+			data.write(target, name, event);
+		});
+	}
+	send(event, dataName, util) {
+		return this.attempt((texts) => {
+			const { symbol, object } = this.make(event, dataName, util, texts);
+			const queues = this.receivers(symbol.id);
+			const full = new Set(queues.filter((queue) => queue.full));
+			const stuck = full.size ? stuckQueues(util.thread, full, this.waits) : full;
+			if ([...stuck].some(({ length }) => length >= 1e4)) throw new Error(texts.tooMany(symbol.name, QUEUE_MAX));
+			const places = queues.flatMap((queue) => queue.add(deliver(object), stuck.has(queue)) ?? []);
+			return places.length ? this.wait(util.thread, Promise.all(places), full) : void 0;
+		});
+	}
+	sendAndWait(event, dataName, util) {
+		return this.attempt((texts) => {
+			const { symbol, object } = this.make(event, dataName, util, texts);
+			const queues = this.receivers(symbol.id, (found) => {
+				if (stuckQueues(util.thread, new Set(found), this.waits).size) throw new Error(texts.endless(symbol.name));
+			});
+			if (!queues.length) return void 0;
+			const ends = queues.map((queue) => new Promise((finish) => void queue.add(deliver(object, finish), false)));
+			return this.wait(util.thread, Promise.all(ends), new Set(queues));
+		});
+	}
+	addHandler(event, name, callee, options, target) {
+		this.attempt((texts) => {
+			const { id: symbolId } = this.eventSymbol(event, texts);
+			const functions = functionsOf(this.runtime);
+			if (!functions) throw new Error(texts.needsFunctions);
+			if (!functions.resolve(callee, target.id)) throw new Error(texts.noFunction(callee));
+			const key = handlerKey(target, symbolId, name);
+			this.drop(key);
+			const queue = new FunctionQueue(atLeastOne(options.limit), target, ({ event: object }, worker) => this.call(callee, object, target, worker), (worker, error) => {
+				if (worker.thread) this.waits.delete(worker.thread);
+				if (error !== void 0) this.fail(error);
+			});
+			this.functions.add(queue);
+			this.handlers.set(key, {
+				symbolId,
+				once: options.once,
+				queue
+			});
+		});
+	}
+	removeHandler(event, name, target) {
+		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+	}
+	/** The function gets the event as its first argument, whatever the name. It may also take none. */
+	async call(callee, event, target, worker) {
+		const functions = functionsOf(this.runtime);
+		const found = functions?.resolve(callee, target.id);
+		if (!functions || !found) throw new Error(eventTexts(this.host.inJapanese()).noFunction(callee));
+		const takesEvent = Object.keys(found.parameters.properties ?? {}).length > 0;
+		return functions.call(callee, takesEvent ? [event] : [], target.id, { onThread: (thread) => {
+			worker.thread = thread;
+			this.events.set(thread, event);
+		} });
+	}
+	eventSymbol(value, texts) {
+		const symbol = this.host.symbol(value);
+		if (!symbol) throw new Error(texts.notDefined);
+		if (symbol.use !== "event") throw new Error(texts.notAnEvent(symbol.name));
+		return symbol;
+	}
+	make(value, dataName, { thread, target: sender }, texts) {
+		const symbol = this.eventSymbol(value, texts);
+		const name = dataName.trim();
+		let detail = null;
+		if (name) {
+			const data = dataOf(this.runtime);
+			if (!data) throw new Error(texts.needsData);
+			detail = name === "@event" ? this.events.get(thread) : data.read(sender, name);
+			if (detail === void 0) throw new Error(name === "@event" ? texts.noEvent : texts.noData(name));
+		}
+		this.lastId += 1;
+		return {
+			symbol,
+			object: Object.freeze({
+				type: symbol.name,
+				detail,
+				sender: sender.getName(),
+				source: symbol.ownerName ?? "Stage",
+				id: String(this.lastId),
+				timestamp: Date.now()
+			})
+		};
+	}
+	/** The queues that get an event sent now. `check` can refuse before a handler for one event is used up. */
+	receivers(symbolId, check) {
+		const queues = this.runtime.targets.flatMap((target) => (this.blocksFor(target).get(symbolId) ?? []).map((blockId) => {
+			const key = `${target.id}/${blockId}`;
+			let queue = this.blocks.get(key);
+			if (!queue) this.blocks.set(key, queue = new BlockQueue(target, blockId, (own) => this.start(own)));
+			return queue;
+		}));
+		const handlers = [...this.handlers].filter(([, handler]) => handler.symbolId === symbolId);
+		queues.push(...handlers.map(([, { queue }]) => queue));
+		check?.(queues);
+		for (const [key, { once }] of handlers) if (once) this.handlers.delete(key);
+		return queues;
+	}
+	/** The `when event` blocks of a sprite, by event. Clones have the blocks of their sprite. */
+	blocksFor({ blocks }) {
+		const key = blocks._cache?.inputs;
+		const known = key && this.found.get(key);
+		if (known) return known;
+		const found = /* @__PURE__ */ new Map();
+		for (const blockId of blocks.getScripts()) {
+			const block = blocks.getBlock(blockId);
+			const symbolId = block?.opcode === this.host.receiver ? this.host.symbolId(block.fields.EVENT?.value) : void 0;
+			if (symbolId !== void 0) found.set(symbolId, [...found.get(symbolId) ?? [], blockId]);
+		}
+		if (key) this.found.set(key, found);
+		return found;
+	}
+	start(queue) {
+		const thread = this.runtime._pushThread(queue.blockId, queue.target);
+		const worker = { thread };
+		this.workers.set(thread, {
+			queue,
+			worker
+		});
+		return worker;
+	}
+	wait(thread, promise, queues) {
+		this.waits.set(thread, queues);
+		return promise.then(() => {
+			if (this.waits.get(thread) === queues) this.waits.delete(thread);
+		});
+	}
+	drop(key) {
+		this.handlers.get(key)?.queue.clear();
+		this.handlers.delete(key);
+	}
+	/** A script can end in the middle of an event, such as with `stop this script`. Another then goes on with the queue. */
+	tidy() {
+		if (!this.blocks.size && !this.functions.size) return;
+		const targets = new Set(this.runtime.targets);
+		for (const [key, queue] of this.blocks) {
+			for (const worker of [...queue.workers]) {
+				const thread = worker.thread;
+				if (thread.status !== DONE && !thread.isKilled) continue;
+				this.waits.delete(thread);
+				queue.done(worker);
+			}
+			if (targets.has(queue.target) && queue.target.blocks.getBlock(queue.blockId)) queue.fill();
+			else {
+				queue.clear();
+				this.blocks.delete(key);
+			}
+		}
+		for (const [key, { queue }] of this.handlers) if (!targets.has(queue.target)) this.handlers.delete(key);
+		for (const queue of this.functions) {
+			if (targets.has(queue.target)) continue;
+			queue.over = true;
+			queue.clear();
+		}
+		const kept = new Set([...this.handlers.values()].map(({ queue }) => queue));
+		for (const queue of this.functions) if (queue.idle && !kept.has(queue)) this.functions.delete(queue);
+	}
+	reset() {
+		for (const queue of this.functions) queue.over = true;
+		for (const queue of [...this.blocks.values(), ...this.functions]) queue.clear();
+		this.blocks.clear();
+		this.handlers.clear();
+		this.functions.clear();
+		this.waits.clear();
+	}
+	attempt(run) {
+		try {
+			const result = run(eventTexts(this.host.inJapanese()));
+			this.failure = "";
+			return result;
+		} catch (error) {
+			this.fail(error);
+			return;
+		}
+	}
+	fail(error) {
+		this.failure = error instanceof Error ? error.message : String(error);
+		console.warn(`Named Values: ${this.failure}`);
+	}
+};
+var atLeastOne = (limit) => Math.max(1, Math.floor(limit) || 1);
+var handlerKey = (target, symbolId, name) => JSON.stringify([
+	target.id,
+	symbolId,
+	name
+]);
+function deliver(event, finished) {
+	return {
+		event,
+		finish: () => finished?.()
+	};
+}
+/** The part at a path such as `items[0].name`. A leading `$` stands for the whole. */
+function valueAt(value, path) {
+	let at = value;
+	for (const [, key, index, quoted] of path.trim().replace(/^\$/, "").matchAll(/([^.[\]]+)|\[(\d+)\]|\["((?:[^"\\]|\\.)*)"\]/g)) {
+		const name = quoted === void 0 ? key ?? index : JSON.parse(`"${quoted}"`);
+		if (typeof at !== "object" || at === null || !Object.prototype.propertyIsEnumerable.call(at, name)) return void 0;
+		at = at[name];
+	}
+	return at;
+}
+// src/event-shape.ts
+/** The `when event` block starts a script. A `LOOP` block has a place for a block above it, so the editor takes that away. */
+var RECEIVER_SHAPE = "kubohiroyanamedvalues_starts_script";
+/** Whether blocks can name the shape from now on. A block that names an unknown one cannot be made. */
+function installReceiverShape(blockly) {
+	const extensions = blockly?.Extensions;
+	if (typeof extensions?.register !== "function") return false;
+	if (!extensions.ALL_ || !("kubohiroyanamedvalues_starts_script" in extensions.ALL_)) extensions.register(RECEIVER_SHAPE, function() {
+		this.setPreviousStatement(false);
+	});
+	return true;
+}
 // src/scopes-port.ts
 /**
 * How the variables of scopes get into the anonymous functions of Named Functions. Such a function runs later, as a
@@ -2248,11 +2834,18 @@ function leaveWithCalls(thread, all) {
 }
 // src/extension.ts
 var blockDefinitions = block_definitions_default.blocks;
+var SECTION_STARTS = /* @__PURE__ */ new Set([
+	"scope",
+	"sendEvent",
+	"addEventHandler",
+	"defineChoices"
+]);
 /** One choice as the block saves it, the same in every language. */
 var choiceKey = (name, value) => `${name}: ${value}`;
 var NamedValuesExtension = class {
 	constructor(scratch) {
 		this.scratch = scratch;
+		this.shapesReceivers = false;
 		const runtime = scratch.vm?.runtime;
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
@@ -2262,6 +2855,14 @@ var NamedValuesExtension = class {
 		this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
 		this.made.registerMenu(SYMBOL_KIND, opcodeOf("symbol"), "SYMBOL");
 		this.made.registerMenu(CONSTANT_KIND, opcodeOf("symbolConstant"), "CONSTANT");
+		this.made.registerMenu(SYMBOL_KIND, opcodeOf("whenEvent"), "EVENT", EVENT_USE);
+		this.made.registerMenu(SYMBOL_KIND, opcodeOf("menu_events"), "events", EVENT_USE);
+		this.events = new Events(runtime, {
+			receiver: opcodeOf("whenEvent"),
+			symbol: (value) => this.made.symbol(value),
+			symbolId: (menuValue) => this.made.symbolId(menuValue),
+			inJapanese: () => this.isJapanese()
+		});
 		const uses = [
 			"scopeVariable",
 			"setScopeVariable",
@@ -2269,12 +2870,16 @@ var NamedValuesExtension = class {
 		].map(opcodeOf);
 		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
 		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
-		scratch.gui?.getBlockly?.().then((blockly) => installScopeBlocks(blockly, {
-			scope: opcodeOf("scope"),
-			uses,
-			reads: opcodeOf("scopeVariable"),
-			reachesFunctions: () => closuresOf(runtime) !== void 0
-		}, () => scopeTexts(this.isJapanese()))).catch(() => void 0);
+		scratch.gui?.getBlockly?.().then((blockly) => {
+			installScopeBlocks(blockly, {
+				scope: opcodeOf("scope"),
+				uses,
+				reads: opcodeOf("scopeVariable"),
+				reachesFunctions: () => closuresOf(runtime) !== void 0
+			}, () => scopeTexts(this.isJapanese()));
+			this.shapesReceivers = installReceiverShape(blockly);
+			if (this.shapesReceivers) this.made.showAgain();
+		}).catch(() => void 0);
 		keepHeld(runtime, {
 			usesValues: () => this.definitions.usesValues(),
 			holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === "native"
@@ -2292,7 +2897,8 @@ var NamedValuesExtension = class {
 			blocks: blockDefinitions.flatMap((block) => [
 				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
 				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
-				...block.opcode === "scope" || block.opcode === "defineChoices" ? ["---"] : [],
+				...block.opcode === "whenEvent" ? ["---", ...this.eventButton()] : [],
+				...SECTION_STARTS.has(block.opcode) ? ["---"] : [],
 				...block.opcode === "scope" ? this.scopeInPalette() : [],
 				...block.opcode === "defineConstant" ? ["---", ...this.namedConstantLabel()] : [],
 				this.toScratchBlock(block)
@@ -2347,6 +2953,37 @@ var NamedValuesExtension = class {
 	changeScopeVariable(args, util) {
 		const { toNumber } = this.scratch.Cast;
 		this.scopes.update(this.text(args.NAME), util, (value) => toNumber(value) + toNumber(args.VALUE));
+	}
+	whenEvent(args, util) {
+		this.events.receive(this.scratch.Cast.toNumber(args.LIMIT), util);
+	}
+	eventData(args, util) {
+		return this.events.read(this.text(args.PATH), util.thread);
+	}
+	keepEvent(args, util) {
+		this.events.keep(this.text(args.NAME), util);
+	}
+	sendEvent(args, util) {
+		return this.events.send(args.EVENT, this.text(args.DATA), util);
+	}
+	sendEventAndWait(args, util) {
+		return this.events.sendAndWait(args.EVENT, this.text(args.DATA), util);
+	}
+	addEventHandler(args, util) {
+		this.events.addHandler(args.EVENT, this.text(args.NAME), this.text(args.FUNCTION), {
+			limit: this.scratch.Cast.toNumber(args.LIMIT),
+			once: args.TIMES === "once"
+		}, util.target);
+	}
+	removeEventHandler(args, util) {
+		this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target);
+	}
+	lastEventError() {
+		return this.events.lastError;
+	}
+	/** For the button in the palette. */
+	makeEvent() {
+		this.made.openMake(SYMBOL_KIND, EVENT_USE);
 	}
 	/** For the button in the palette. */
 	makeSymbol() {
@@ -2415,6 +3052,24 @@ var NamedValuesExtension = class {
 	symbolMenu() {
 		return this.menu(this.made.menu(SYMBOL_KIND));
 	}
+	eventMenu() {
+		return this.menu(this.made.menu(SYMBOL_KIND, EVENT_USE));
+	}
+	eventTimesMenu() {
+		return this.isJapanese() ? [{
+			text: "毎回",
+			value: "always"
+		}, {
+			text: "一度だけ",
+			value: "once"
+		}] : [{
+			text: this.scratch.translate("each time"),
+			value: "always"
+		}, {
+			text: this.scratch.translate("once"),
+			value: "once"
+		}];
+	}
 	/** The editor fills the menu from the scopes around each block. */
 	scopeVariableMenu() {
 		return [{
@@ -2438,6 +3093,14 @@ var NamedValuesExtension = class {
 			text: manage,
 			func: manageFunc
 		}];
+	}
+	eventButton() {
+		const { BUTTON } = this.scratch.BlockType;
+		return BUTTON ? [{
+			blockType: BUTTON,
+			text: this.isJapanese() ? "イベントを作る" : this.scratch.translate("Make an Event"),
+			func: "makeEvent"
+		}] : [];
 	}
 	/** The block needs its first variable, which only XML can give it. */
 	scopeInPalette() {
@@ -2489,8 +3152,13 @@ var NamedValuesExtension = class {
 				branchIconURI: "",
 				hideFromPalette: this.scratch.BlockType.XML !== void 0
 			} : {},
+			...block.opcode === "whenEvent" ? {
+				branchIconURI: "",
+				isTerminal: true,
+				...this.shapesReceivers ? { extensions: [RECEIVER_SHAPE] } : {}
+			} : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "events" || argument.menu === "eventNames" ? this.made.paletteValue("symbol", "event") : argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
 				return [name, {
 					type: this.scratch.ArgumentType[argument.type],
 					...argument.menu === void 0 ? {} : { menu: argument.menu },

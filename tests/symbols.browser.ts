@@ -147,6 +147,25 @@ test('symbols are made in a dialog and chosen by their owner', () => editor(asyn
   await expect.poll(() => call('shown')).toEqual(['⚠ changed（定義なし）', '⚠ changed（定義なし）']);
 }));
 
+test('events reach a block of another sprite, also after loading a project with no other blocks', () => editor(async (page, call) => {
+  const dialog = page.locator('dialog');
+  await call('edit', 'ねこ');
+  await call('press', 'makeEvent');
+  await expect(dialog.getByLabel('イベント')).toBeChecked();
+  await dialog.getByRole('textbox').fill('scored');
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await expect.poll(() => call('eventOffered')).toMatch(/:scored$/);
+  await call('eventScripts', await call('eventOffered'), '得点板');
+  await expect.poll(() => call('receiver', '得点板')).toEqual({shown: 'ねこ：scored', above: false, below: false});
+  await shoot(page, 'receiver');
+  for (const compiled of [false, true]) assert.deepEqual(await call('run', compiled), {value: '123end', name: ''});
+
+  // The event is saved, although it is used by blocks for events only.
+  assert.deepEqual(await call('reload'), [0, 1, 0]);
+  assert.deepEqual(await call('receiver', '得点板'), {shown: 'ねこ：scored', above: false, below: false});
+  for (const compiled of [false, true]) assert.deepEqual(await call('run', compiled), {value: '123end', name: ''});
+}));
+
 test('blocks show short names right after a change of sprite and after loading', () => editor(async (page, call) => {
   const dialog = page.locator('dialog');
   await call('edit', 'ねこ');

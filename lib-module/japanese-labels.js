@@ -20,7 +20,15 @@ export const japaneseLabels = {
     scope: 'スコープ',
     scopeVariable: '[NAME]',
     setScopeVariable: '[NAME] を [VALUE] にする',
-    changeScopeVariable: '[NAME] を [VALUE] ずつ変える'
+    changeScopeVariable: '[NAME] を [VALUE] ずつ変える',
+    whenEvent: 'イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで',
+    eventData: '届いたイベントの [PATH]',
+    keepEvent: '届いたイベントを [NAME] として残す',
+    sendEvent: 'イベント [EVENT] をデータ [DATA] 付きで送る',
+    sendEventAndWait: 'イベント [EVENT] をデータ [DATA] 付きで送って待つ',
+    addEventHandler: 'イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする [TIMES] 同時に [LIMIT] 件まで',
+    removeEventHandler: 'イベント [EVENT] の受け手 [NAME] を外す',
+    lastEventError: '直前のイベントのエラー'
 };
 /** The Japanese default of an argument, by opcode and name. */
 export const japaneseDefaults = {
@@ -29,5 +37,7 @@ export const japaneseDefaults = {
     declareVariable: { VARIABLE: '変数' },
     declareList: { LIST: 'リスト' },
     holdList: { LIST: 'リスト' },
-    isChoice: { VALUE: '北' }
+    isChoice: { VALUE: '北' },
+    addEventHandler: { NAME: '受け手1' },
+    removeEventHandler: { NAME: '受け手1' }
 };

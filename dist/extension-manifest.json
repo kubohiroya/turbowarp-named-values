@@ -3,6 +3,34 @@
   "id": "kubohiroyanamedvalues",
   "blocks": [
     {
+      "opcode": "addEventHandler",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "events"
+        },
+        {
+          "id": "FUNCTION",
+          "type": "STRING"
+        },
+        {
+          "id": "LIMIT",
+          "type": "NUMBER"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "TIMES",
+          "type": "STRING",
+          "menu": "eventTimes"
+        }
+      ]
+    },
+    {
       "opcode": "changeScopeVariable",
       "blockType": "COMMAND",
       "arguments": [
@@ -127,6 +155,16 @@
       ]
     },
     {
+      "opcode": "eventData",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "PATH",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "holdList",
       "blockType": "COMMAND",
       "arguments": [
@@ -167,6 +205,36 @@
       ]
     },
     {
+      "opcode": "keepEvent",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "lastEventError",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "removeEventHandler",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "events"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "scope",
       "blockType": "LOOP",
       "arguments": []
@@ -179,6 +247,36 @@
           "id": "NAME",
           "type": "STRING",
           "menu": "scopeVariables"
+        }
+      ]
+    },
+    {
+      "opcode": "sendEvent",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "DATA",
+          "type": "STRING"
+        },
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "events"
+        }
+      ]
+    },
+    {
+      "opcode": "sendEventAndWait",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "DATA",
+          "type": "STRING"
+        },
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "events"
         }
       ]
     },
@@ -228,6 +326,21 @@
           "type": "STRING"
         }
       ]
+    },
+    {
+      "opcode": "whenEvent",
+      "blockType": "LOOP",
+      "arguments": [
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "eventNames"
+        },
+        {
+          "id": "LIMIT",
+          "type": "NUMBER"
+        }
+      ]
     }
   ],
   "menus": [
@@ -242,6 +355,18 @@
     {
       "id": "constants",
       "acceptReporters": false
+    },
+    {
+      "id": "eventNames",
+      "acceptReporters": false
+    },
+    {
+      "id": "eventTimes",
+      "acceptReporters": false
+    },
+    {
+      "id": "events",
+      "acceptReporters": true
     },
     {
       "id": "scopeVariables",

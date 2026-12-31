@@ -92,6 +92,130 @@
       }
     },
     {
+      "opcode": "whenEvent",
+      "blockType": "LOOP",
+      "text": "when event [EVENT] arrives, up to [LIMIT] at once",
+      "description": "Runs the blocks inside it once for each event of this kind, in the order the events were sent. It works wherever it is placed, without a green flag, in every sprite, clone and the stage. An event that arrives while LIMIT others are handled waits for its turn: nothing is restarted or lost. `stop this script` ends only the event that is handled.",
+      "arguments": {
+        "EVENT": {
+          "type": "STRING",
+          "menu": "eventNames"
+        },
+        "LIMIT": {
+          "type": "NUMBER",
+          "defaultValue": 1
+        }
+      }
+    },
+    {
+      "opcode": "eventData",
+      "blockType": "REPORTER",
+      "text": "[PATH] of the received event",
+      "description": "Returns a part of the data that came with the event that this script handles, such as `score` or `items[0].name`. An empty PATH is all the data. It returns empty text for what is not there. With Structured Data, its blocks read the whole event under the name `@event`.",
+      "arguments": {
+        "PATH": {
+          "type": "STRING",
+          "defaultValue": "score"
+        }
+      }
+    },
+    {
+      "opcode": "keepEvent",
+      "blockType": "COMMAND",
+      "text": "keep the received event as [NAME]",
+      "description": "Stores the event as named data of Structured Data, for use after it was handled or in other scripts. The data is at `$.detail`.",
+      "arguments": {
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "received"
+        }
+      }
+    },
+    {
+      "opcode": "sendEvent",
+      "blockType": "COMMAND",
+      "text": "send event [EVENT] with data [DATA]",
+      "description": "Sends an event to every sprite, clone and the stage. DATA is the name of structured data of this sprite, or empty for an event without data. Receivers get the same data, not a copy as text, and cannot change it. The script goes on at once, unless 256 events already wait for one of the receivers; then it waits until there is a place.",
+      "arguments": {
+        "EVENT": {
+          "type": "STRING",
+          "menu": "events"
+        },
+        "DATA": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
+    },
+    {
+      "opcode": "sendEventAndWait",
+      "blockType": "COMMAND",
+      "text": "send event [EVENT] with data [DATA] and wait",
+      "description": "Sends an event as `send event` does, and waits until all receivers are done with it. When a receiver would in turn wait for this script, the event is not sent, and `last event error` tells so.",
+      "arguments": {
+        "EVENT": {
+          "type": "STRING",
+          "menu": "events"
+        },
+        "DATA": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
+    },
+    {
+      "opcode": "addEventHandler",
+      "blockType": "COMMAND",
+      "text": "make [FUNCTION] receiver [NAME] of event [EVENT] [TIMES], up to [LIMIT] at once",
+      "description": "Adds a function of Named Functions as a receiver while the project runs. It gets the event as its first argument, with the data in `detail`. A receiver of this sprite or clone with the same name for the same event is replaced. It stays until it is removed, the clone is deleted or the project stops.",
+      "arguments": {
+        "EVENT": {
+          "type": "STRING",
+          "menu": "events"
+        },
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "receiver 1"
+        },
+        "FUNCTION": {
+          "type": "STRING",
+          "defaultValue": ""
+        },
+        "TIMES": {
+          "type": "STRING",
+          "menu": "eventTimes",
+          "defaultValue": "always"
+        },
+        "LIMIT": {
+          "type": "NUMBER",
+          "defaultValue": 1
+        }
+      }
+    },
+    {
+      "opcode": "removeEventHandler",
+      "blockType": "COMMAND",
+      "text": "remove receiver [NAME] of event [EVENT]",
+      "description": "Removes a receiver that this sprite or clone added. Events that it has not started on are dropped.",
+      "arguments": {
+        "EVENT": {
+          "type": "STRING",
+          "menu": "events"
+        },
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "receiver 1"
+        }
+      }
+    },
+    {
+      "opcode": "lastEventError",
+      "blockType": "REPORTER",
+      "text": "last event error",
+      "description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.",
+      "arguments": {}
+    },
+    {
       "opcode": "defineChoices",
       "blockType": "COMMAND",
       "text": "define choices [NAME] as [TEXT] split by [SEPARATOR]",
@@ -285,6 +409,18 @@
     "scopeVariables": {
       "acceptReporters": false,
       "items": "scopeVariableMenu"
+    },
+    "events": {
+      "acceptReporters": true,
+      "items": "eventMenu"
+    },
+    "eventNames": {
+      "acceptReporters": false,
+      "items": "eventMenu"
+    },
+    "eventTimes": {
+      "acceptReporters": false,
+      "items": "eventTimesMenu"
     }
   }
 }

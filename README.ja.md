@@ -23,6 +23,7 @@
 - 変数の値をどの選択肢から選ぶかを宣言する
 - スクリプトの一部分だけで使え、ほかから書き換えられない[スコープ変数](#スコープ変数)を使う
 - 名前が同じでも混ざらない[シンボル](#シンボル)を、エディタのダイアログで作る
+- [イベント](#イベント)を、データを付けてほかのスプライトへ送り、届いた順に処理する
 - リストの各項目の形を、[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)（0.20.0以降）のSchemaで宣言する（TurboWarp Plus Editorのリストの表で使う）
 - 配列やオブジェクトを、JSONの文字列にせず、そのままリストや変数に入れる
 - TurboWarp Plus Editorの「プロパティ」パネルで、定数の値を変数と並べて見る
@@ -118,6 +119,34 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.5.1
 
 保存形式、ほかの拡張機能からの使い方、設計の理由は[シンボルと定義の設計・開発資料](docs/ja/symbols.md)にあります。
 
+## イベント
+
+イベントは、データを付けて、ほかのスプライトのスクリプトへ知らせる仕組みです。Scratchのメッセージと違い、続けて送っても1件も失われず、処理の途中でやり直しにもなりません。
+
+```text
+ステージ：
+  緑の旗が押されたとき
+  JSON [{"score":80}] を [info] として読み込む
+  イベント [点が変わった] をデータ [info] 付きで送る
+
+スプライト：
+  イベント [点が変わった] が届くたびに 同時に [1] 件まで
+    (届いたイベントの [score]) と (2) 秒言う
+```
+
+1. パレットの「イベントを作る」を押し、名前を付けます。イベントは、用途が「イベント」の[シンボル](#シンボル)です。
+2. 受け取るスプライトに`イベント [EVENT] が届くたびに`を置き、中に処理を入れます。緑の旗は要りません。
+3. `イベント [EVENT] をデータ [DATA] 付きで送る`で送ります。すべてのスプライト、クローン、ステージの受け手に届きます。
+
+- `[DATA]`には、[構造化データ（Structured Data）](https://github.com/kubohiroya/turbowarp-structured-data)（0.19.0以降）の名前付きデータの名前を入れます。空なら、データのないイベントになります。文字に変換せずに渡すので、大きなデータでも速く届きます。
+- 受け手の中では、構造化データのブロックも`@event`という名前でイベントを読めます。データは`$.detail`にあります。受け手は中身を変えられません。
+- 処理中に次のイベントが届くと、順番を待ちます。`同時に [LIMIT] 件まで`を増やすと、並んで処理します。
+- `送る`は、すぐ次へ進みます。1つの受け手に256件溜まったときだけ、空きを待ちます。`送って待つ`は、すべての受け手の処理が終わるまで待ちます。
+- `イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする`は、実行中に受け手を加えます。[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)の関数か無名関数を差し込みます。関数の最初の引数にイベントが入るので、引数が`event`なら`関数の引数 [event.detail.score]`で読めます。関数の中で`@event`を使うには、0.29.1以降が必要です。
+- 送れなかったときは、`直前のイベントのエラー`に理由が出ます。
+
+くわしくは[イベントの設計・開発資料](docs/ja/events.md)にあります。
+
 ## スコープ変数
 
 `スコープ`ブロックは、その中だけで使える変数を持ちます。1つのスクリプトが処理の途中で使う値に向いています。
@@ -170,6 +199,14 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.5.1
 | `[NAME]` | `[NAME]` |
 | `[NAME] を [VALUE] にする` | `set [NAME] to [VALUE]` |
 | `[NAME] を [VALUE] ずつ変える` | `change [NAME] by [VALUE]` |
+| `イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで` | `when event [EVENT] arrives, up to [LIMIT] at once` |
+| `届いたイベントの [PATH]` | `[PATH] of the received event` |
+| `届いたイベントを [NAME] として残す` | `keep the received event as [NAME]` |
+| `イベント [EVENT] をデータ [DATA] 付きで送る` | `send event [EVENT] with data [DATA]` |
+| `イベント [EVENT] をデータ [DATA] 付きで送って待つ` | `send event [EVENT] with data [DATA] and wait` |
+| `イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする [TIMES] 同時に [LIMIT] 件まで` | `make [FUNCTION] receiver [NAME] of event [EVENT] [TIMES], up to [LIMIT] at once` |
+| `イベント [EVENT] の受け手 [NAME] を外す` | `remove receiver [NAME] of event [EVENT]` |
+| `直前のイベントのエラー` | `last event error` |
 
 ## 開発
 
