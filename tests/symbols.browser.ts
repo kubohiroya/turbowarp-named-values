@@ -194,3 +194,40 @@ test('sprites that are duplicated, added from a file or cloned keep symbols apar
   await page.waitForTimeout(200);
   assert.deepEqual(await call('definitions'), before);
 }));
+
+test('constants are made in a dialog with their value, and follow a change', () => editor(async (page, call) => {
+  const dialog = page.locator('dialog');
+  await call('edit', '得点板');
+  await call('press', 'makeConstant');
+  await dialog.getByLabel('名前').fill('最大人数');
+  await dialog.getByLabel('値').fill('5');
+  await shoot(page, 'constant');
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  const id = (await call<Definitions>('definitions'))[2]![1][0]!.id;
+  await call('edit', 'ねこ');
+  await call('constantScript', `${id}:最大人数`);
+  assert.equal(await call('constantShown'), '得点板：最大人数');
+  for (const compiled of [false, true]) await expect.poll(async () => (await call<{value: unknown}>('run', compiled)).value).toBe('5');
+  await call('press', 'manageConstants');
+  await expect(dialog.getByRole('listitem')).toContainText('値：5');
+  await expect(dialog.getByRole('listitem')).toContainText('1個のブロックで使用');
+  await dialog.getByRole('button', {name: '名前と値を変える'}).click();
+  await dialog.getByLabel('名前').fill('定員');
+  await dialog.getByLabel('値').fill('8');
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+  await expect.poll(() => call('constantShown')).toBe('得点板：定員');
+  for (const compiled of [false, true]) assert.equal((await call<{value: unknown}>('run', compiled)).value, '8');
+  await call('reload');
+  for (const compiled of [false, true]) assert.equal((await call<{value: unknown}>('run', compiled)).value, '8');
+
+  // A lost one is asked for its value.
+  await call('remove', '得点板');
+  await call('press', 'manageConstants');
+  await dialog.getByRole('button', {name: 'ステージに定義する'}).click();
+  await expect(dialog.getByLabel('名前')).toHaveValue('定員');
+  await dialog.getByLabel('値').fill('9');
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+  for (const compiled of [false, true]) await expect.poll(async () => (await call<{value: unknown}>('run', compiled)).value).toBe('9');
+}));

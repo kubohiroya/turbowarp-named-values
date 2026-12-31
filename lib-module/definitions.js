@@ -19,7 +19,9 @@ function typedText(placed) {
     return placed?.block.opcode === 'text' ? String(placed.block.fields.TEXT?.value ?? '') : undefined;
 }
 /** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
-export function readDefinitions(runtime, opcodeOf) {
+export function readDefinitions(runtime, opcodeOf, 
+/** The value of a constant made in the editor, by what the menu of its block has. */
+constantOf = () => undefined) {
     // Scripts read constants while they run, so the blocks are looked through once for each change of the project.
     let index;
     for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'RUNTIME_DISPOSED']) {
@@ -83,6 +85,8 @@ export function readDefinitions(runtime, opcodeOf) {
         if (placed && functions && placed.block.opcode === functions.opcode) {
             return functions.functionValue(placed.targetId, String(placed.block.fields.FUNCTION?.value ?? ''));
         }
+        if (placed?.block.opcode === opcodeOf('symbolConstant'))
+            return constantOf(placed.block.fields.CONSTANT?.value);
         return placed?.block.opcode === opcodeOf('constant')
             ? constantValue(String(placed.block.fields.NAME?.value ?? ''), within)
             : typedText(placed);

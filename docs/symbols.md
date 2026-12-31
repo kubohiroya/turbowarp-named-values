@@ -31,13 +31,41 @@ A symbol is one kind of definition. A definition has five parts:
 |---|---|---|
 | Symbol | None | Implemented |
 | Event | None. It is a symbol whose use is "event" | Only the use is implemented. The blocks that send and receive are planned |
-| Constant, choices | A value that does not change | Made with definition blocks today. Making them in a dialog is planned |
+| Constant | A value that does not change (text) | Implemented |
+| Choices | A row of values | Made with definition blocks today. Making them in a dialog is planned |
 | Variable | A value that changes | Still the variables of Scratch. Choosing across sprites is planned |
 | Function | Blocks | Still the definitions of Named Functions |
 
 A variable or function is not "a symbol that holds a value or blocks". All of them are definitions, and only the content differs. The dialogs, the check for a repeated name, the menu by owner, renaming and what happens on duplication do not depend on the kind, so they are shared parts.
 
+### Which constant to use (policy)
+
+There are two ways to make a constant. **A constant made in the editor, which is referred to by id like a symbol, is the standard one.** Use a named constant only for what the other cannot hold.
+
+| | Constant | Named constant |
+|---|---|---|
+| Made with | The **Make a Constant** dialog | The `define named constant [NAME] as [VALUE]` block |
+| Referred to by | Unique id. A rename breaks nothing | Name. After a rename it must be chosen again |
+| The same name twice | Two constants, if their owners differ | Only the first one found is used |
+| Scope | All sprites, or this sprite only | Always the whole project |
+| Values | Text | Text, another constant, or a function of Named Functions |
+
+| For | Use |
+|---|---|
+| A fixed value, such as a number or text | Constant |
+| A mark that is only told apart, with no meaningful value | Symbol |
+| A function, or something that takes over the value of another constant | Named constant |
+
+Rules for authors:
+
+- Use constants wherever they can do the job in new projects, samples, lessons and documents.
+- New blocks and extensions take a constant or have a menu of symbols, not a typed name. Do not make anything that works with named constants only.
+- The palette has constants first and named constants last, under a line that tells when to use them.
+- Named constants are not removed. Existing projects keep working, and nothing is converted by itself.
+
 ## 2. Behavior (implemented)
+
+This section describes symbols. Constants follow the same rules, except for [these](#only-for-constants).
 
 ### Making, changing and deleting
 
@@ -77,13 +105,21 @@ The one-level menu and the text on a block are the ordinary dropdown of the edit
 - Clones use the same symbols as their sprite.
 - No block makes a symbol while the project runs. Use a UUID for a unique value of the moment.
 
+### Only for constants
+
+- A new constant also gets a value. It has no use. **Manage Constants** changes the name and the value, for every block that uses it.
+- `constant [CONSTANT]` returns the value itself, or empty text without a definition.
+- It also works in `[TEXT]` and `[SEPARATOR]` of choices, in the schema of a list and in `[VALUE]` of a named constant.
+- **Define on the stage** asks for the value of a constant that is not defined. For the same reason, a sprite from another project does not bring back constants that it lacks. They show `⚠`.
+- Symbols and constants are different kinds, so one owner can have both under one name.
+
 ### When sprites and blocks move
 
 | Action | For this sprite only | For all sprites |
 |---|---|---|
 | Duplicate a sprite | The duplicate gets one with a new id, and only its blocks are changed to it | The original is shared |
 | Add the same sprite file twice | The later one gets a new id | The one that is there is shared, and the later definition is dropped |
-| Move blocks to another sprite | They use its symbol with the same name and use. If there is none, it is made | No change |
+| Move blocks to another sprite | They use its own one with the same name and use (for constants, also the same value). If there is none, it is made | No change |
 | Add a sprite from another project | Comes with the sprite | What the sprite defines comes with it. What was defined elsewhere is made on the stage under the same id |
 | Delete the owner | Goes with it | Blocks that use it show `⚠`. **Define on the stage** in **Manage Symbols** brings it back under the same id |
 
@@ -98,12 +134,14 @@ Definitions are in the `extensionStorage` of their owner, global ones too, not o
   "kubohiroyanamedvalues": {
     "version": 1,
     "definitions": [
-      {"id": "6f0c…", "kind": "symbol", "name": "scoreChanged", "scope": "global", "use": "event"}
+      {"id": "6f0c…", "kind": "symbol", "name": "scoreChanged", "scope": "global", "use": "event"},
+      {"id": "c4a1…", "kind": "constant", "name": "maxPlayers", "scope": "global", "use": "general", "value": "5"}
     ]
   }
 }
 ```
 
+- Only kinds with a value have `value`.
 - Items that cannot be read and unknown keys are kept.
 - The menu of a block saves `<unique id>:<name>`. Only the id has a meaning. The name is there to tell what it was when the definition is gone.
 
@@ -127,6 +165,8 @@ const port = runtime[Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1')
 | `onChange(listener)` | Calls back when definitions change. Returns a function that stops it |
 
 `resolve` returns `{id, kind, name, scope, use, ownerId, ownerName}`. `ownerName` is `undefined` for the stage.
+
+The port is for symbols only. To take a constant, have an input and let people put `constant [CONSTANT]` in it.
 
 After `registerMenu`, the menu by owner, the count of uses, renaming, the changes on duplication and the mark for a missing definition also work for that block.
 
@@ -185,12 +225,15 @@ Rules:
 | `src/definition-menu.ts` | Items by owner, and in one level | Yes |
 | `src/cascading-menu.ts` | The menu by owner on screen | Yes |
 | `src/icons.ts` | The icons of uses and scopes | Yes |
-| `src/definition-dialogs.ts` | The dialogs that make and manage | Yes (its texts are `SymbolTexts`) |
+| `src/definition-dialogs.ts` | The dialogs that make and manage | Yes |
+| `src/definition-texts.ts` | The texts of each kind | No |
 | `src/symbols.ts` | The kind, the uses and the value of symbols | No |
-| `src/symbol-tools.ts` | Joins the parts, and decides when to repair and to draw again | No |
+| `src/constants.ts` | The kind of constants | No |
+| `src/definition-tools.ts` | Joins the parts, and decides when to repair and to draw again. Has the list of kinds, `KINDS` | Yes, except `KINDS` |
+| `src/definitions.ts` | Reads the definition blocks: named constants, choices and the rest | – |
 | `src/definitions-port.ts` | The port for other extensions | No |
 
-To add a kind, choose its `kind` name, register its menus with `registerField`, and write its counterpart of `symbol-tools.ts`. `Definition` has no field for content yet. A kind with content, such as a constant, needs that field and an input in the dialog.
+To add a kind, choose its `kind` name and texts, add it to `KINDS` in `definition-tools.ts`, and register the menus of its blocks with `registerMenu`. If its content is one text, `hasValue: true` is enough for saving it and for the dialog. Other content needs a field in `Definition` and an input in the dialog.
 
 How it works with the editor:
 
@@ -208,7 +251,7 @@ pnpm exec vitest run tests/definition-store.test.ts  # the rules
 pnpm run build && pnpm run test:browser               # the real VM and ScratchBlocks
 ```
 
-`tests/symbols.browser.ts` covers making, the menu by owner, renaming, saving and loading, duplicating, adding from a file, moving blocks and deleting a sprite.
+`tests/symbols.browser.ts` covers making symbols and constants, the menu by owner, renaming, saving and loading, duplicating, adding from a file, moving blocks and deleting a sprite.
 
 ## 6. Why it is designed this way
 
@@ -218,6 +261,7 @@ pnpm run build && pnpm run test:browser               # the real VM and ScratchB
 | Referred to by id | Renaming breaks nothing, and equal names do not mix | By name: events could still collide by accident |
 | Names unique per owner | They are shown with their owner. No other sprite can take a name away | Unique in the project: adding a sprite would cause conflicts |
 | Global ones have an owner too | They can be found when there are many, and go along when the sprite is exported | All on the stage: nobody can tell what belongs where |
+| Named constants stay | Nothing else can hold a function, and existing projects use them | Removing them: some uses would have no replacement |
 | The scope is fixed | Narrowing it would break references in other sprites | |
 | The value is text | Ordinary variables, lists and `=` work with it, and it can be saved | The `Symbol` of JavaScript: cannot be saved |
 | No name in the value | It stays equal across a rename | |
@@ -236,9 +280,9 @@ pnpm run build && pnpm run test:browser               # the real VM and ScratchB
 - With anonymous functions, receivers can be added and removed while the project runs.
 - Events go from the stage to many sprites and clones. There is no way to send to one chosen target.
 
-### Constants and choices
+### Choices
 
-To be made with the same dialog and scopes as symbols. Today's definition blocks will still be read.
+To be made with the same dialog and scopes as symbols and constants. Today's definition blocks will still be read.
 
 ### Variables
 
@@ -247,4 +291,5 @@ An idea: variables that a sprite makes public can be chosen from the same menu b
 ### To be decided
 
 - **How to save symbols that only blocks of other extensions use** (the warning in section 3). The options are that the using extension keeps a copy too, or that the VM saves under another condition.
+- **Open definition** in the Properties panel of TurboWarp Plus Editor. A constant has no block (its `blockId` is empty text), so `turbowarp-plus-editor-sprite-panes` needs a change to open the dialog instead.
 - What to do when pasted blocks, such as from the backpack, have a symbol that the project does not. Today they show `⚠`, and **Define on the stage** is chosen by hand.

@@ -52,6 +52,14 @@ const project = {
         <block type="data_setvariableto"><field name="VARIABLE" id="name">name</field><value name="VALUE"><block type="${ID}_symbolName">
         <value name="VALUE">${symbol('second')}</value></block></value></block></next></block></next></block></xml>`), workspace);
     },
+    /** A script that puts a constant into a variable. */
+    constantScript: (value: string) => {
+      const blockly = (globalThis as any).Blockly;
+      blockly.Xml.domToWorkspace(blockly.Xml.textToDom(`<xml><block type="event_whenflagclicked" x="40" y="40"><next>
+        <block type="data_setvariableto"><field name="VARIABLE" id="value">value</field><value name="VALUE">
+        <block type="${ID}_symbolConstant" id="read"><field name="CONSTANT">${value}</field></block></value></block></next></block></xml>`), workspace);
+    },
+    constantShown: () => workspace.getBlockById('read').getField('CONSTANT').getText(),
     run: (compiled: boolean) => {
       vm.setCompilerOptions({enabled: compiled});
       vm.runtime.greenFlag();

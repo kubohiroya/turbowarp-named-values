@@ -13,6 +13,8 @@ export interface Definition {
     readonly scope: DefinitionScope;
     /** What it is for, when a kind has several uses. */
     readonly use: string;
+    /** Only for a kind that has one. */
+    readonly value?: string;
 }
 export interface OwnedDefinition extends Definition {
     readonly ownerId: string;
@@ -68,6 +70,7 @@ export interface NewDefinition {
     name: string;
     scope: DefinitionScope;
     use: string;
+    value?: string;
 }
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export declare const menuValue: ({ id, name }: Pick<Definition, "id" | "name">) => string;
@@ -81,6 +84,8 @@ export declare class DefinitionStore {
     private readonly storageKey;
     /** The use of a definition that is made again when no block tells it. */
     private readonly defaultUse;
+    /** Kinds with a value. One that is missing cannot be made again without asking for its value. */
+    private readonly valueKinds;
     private readonly newId;
     private readonly fields;
     private readonly listeners;
@@ -92,7 +97,9 @@ export declare class DefinitionStore {
     /** Where a target keeps them. The VM saves only what is under the id of an extension that the project uses. */
     storageKey: string, 
     /** The use of a definition that is made again when no block tells it. */
-    defaultUse: string, newId?: () => string);
+    defaultUse: string, 
+    /** Kinds with a value. One that is missing cannot be made again without asking for its value. */
+    valueKinds?: ReadonlySet<string>, newId?: () => string);
     /** Tells the store which menus hold definitions, so that it can count, rename and repair what they refer to. */
     registerField(field: DefinitionField): void;
     fieldFor(opcode: string, field: string): DefinitionField | undefined;
@@ -105,9 +112,12 @@ export declare class DefinitionStore {
     visibleTo(targetId: string, kind: string, use?: string): OwnedDefinition[];
     /** A name is unique among the definitions of one kind in one sprite or the stage. */
     nameProblem(ownerId: string, kind: string, name: string, exceptId?: string): NameProblem | undefined;
-    create(ownerId: string, { kind, name, scope, use }: NewDefinition): OwnedDefinition;
+    create(ownerId: string, { kind, name, scope, use, value }: NewDefinition): OwnedDefinition;
     /** The id stays, so blocks and values that were kept still mean the same definition. */
-    rename(id: string, name: string): void;
+    update(id: string, { name, value }: {
+        name: string;
+        value?: string | undefined;
+    }): void;
     /** Blocks that refer to it stay, and do so without a definition. */
     remove(id: string): void;
     /** What blocks refer to without a definition, such as after its sprite was deleted. */
@@ -115,7 +125,11 @@ export declare class DefinitionStore {
     /** What blocks show for each definition that they refer to: its name and its owner's, or nothing when missing. */
     shownNames(): Map<string, string>;
     /** Defines a missing one again, on the stage, under the id that the blocks have. */
-    restore(id: string): OwnedDefinition;
+    restore(id: string, details?: {
+        name?: string;
+        value?: string | undefined;
+    }): OwnedDefinition;
+    stageId(): string | undefined;
     /** The values that menus have for one id: the name in them can differ while it is missing. */
     savedValues({ places }: DefinitionUse): string[];
     /** The blocks that refer to a definition. */
@@ -127,7 +141,8 @@ export declare class DefinitionStore {
      *   A sprite whose blocks refer to a definition only for another sprite gets one of its own.
      * - The same sprite file can be added twice. The later sprite gets new ids for the definitions only for it. Of a
      *   global one there is only one, so the later sprite uses that of the earlier, as a duplicate does.
-     * - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage.
+     * - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage,
+     *   except those with a value, which nobody here knows.
      * - Blocks that were kept elsewhere can have an old name.
      *
      * Returns whether blocks were changed.

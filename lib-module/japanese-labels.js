@@ -3,12 +3,13 @@
  * replaces every registered message: extensions bundled into one share that function, and would erase each other's.
  */
 export const japaneseLabels = {
-    defineConstant: '定数 [NAME] = [VALUE]',
+    defineConstant: '名前付き定数 [NAME] = [VALUE]',
     defineChoices: '選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る',
     declareVariable: '[VARIABLE] の値は [CHOICES] から選ぶ',
     declareList: '[LIST] の各項目は Schema [SCHEMA] に従う',
     holdList: '[LIST] の項目を [STORAGE] 持つ',
-    constant: '定数 [NAME]',
+    constant: '名前付き定数 [NAME]',
+    symbolConstant: '定数 [CONSTANT]',
     choice: '[CHOICE]',
     isChoice: '[VALUE] は [CHOICES] のどれか',
     choiceAt: '[CHOICES] の [INDEX] 番目',

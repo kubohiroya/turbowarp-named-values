@@ -16,7 +16,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 
 ## What it does
 
-- Define a constant once and use it anywhere in the project.
+- Define a [constant](#constants) once, in a dialog of the editor, and use it anywhere in the project.
 - Define a set of choices by splitting text, or a constant, at a separator.
 - Pick one choice from a menu, so scripts need no typed copies of the value.
 - Check whether a value is one of the choices, count them, or take one by position.
@@ -62,11 +62,11 @@ if <(heading) is one of [direction]?> then
 
 | Case | Behavior |
 |---|---|
-| Where a definition is placed | Anywhere, attached to a script or not. It is read, not run, and holds for the whole project. |
-| Values of a definition | Typed text, a `constant` block, or the `function [FUNCTION]` block of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) 0.17.0 or later. A constant that holds a function can be plugged into the blocks that call one. A definition with any other reporter, or constants that refer to each other in a circle, has no value. |
-| The same name defined twice | One is used: the first found, looking at the stage and then the sprites. |
+| Where a definition block is placed | Anywhere, attached to a script or not. It is read, not run, and holds for the whole project. |
+| Values of a definition | Typed text, a `constant` or `named constant` block, or the `function [FUNCTION]` block of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) 0.17.0 or later. A named constant that holds a function can be plugged into the blocks that call one. A definition with any other reporter, or named constants that refer to each other in a circle, has no value. |
+| Two definition blocks with the same name | One is used: the first found, looking at the stage and then the sprites. |
 | A constant, set or choice that no longer exists | Reporters return empty text, the count is 0, and the check is false. |
-| Renaming a definition | Blocks that chose the old name keep it. Choose the new name in their menus. |
+| Renaming a definition block | Blocks that chose the old name keep it. Choose the new name in their menus. |
 | A choice picked from the menu | Saved by its name and value. When that value is edited out of the set, the block returns empty text. |
 | A declared variable | The declaration records the choices. It does not stop scripts from setting another value; use `is one of` to check. |
 | A declared list | The declaration records the schema of one item, for the list table of TurboWarp Plus Editor. It does not stop scripts from adding other items. Without Named Functions the schema is not read. If a list is declared twice, the first declaration in the same sprite counts. |
@@ -95,6 +95,15 @@ add (value of JSON [{"name":"A","score":10}]) to [players]
 - The block that chooses does not change the items that are already in the list.
 - Where this extension is missing, blocks use the text `[object Object]` for a value.
 
+## Constants
+
+1. Press **Make a Constant** in the palette and enter its name, value and scope.
+2. Choose it in the menu of `constant [CONSTANT]`. **Manage Constants** changes the name and the value, for every block that uses it.
+
+There are also **named constants**, which a block defines. Use them only for what the others cannot hold, such as a function or another constant. They are referred to by name, so a rename means choosing again, and of two with the same name only one is used. Existing projects keep working.
+
+[Which constant to use](docs/symbols.md#which-constant-to-use-policy) has the details.
+
 ## Symbols
 
 A symbol is a value that stands only for itself, to mark a kind of event or a state. Unlike text, two symbols that were made separately are never equal, also with the same name.
@@ -104,7 +113,7 @@ A symbol is a value that stands only for itself, to mark a kind of event or a st
 
 - After a rename, the blocks and kept values still work. Rename and delete under **Manage Symbols**.
 - Duplicating a sprite makes new symbols for those of this sprite only. Those for all sprites are shared.
-- Symbols are saved only while the project has at least one block of this extension.
+- Symbols and constants are saved only while the project has at least one block of this extension.
 
 The saved format, the use from other extensions and the reasons for the design are in [Symbols and definitions](docs/symbols.md).
 
@@ -114,16 +123,35 @@ This section is generated from [`src/block-definitions.json`](src/block-definiti
 
 <!-- BEGIN GENERATED BLOCKS -->
 
-### `define constant [NAME] as [VALUE]`
+### `constant [CONSTANT]`
 
-Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.
+Returns the value of a constant made in the editor, or empty text when it is not defined. It keeps its constant after a rename, and constants with the same name in different sprites do not mix.
 
 | Property | Value |
 |---|---|
-| Type | Command |
-| Opcode | `defineConstant` |
-| `NAME` | String, default: `max players` |
-| `VALUE` | String, default: `5` |
+| Type | Reporter |
+| Opcode | `symbolConstant` |
+| `CONSTANT` | String, menu |
+
+### `symbol [SYMBOL]`
+
+Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `symbol` |
+| `SYMBOL` | String, menu |
+
+### `name of symbol [VALUE]`
+
+Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `symbolName` |
+| `VALUE` | String, default: empty text |
 
 ### `define choices [NAME] as [TEXT] split by [SEPARATOR]`
 
@@ -169,16 +197,6 @@ Says how a list holds objects and arrays. Put the list's own block in LIST. As `
 | Opcode | `holdList` |
 | `LIST` | String, default: `list` |
 | `STORAGE` | String, menu |
-
-### `constant [NAME]`
-
-Returns the value of a constant, or empty text when it has no definition.
-
-| Property | Value |
-|---|---|
-| Type | Reporter |
-| Opcode | `constant` |
-| `NAME` | String, menu |
 
 ### `[CHOICE]`
 
@@ -232,25 +250,26 @@ Returns the object, array or other value that JSON text stands for, to put it in
 | Opcode | `jsonValue` |
 | `TEXT` | String, default: `{"name":"A","score":10}` |
 
-### `symbol [SYMBOL]`
+### `define named constant [NAME] as [VALUE]`
 
-Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.
+Gives one value a name. Use it only for what a constant made in the editor cannot hold: the `function` block of Named Functions, or another constant. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `defineConstant` |
+| `NAME` | String, default: `max players` |
+| `VALUE` | String, default: `5` |
+
+### `named constant [NAME]`
+
+Returns the value of a named constant, or empty text when it has no definition.
 
 | Property | Value |
 |---|---|
 | Type | Reporter |
-| Opcode | `symbol` |
-| `SYMBOL` | String, menu |
-
-### `name of symbol [VALUE]`
-
-Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.
-
-| Property | Value |
-|---|---|
-| Type | Reporter |
-| Opcode | `symbolName` |
-| `VALUE` | String, default: empty text |
+| Opcode | `constant` |
+| `NAME` | String, menu |
 
 <!-- END GENERATED BLOCKS -->
 

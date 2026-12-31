@@ -8,7 +8,7 @@ type MenuItem = {
 export declare class NamedValuesExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly definitions;
-    private readonly symbols;
+    private readonly made;
     constructor(scratch: ScratchApi);
     getInfo(): Record<string, unknown>;
     defineConstant(): void;
@@ -16,6 +16,7 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     declareVariable(): void;
     declareList(): void;
     holdList(): void;
+    symbolConstant(args: Args): string;
     constant(args: Args): string;
     choice(args: Args): string;
     isChoice(args: Args): boolean;
@@ -28,6 +29,10 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     makeSymbol(): void;
     /** For the button in the palette. */
     manageSymbols(): void;
+    /** For the button in the palette. */
+    makeConstant(): void;
+    /** For the button in the palette. */
+    manageConstants(): void;
     /** TurboWarp Plus Editor lists these in its Properties panel. */
     getInspectorConstants(): InspectorConstant[];
     /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
@@ -39,7 +44,10 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     choiceSetMenu(): MenuItem[];
     choiceMenu(): MenuItem[];
     symbolMenu(): MenuItem[];
-    private symbolButtons;
+    symbolConstantMenu(): MenuItem[];
+    private buttons;
+    /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
+    private namedConstantLabel;
     private choiceItems;
     private choicesOf;
     /** A menu must have an item, so one without definitions says so. */

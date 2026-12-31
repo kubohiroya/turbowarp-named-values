@@ -1,9 +1,11 @@
-/** The texts of the dialogs and menus of symbols. */
-export interface SymbolTexts {
+/** The texts of the dialogs and menus of one kind of definition. */
+export interface DefinitionTexts {
     make: string;
     manage: string;
     makeTitle(where: string): string;
     name: string;
+    value: string;
+    valueIs(value: string): string;
     use: string;
     general: string;
     event: string;
@@ -23,8 +25,8 @@ export interface SymbolTexts {
     within(owner: string, name: string): string;
     none: string;
     uses(count: number): string;
-    rename: string;
-    renameTitle(name: string): string;
+    change: string;
+    changeTitle(name: string): string;
     remove: string;
     removeTitle(name: string): string;
     removeInUse(count: number): string;
@@ -34,4 +36,5 @@ export interface SymbolTexts {
     missingNote: string;
     restore: string;
 }
-export declare const symbolTexts: (inJapanese: boolean) => SymbolTexts;
+export declare const symbolTexts: (inJapanese: boolean) => DefinitionTexts;
+export declare const constantTexts: (inJapanese: boolean) => DefinitionTexts;

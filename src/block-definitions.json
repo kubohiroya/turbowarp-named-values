@@ -2,18 +2,38 @@
   "extensionName": "Named Values",
   "blocks": [
     {
-      "opcode": "defineConstant",
-      "blockType": "COMMAND",
-      "text": "define constant [NAME] as [VALUE]",
-      "description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.",
+      "opcode": "symbolConstant",
+      "blockType": "REPORTER",
+      "text": "constant [CONSTANT]",
+      "description": "Returns the value of a constant made in the editor, or empty text when it is not defined. It keeps its constant after a rename, and constants with the same name in different sprites do not mix.",
       "arguments": {
-        "NAME": {
+        "CONSTANT": {
           "type": "STRING",
-          "defaultValue": "max players"
-        },
+          "menu": "symbolConstants"
+        }
+      }
+    },
+    {
+      "opcode": "symbol",
+      "blockType": "REPORTER",
+      "text": "symbol [SYMBOL]",
+      "description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
+      "arguments": {
+        "SYMBOL": {
+          "type": "STRING",
+          "menu": "symbols"
+        }
+      }
+    },
+    {
+      "opcode": "symbolName",
+      "blockType": "REPORTER",
+      "text": "name of symbol [VALUE]",
+      "description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
+      "arguments": {
         "VALUE": {
           "type": "STRING",
-          "defaultValue": "5"
+          "defaultValue": ""
         }
       }
     },
@@ -87,18 +107,6 @@
       }
     },
     {
-      "opcode": "constant",
-      "blockType": "REPORTER",
-      "text": "constant [NAME]",
-      "description": "Returns the value of a constant, or empty text when it has no definition.",
-      "arguments": {
-        "NAME": {
-          "type": "STRING",
-          "menu": "constants"
-        }
-      }
-    },
-    {
       "opcode": "choice",
       "blockType": "REPORTER",
       "text": "[CHOICE]",
@@ -167,26 +175,30 @@
       }
     },
     {
-      "opcode": "symbol",
-      "blockType": "REPORTER",
-      "text": "symbol [SYMBOL]",
-      "description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
+      "opcode": "defineConstant",
+      "blockType": "COMMAND",
+      "text": "define named constant [NAME] as [VALUE]",
+      "description": "Gives one value a name. Use it only for what a constant made in the editor cannot hold: the `function` block of Named Functions, or another constant. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text.",
       "arguments": {
-        "SYMBOL": {
+        "NAME": {
           "type": "STRING",
-          "menu": "symbols"
+          "defaultValue": "max players"
+        },
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "5"
         }
       }
     },
     {
-      "opcode": "symbolName",
+      "opcode": "constant",
       "blockType": "REPORTER",
-      "text": "name of symbol [VALUE]",
-      "description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
+      "text": "named constant [NAME]",
+      "description": "Returns the value of a named constant, or empty text when it has no definition.",
       "arguments": {
-        "VALUE": {
+        "NAME": {
           "type": "STRING",
-          "defaultValue": ""
+          "menu": "constants"
         }
       }
     }
@@ -211,6 +223,10 @@
     "symbols": {
       "acceptReporters": false,
       "items": "symbolMenu"
+    },
+    "symbolConstants": {
+      "acceptReporters": false,
+      "items": "symbolConstantMenu"
     }
   }
 }

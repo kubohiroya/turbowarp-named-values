@@ -1,13 +1,16 @@
 import type {DefinitionScope, DefinitionStore, DefinitionUse, OwnedDefinition} from './definition-store.js';
+import {GENERAL_USE} from './symbols.js';
 import {drawIcon, type IconName} from './icons.js';
-import type {SymbolTexts} from './symbol-texts.js';
+import type {DefinitionTexts} from './definition-texts.js';
 
 export interface Choice {value: string; label: string; icon: IconName}
 export interface DialogOptions {
   store: DefinitionStore;
   kind: string;
-  texts: SymbolTexts;
-  /** The uses to choose from, and their labels. The first is chosen at the start. */
+  texts: DefinitionTexts;
+  /** Whether this kind has a value. */
+  hasValue: boolean;
+  /** The uses to choose from. The first is chosen at the start. Empty for a kind that has one use only. */
   uses: readonly Choice[];
   /** The sprite or stage that is edited. */
   owner: {id: string; isStage: boolean; name: string};
@@ -87,13 +90,13 @@ export function openMakeDialog(options: DialogOptions, onMade: (definition: Owne
     scopeChoice('global', texts), scopeChoice('sprite', texts)
   ]);
   const extra = [
-    use.element,
+    ...(uses.length ? [use.element] : []),
     ...(owner.isStage ? [note(document, texts.stageScope)] : [scope.element, note(document, texts.scopeFixed)]),
     note(document, texts.savedOnlyInUse)
   ];
-  nameForm(dialog, options, texts.makeTitle(owner.isStage ? texts.stage : owner.name), '', undefined, extra, (name) => {
+  nameForm(dialog, options, texts.makeTitle(owner.isStage ? texts.stage : owner.name), {name: '', value: ''}, undefined, extra, (entered) => {
     const made = store.create(owner.id, {
-      kind, name, use: use.value(), scope: owner.isStage ? 'global' : scope.value() as DefinitionScope
+      kind, ...entered, use: uses.length ? use.value() : GENERAL_USE, scope: owner.isStage ? 'global' : scope.value() as DefinitionScope
     });
     dialog.close();
     onMade(made);
@@ -101,7 +104,7 @@ export function openMakeDialog(options: DialogOptions, onMade: (definition: Owne
 }
 
 export function openManageDialog(options: DialogOptions): void {
-  const {store, kind, texts, uses, document} = options;
+  const {store, kind, texts, uses, hasValue, document} = options;
   const dialog = new Dialog(document);
   const button = (text: string, onclick: () => void) => make(document, 'button', {type: 'button', onclick}, text);
   const row = (name: string, detail: Child[], ...buttons: HTMLElement[]) =>
@@ -110,14 +113,15 @@ export function openManageDialog(options: DialogOptions): void {
   const showList = () => {
     const groups = new Map<string, {title: string; rows: HTMLElement[]}>();
     for (const definition of store.all().filter((item) => item.kind === kind)) {
-      const {id, name, ownerId, ownerName, scope, use} = definition;
+      const {id, name, ownerId, ownerName, scope, use, value: content} = definition;
       const group = groups.get(ownerId) ?? {title: ownerName ?? texts.stage, rows: []};
       groups.set(ownerId, group);
       group.rows.push(row(name, [
-        marked(document, uses.find(({value}) => value === use) ?? {label: use, icon: 'general'}),
+        ...(hasValue ? [make(document, 'span', {}, texts.valueIs(content ?? ''))] : []),
+        ...(uses.length ? [marked(document, uses.find(({value}) => value === use) ?? {label: use, icon: 'general'})] : []),
         marked(document, {...scopeChoice(scope, texts), label: texts.scopeOf(scopeChoice(scope, texts).label)}),
         make(document, 'span', {}, texts.uses(store.placesOf(id).length))
-      ], button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+      ], button(texts.change, () => showChange(definition)), button(texts.remove, () => showRemove(definition))));
     }
     const sections: Child[] = [...groups.values()].flatMap(({title, rows}) =>
       [make(document, 'h3', {}, title), make(document, 'ul', {}, ...rows)]);
@@ -125,20 +129,27 @@ export function openManageDialog(options: DialogOptions): void {
     if (missing.length) {
       sections.push(make(document, 'h3', {}, texts.missingGroup), note(document, texts.missingNote),
         make(document, 'ul', {}, ...missing.map((lost: DefinitionUse) => row(lost.name, [texts.uses(lost.places.length)],
-          button(texts.restore, () => {
-            store.restore(lost.id);
-            showList();
-          })))));
+          button(texts.restore, () => showRestore(lost))))));
     }
     const close = button(texts.close, () => dialog.close());
     close.autofocus = true;
     dialog.show(texts.manage, ...(sections.length ? sections : [make(document, 'p', {}, texts.none)]), make(document, 'menu', {}, close));
   };
-  const showRename = ({id, name, ownerId}: OwnedDefinition) =>
-    nameForm(dialog, {...options, owner: {...options.owner, id: ownerId}}, texts.renameTitle(name), name, id, [], (next) => {
-      store.rename(id, next);
+  const showChange = ({id, name, value = '', ownerId}: OwnedDefinition) =>
+    nameForm(dialog, {...options, owner: {...options.owner, id: ownerId}}, texts.changeTitle(name), {name, value}, id, [], (entered) => {
+      store.update(id, entered);
       showList();
     }, showList);
+  /** Nobody knows the value of a lost one, so it is asked for. */
+  const showRestore = ({id, name}: DefinitionUse) => {
+    const restore = (entered?: Entered) => {
+      store.restore(id, entered);
+      showList();
+    };
+    const stage = store.stageId();
+    if (!hasValue || stage === undefined) return restore();
+    nameForm(dialog, {...options, owner: {...options.owner, id: stage}}, texts.changeTitle(name), {name, value: ''}, undefined, [], restore, showList);
+  };
   const showRemove = ({id, name}: OwnedDefinition) => {
     const count = store.placesOf(id).length;
     const cancel = button(texts.cancel, showList);
@@ -154,11 +165,14 @@ export function openManageDialog(options: DialogOptions): void {
   showList();
 }
 
+interface Entered {name: string; value?: string}
+
 function nameForm(
-  dialog: Dialog, {store, kind, texts, owner, document}: DialogOptions, title: string, initial: string,
-  exceptId: string | undefined, extra: Child[], onName: (name: string) => void, onCancel: () => void
+  dialog: Dialog, {store, kind, texts, owner, hasValue, document}: DialogOptions, title: string, initial: Required<Entered>,
+  exceptId: string | undefined, extra: Child[], onEntered: (entered: Entered) => void, onCancel: () => void
 ): void {
-  const input = make(document, 'input', {type: 'text', value: initial, autocomplete: 'off'});
+  const input = make(document, 'input', {type: 'text', value: initial.name, autocomplete: 'off'});
+  const content = make(document, 'input', {type: 'text', value: initial.value, autocomplete: 'off'});
   const problem = make(document, 'p', {className: 'problem', id: 'kubohiroya-definitions-problem'});
   problem.setAttribute('role', 'alert');
   input.setAttribute('aria-describedby', problem.id);
@@ -166,14 +180,15 @@ function nameForm(
     problem.textContent = store.nameProblem(owner.id, kind, input.value, exceptId) === 'taken' ? texts.taken(input.value.trim()) : '';
   });
   const form = make(document, 'form', {noValidate: true},
-    make(document, 'label', {}, texts.name, input), problem, ...extra,
+    make(document, 'label', {}, texts.name, input), problem,
+    ...(hasValue ? [make(document, 'label', {}, texts.value, content)] : []), ...extra,
     make(document, 'menu', {},
       make(document, 'button', {type: 'button', onclick: onCancel}, texts.cancel),
       make(document, 'button', {type: 'submit', className: 'main'}, texts.ok)));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const found = store.nameProblem(owner.id, kind, input.value, exceptId);
-    if (!found) return onName(input.value);
+    if (!found) return onEntered({name: input.value, ...(hasValue ? {value: content.value} : {})});
     problem.textContent = found === 'empty' ? texts.empty : texts.taken(input.value.trim());
     input.focus();
   });
@@ -183,7 +198,7 @@ function nameForm(
 
 const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
 
-const scopeChoice = (scope: DefinitionScope, texts: SymbolTexts): Choice => scope === 'global' ?
+const scopeChoice = (scope: DefinitionScope, texts: DefinitionTexts): Choice => scope === 'global' ?
   {value: scope, label: texts.everySprite, icon: 'all'} : {value: scope, label: texts.onlyThisSprite, icon: 'sprite'};
 
 /** Words with their picture, kept on one line. */
@@ -195,6 +210,6 @@ function radios(document: Document, label: string, name: string, choices: readon
   return {
     element: make(document, 'fieldset', {}, make(document, 'legend', {}, label),
       ...inputs.map((input, index) => make(document, 'label', {}, input, marked(document, choices[index]!)))),
-    value: () => inputs.find((input) => input.checked)!.value
+    value: () => inputs.find((input) => input.checked)?.value ?? ''
   };
 }

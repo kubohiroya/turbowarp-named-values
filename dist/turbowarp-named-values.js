@@ -23,20 +23,34 @@ var block_definitions_default = {
 	extensionName: "Named Values",
 	blocks: [
 		{
-			"opcode": "defineConstant",
-			"blockType": "COMMAND",
-			"text": "define constant [NAME] as [VALUE]",
-			"description": "Gives one value a name. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text. VALUE is typed text, another constant, or the `function` block of Named Functions.",
-			"arguments": {
-				"NAME": {
-					"type": "STRING",
-					"defaultValue": "max players"
-				},
-				"VALUE": {
-					"type": "STRING",
-					"defaultValue": "5"
-				}
-			}
+			"opcode": "symbolConstant",
+			"blockType": "REPORTER",
+			"text": "constant [CONSTANT]",
+			"description": "Returns the value of a constant made in the editor, or empty text when it is not defined. It keeps its constant after a rename, and constants with the same name in different sprites do not mix.",
+			"arguments": { "CONSTANT": {
+				"type": "STRING",
+				"menu": "symbolConstants"
+			} }
+		},
+		{
+			"opcode": "symbol",
+			"blockType": "REPORTER",
+			"text": "symbol [SYMBOL]",
+			"description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
+			"arguments": { "SYMBOL": {
+				"type": "STRING",
+				"menu": "symbols"
+			} }
+		},
+		{
+			"opcode": "symbolName",
+			"blockType": "REPORTER",
+			"text": "name of symbol [VALUE]",
+			"description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
+			"arguments": { "VALUE": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
 		},
 		{
 			"opcode": "defineChoices",
@@ -108,16 +122,6 @@ var block_definitions_default = {
 			}
 		},
 		{
-			"opcode": "constant",
-			"blockType": "REPORTER",
-			"text": "constant [NAME]",
-			"description": "Returns the value of a constant, or empty text when it has no definition.",
-			"arguments": { "NAME": {
-				"type": "STRING",
-				"menu": "constants"
-			} }
-		},
-		{
 			"opcode": "choice",
 			"blockType": "REPORTER",
 			"text": "[CHOICE]",
@@ -180,23 +184,29 @@ var block_definitions_default = {
 			} }
 		},
 		{
-			"opcode": "symbol",
-			"blockType": "REPORTER",
-			"text": "symbol [SYMBOL]",
-			"description": "Returns a value that stands for a symbol made in the editor. It equals the value of the same symbol only, also after a rename, and never that of another symbol with the same name.",
-			"arguments": { "SYMBOL": {
-				"type": "STRING",
-				"menu": "symbols"
-			} }
+			"opcode": "defineConstant",
+			"blockType": "COMMAND",
+			"text": "define named constant [NAME] as [VALUE]",
+			"description": "Gives one value a name. Use it only for what a constant made in the editor cannot hold: the `function` block of Named Functions, or another constant. The definition is read, not run: it holds for the whole project, wherever the block is placed. NAME is typed text.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "max players"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "5"
+				}
+			}
 		},
 		{
-			"opcode": "symbolName",
+			"opcode": "constant",
 			"blockType": "REPORTER",
-			"text": "name of symbol [VALUE]",
-			"description": "Returns the name that a symbol has now, or empty text when the value is not a symbol or the symbol is not defined.",
-			"arguments": { "VALUE": {
+			"text": "named constant [NAME]",
+			"description": "Returns the value of a named constant, or empty text when it has no definition.",
+			"arguments": { "NAME": {
 				"type": "STRING",
-				"defaultValue": ""
+				"menu": "constants"
 			} }
 		}
 	],
@@ -220,6 +230,10 @@ var block_definitions_default = {
 		"symbols": {
 			"acceptReporters": false,
 			"items": "symbolMenu"
+		},
+		"symbolConstants": {
+			"acceptReporters": false,
+			"items": "symbolConstantMenu"
 		}
 	}
 };
@@ -250,7 +264,7 @@ function typedText(placed) {
 	return placed?.block.opcode === "text" ? String(placed.block.fields.TEXT?.value ?? "") : void 0;
 }
 /** `opcodeOf` turns an opcode of this extension into the one its blocks have in the project. */
-function readDefinitions(runtime, opcodeOf) {
+function readDefinitions(runtime, opcodeOf, constantOf = () => void 0) {
 	let index;
 	for (const event of [
 		"PROJECT_CHANGED",
@@ -321,6 +335,7 @@ function readDefinitions(runtime, opcodeOf) {
 	function textOf(placed, within = []) {
 		const functions = runtime[FUNCTION_VALUES_PORT];
 		if (placed && functions && placed.block.opcode === functions.opcode) return functions.functionValue(placed.targetId, String(placed.block.fields.FUNCTION?.value ?? ""));
+		if (placed?.block.opcode === opcodeOf("symbolConstant")) return constantOf(placed.block.fields.CONSTANT?.value);
 		return placed?.block.opcode === opcodeOf("constant") ? constantValue(String(placed.block.fields.NAME?.value ?? ""), within) : typedText(placed);
 	}
 	function constantValue(name, within) {
@@ -500,12 +515,13 @@ function holdSafely(value) {
 * replaces every registered message: extensions bundled into one share that function, and would erase each other's.
 */
 var japaneseLabels = {
-	defineConstant: "定数 [NAME] = [VALUE]",
+	defineConstant: "名前付き定数 [NAME] = [VALUE]",
 	defineChoices: "選択肢 [NAME] = [TEXT] を [SEPARATOR] で区切る",
 	declareVariable: "[VARIABLE] の値は [CHOICES] から選ぶ",
 	declareList: "[LIST] の各項目は Schema [SCHEMA] に従う",
 	holdList: "[LIST] の項目を [STORAGE] 持つ",
-	constant: "定数 [NAME]",
+	constant: "名前付き定数 [NAME]",
+	symbolConstant: "定数 [CONSTANT]",
 	choice: "[CHOICE]",
 	isChoice: "[VALUE] は [CHOICES] のどれか",
 	choiceAt: "[CHOICES] の [INDEX] 番目",
@@ -526,6 +542,9 @@ var japaneseDefaults = {
 	holdList: { LIST: "リスト" },
 	isChoice: { VALUE: "北" }
 };
+// src/constants.ts
+/** A constant made in a dialog: a definition with a value that stays the same, referred to by its id. */
+var CONSTANT_KIND = "constant";
 // src/icons.ts
 /** Drawn in a box of 16 by 16, in the colour of the text beside it. */
 var PATHS = {
@@ -699,6 +718,27 @@ function add(parent, text, state, icon) {
 	parent.append(row);
 	return row;
 }
+// src/symbols.ts
+/** A symbol is a definition with nothing but its identity: two are equal only when they are the same one. */
+var SYMBOL_KIND = "symbol";
+var GENERAL_USE = "general";
+var EVENT_USE = "event";
+/** The value of a symbol in scripts. It has no name in it: a kept value must stay equal after a rename. */
+var symbolText = (id) => JSON.stringify({ $symbol: id });
+/** The id in a symbol's value; undefined for any other value. */
+function readSymbol(value) {
+	let found = value;
+	if (typeof value === "string") {
+		if (!value.trimStart().startsWith("{")) return void 0;
+		try {
+			found = JSON.parse(value);
+		} catch {
+			return;
+		}
+	}
+	const id = typeof found === "object" && found !== null ? found.$symbol : void 0;
+	return typeof id === "string" ? id : void 0;
+}
 // src/definition-dialogs.ts
 var STYLE = `
 .kubohiroya-definitions{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;border:0;border-radius:8px;background:#fff;color:#2e3440;color-scheme:light;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)}
@@ -761,15 +801,18 @@ function openMakeDialog(options, onMade) {
 	const use = radios(document, texts.use, "use", uses);
 	const scope = radios(document, texts.scope, "scope", [scopeChoice("global", texts), scopeChoice("sprite", texts)]);
 	const extra = [
-		use.element,
+		...uses.length ? [use.element] : [],
 		...owner.isStage ? [note(document, texts.stageScope)] : [scope.element, note(document, texts.scopeFixed)],
 		note(document, texts.savedOnlyInUse)
 	];
-	nameForm(dialog, options, texts.makeTitle(owner.isStage ? texts.stage : owner.name), "", void 0, extra, (name) => {
+	nameForm(dialog, options, texts.makeTitle(owner.isStage ? texts.stage : owner.name), {
+		name: "",
+		value: ""
+	}, void 0, extra, (entered) => {
 		const made = store.create(owner.id, {
 			kind,
-			name,
-			use: use.value(),
+			...entered,
+			use: uses.length ? use.value() : GENERAL_USE,
 			scope: owner.isStage ? "global" : scope.value()
 		});
 		dialog.close();
@@ -777,7 +820,7 @@ function openMakeDialog(options, onMade) {
 	}, () => dialog.close());
 }
 function openManageDialog(options) {
-	const { store, kind, texts, uses, document } = options;
+	const { store, kind, texts, uses, hasValue, document } = options;
 	const dialog = new Dialog(document);
 	const button = (text, onclick) => make(document, "button", {
 		type: "button",
@@ -787,44 +830,64 @@ function openManageDialog(options) {
 	const showList = () => {
 		const groups = /* @__PURE__ */ new Map();
 		for (const definition of store.all().filter((item) => item.kind === kind)) {
-			const { id, name, ownerId, ownerName, scope, use } = definition;
+			const { id, name, ownerId, ownerName, scope, use, value: content } = definition;
 			const group = groups.get(ownerId) ?? {
 				title: ownerName ?? texts.stage,
 				rows: []
 			};
 			groups.set(ownerId, group);
 			group.rows.push(row(name, [
-				marked(document, uses.find(({ value }) => value === use) ?? {
+				...hasValue ? [make(document, "span", {}, texts.valueIs(content ?? ""))] : [],
+				...uses.length ? [marked(document, uses.find(({ value }) => value === use) ?? {
 					label: use,
 					icon: "general"
-				}),
+				})] : [],
 				marked(document, {
 					...scopeChoice(scope, texts),
 					label: texts.scopeOf(scopeChoice(scope, texts).label)
 				}),
 				make(document, "span", {}, texts.uses(store.placesOf(id).length))
-			], button(texts.rename, () => showRename(definition)), button(texts.remove, () => showRemove(definition))));
+			], button(texts.change, () => showChange(definition)), button(texts.remove, () => showRemove(definition))));
 		}
 		const sections = [...groups.values()].flatMap(({ title, rows }) => [make(document, "h3", {}, title), make(document, "ul", {}, ...rows)]);
 		const missing = store.missing().filter((lost) => lost.kind === kind);
-		if (missing.length) sections.push(make(document, "h3", {}, texts.missingGroup), note(document, texts.missingNote), make(document, "ul", {}, ...missing.map((lost) => row(lost.name, [texts.uses(lost.places.length)], button(texts.restore, () => {
-			store.restore(lost.id);
-			showList();
-		})))));
+		if (missing.length) sections.push(make(document, "h3", {}, texts.missingGroup), note(document, texts.missingNote), make(document, "ul", {}, ...missing.map((lost) => row(lost.name, [texts.uses(lost.places.length)], button(texts.restore, () => showRestore(lost))))));
 		const close = button(texts.close, () => dialog.close());
 		close.autofocus = true;
 		dialog.show(texts.manage, ...sections.length ? sections : [make(document, "p", {}, texts.none)], make(document, "menu", {}, close));
 	};
-	const showRename = ({ id, name, ownerId }) => nameForm(dialog, {
+	const showChange = ({ id, name, value = "", ownerId }) => nameForm(dialog, {
 		...options,
 		owner: {
 			...options.owner,
 			id: ownerId
 		}
-	}, texts.renameTitle(name), name, id, [], (next) => {
-		store.rename(id, next);
+	}, texts.changeTitle(name), {
+		name,
+		value
+	}, id, [], (entered) => {
+		store.update(id, entered);
 		showList();
 	}, showList);
+	/** Nobody knows the value of a lost one, so it is asked for. */
+	const showRestore = ({ id, name }) => {
+		const restore = (entered) => {
+			store.restore(id, entered);
+			showList();
+		};
+		const stage = store.stageId();
+		if (!hasValue || stage === void 0) return restore();
+		nameForm(dialog, {
+			...options,
+			owner: {
+				...options.owner,
+				id: stage
+			}
+		}, texts.changeTitle(name), {
+			name,
+			value: ""
+		}, void 0, [], restore, showList);
+	};
 	const showRemove = ({ id, name }) => {
 		const count = store.placesOf(id).length;
 		const cancel = button(texts.cancel, showList);
@@ -838,10 +901,15 @@ function openManageDialog(options) {
 	};
 	showList();
 }
-function nameForm(dialog, { store, kind, texts, owner, document }, title, initial, exceptId, extra, onName, onCancel) {
+function nameForm(dialog, { store, kind, texts, owner, hasValue, document }, title, initial, exceptId, extra, onEntered, onCancel) {
 	const input = make(document, "input", {
 		type: "text",
-		value: initial,
+		value: initial.name,
+		autocomplete: "off"
+	});
+	const content = make(document, "input", {
+		type: "text",
+		value: initial.value,
 		autocomplete: "off"
 	});
 	const problem = make(document, "p", {
@@ -853,7 +921,7 @@ function nameForm(dialog, { store, kind, texts, owner, document }, title, initia
 	input.addEventListener("input", () => {
 		problem.textContent = store.nameProblem(owner.id, kind, input.value, exceptId) === "taken" ? texts.taken(input.value.trim()) : "";
 	});
-	const form = make(document, "form", { noValidate: true }, make(document, "label", {}, texts.name, input), problem, ...extra, make(document, "menu", {}, make(document, "button", {
+	const form = make(document, "form", { noValidate: true }, make(document, "label", {}, texts.name, input), problem, ...hasValue ? [make(document, "label", {}, texts.value, content)] : [], ...extra, make(document, "menu", {}, make(document, "button", {
 		type: "button",
 		onclick: onCancel
 	}, texts.cancel), make(document, "button", {
@@ -863,7 +931,10 @@ function nameForm(dialog, { store, kind, texts, owner, document }, title, initia
 	form.addEventListener("submit", (event) => {
 		event.preventDefault();
 		const found = store.nameProblem(owner.id, kind, input.value, exceptId);
-		if (!found) return onName(input.value);
+		if (!found) return onEntered({
+			name: input.value,
+			...hasValue ? { value: content.value } : {}
+		});
 		problem.textContent = found === "empty" ? texts.empty : texts.taken(input.value.trim());
 		input.focus();
 	});
@@ -891,7 +962,7 @@ function radios(document, label, name, choices) {
 	}));
 	return {
 		element: make(document, "fieldset", {}, make(document, "legend", {}, label), ...inputs.map((input, index) => make(document, "label", {}, input, marked(document, choices[index])))),
-		value: () => inputs.find((input) => input.checked).value
+		value: () => inputs.find((input) => input.checked)?.value ?? ""
 	};
 }
 // src/definition-store.ts
@@ -902,7 +973,7 @@ var isDefinition = (value) => isRecord(value) && [
 	"kind",
 	"name",
 	"use"
-].every((key) => typeof value[key] === "string") && value.id !== "" && (value.scope === "global" || value.scope === "sprite");
+].every((key) => typeof value[key] === "string") && value.id !== "" && (value.value === void 0 || typeof value.value === "string") && (value.scope === "global" || value.scope === "sprite");
 /** What a menu saves: the id, and the name for when the definition is not there. */
 var menuValue = ({ id, name }) => `${id}:${name}`;
 function readMenuValue(value) {
@@ -918,10 +989,11 @@ function randomId() {
 	return [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 var DefinitionStore = class {
-	constructor(runtime, storageKey, defaultUse, newId = randomId) {
+	constructor(runtime, storageKey, defaultUse, valueKinds = /* @__PURE__ */ new Set(), newId = randomId) {
 		this.runtime = runtime;
 		this.storageKey = storageKey;
 		this.defaultUse = defaultUse;
+		this.valueKinds = valueKinds;
 		this.newId = newId;
 		this.fields = [];
 		this.listeners = /* @__PURE__ */ new Set();
@@ -970,27 +1042,29 @@ var DefinitionStore = class {
 		if (!wanted) return "empty";
 		return this.all().some((item) => item.ownerId === ownerId && item.kind === kind && item.name === wanted && item.id !== exceptId) ? "taken" : void 0;
 	}
-	create(ownerId, { kind, name, scope, use }) {
+	create(ownerId, { kind, name, scope, use, value }) {
 		this.requireName(ownerId, kind, name);
 		const id = this.add(this.original(ownerId), {
 			id: this.newId(),
 			kind,
 			name: name.trim(),
 			scope,
-			use
+			use,
+			...value === void 0 ? {} : { value }
 		});
 		this.changed();
 		return this.find(id);
 	}
 	/** The id stays, so blocks and values that were kept still mean the same definition. */
-	rename(id, name) {
+	update(id, { name, value }) {
 		const before = this.require(id);
 		this.requireName(before.ownerId, before.kind, name, id);
 		const owner = this.original(before.ownerId);
 		const next = name.trim();
 		this.write(owner, this.stored(owner).map((item) => isDefinition(item) && item.id === id ? {
 			...item,
-			name: next
+			name: next,
+			...value === void 0 ? {} : { value }
 		} : item));
 		this.point(this.references().get(id)?.places ?? [], {
 			id,
@@ -1016,12 +1090,18 @@ var DefinitionStore = class {
 		}));
 	}
 	/** Defines a missing one again, on the stage, under the id that the blocks have. */
-	restore(id) {
+	restore(id, details = {}) {
 		const lost = this.missing().find((item) => item.id === id);
 		if (!lost) throw new Error("Nothing refers to this definition, or it is defined.");
-		this.restoreOnStage(lost);
+		this.restoreOnStage({
+			...lost,
+			name: details.name ?? lost.name
+		}, details.value);
 		this.changed();
 		return this.find(id);
+	}
+	stageId() {
+		return this.originals().find((target) => target.isStage)?.id;
 	}
 	/** The values that menus have for one id: the name in them can differ while it is missing. */
 	savedValues({ places }) {
@@ -1038,7 +1118,8 @@ var DefinitionStore = class {
 	*   A sprite whose blocks refer to a definition only for another sprite gets one of its own.
 	* - The same sprite file can be added twice. The later sprite gets new ids for the definitions only for it. Of a
 	*   global one there is only one, so the later sprite uses that of the earlier, as a duplicate does.
-	* - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage.
+	* - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage,
+	*   except those with a value, which nobody here knows.
 	* - Blocks that were kept elsewhere can have an old name.
 	*
 	* Returns whether blocks were changed.
@@ -1118,17 +1199,18 @@ var DefinitionStore = class {
 		for (const { id, places } of [...this.references().values()]) {
 			const definition = this.find(id);
 			if (definition?.scope !== "sprite") continue;
-			const { kind, name, use } = definition;
+			const { kind, name, use, value } = definition;
 			for (const targetId of new Set(places.map((place) => place.targetId))) {
 				if (targetId === definition.ownerId) continue;
 				const target = this.original(targetId);
-				const same = this.all().find((item) => item.ownerId === targetId && item.kind === kind && item.use === use && item.name === name);
+				const same = this.all().find((item) => item.ownerId === targetId && item.kind === kind && item.use === use && item.name === name && item.value === value);
 				const own = same?.id ?? this.add(target, {
 					id: this.newId(),
 					kind,
 					use,
 					name: this.freeName(targetId, kind, name),
-					scope: target.isStage ? "global" : "sprite"
+					scope: target.isStage ? "global" : "sprite",
+					...value === void 0 ? {} : { value }
 				});
 				repair.pointed = this.point(places.filter((place) => place.targetId === targetId), this.find(own)) || repair.pointed;
 				repair.defined || (repair.defined = !same);
@@ -1144,13 +1226,13 @@ var DefinitionStore = class {
 		const old = new Set(targets.filter((target) => before.has(target)).map(({ id }) => id));
 		if (old.size === targets.length) return repair;
 		for (const lost of this.missing()) {
-			if (lost.places.some(({ targetId }) => old.has(targetId))) continue;
+			if (this.valueKinds.has(lost.kind) || lost.places.some(({ targetId }) => old.has(targetId))) continue;
 			repair.pointed = this.restoreOnStage(lost) || repair.pointed;
 			repair.defined = true;
 		}
 		return repair;
 	}
-	restoreOnStage({ id, kind, name, use, places }) {
+	restoreOnStage({ id, kind, name, use, places }, value) {
 		const stage = this.originals().find((target) => target.isStage);
 		if (!stage) return false;
 		const free = this.freeName(stage.id, kind, name || "?");
@@ -1159,9 +1241,10 @@ var DefinitionStore = class {
 			kind,
 			use: use ?? this.defaultUse,
 			scope: "global",
-			name: free
+			name: free,
+			...value === void 0 ? {} : { value }
 		});
-		return free !== name && this.point(places, {
+		return this.point(places, {
 			id,
 			name: free
 		});
@@ -1171,13 +1254,14 @@ var DefinitionStore = class {
 		const index = /* @__PURE__ */ new Map();
 		for (const target of this.originals()) for (const item of this.stored(target)) {
 			if (!isDefinition(item) || index.has(item.id)) continue;
-			const { id, kind, name, scope, use } = item;
+			const { id, kind, name, scope, use, value } = item;
 			index.set(id, {
 				id,
 				kind,
 				name,
 				scope,
 				use,
+				...value === void 0 ? {} : { value },
 				ownerId: target.id,
 				ownerName: target.isStage ? void 0 : target.getName?.() ?? ""
 			});
@@ -1336,27 +1420,6 @@ function menuItems(store, targetId, kind, use, texts) {
 		};
 	}));
 }
-// src/symbols.ts
-/** A symbol is a definition with nothing but its identity: two are equal only when they are the same one. */
-var SYMBOL_KIND = "symbol";
-var GENERAL_USE = "general";
-var EVENT_USE = "event";
-/** The value of a symbol in scripts. It has no name in it: a kept value must stay equal after a rename. */
-var symbolText = (id) => JSON.stringify({ $symbol: id });
-/** The id in a symbol's value; undefined for any other value. */
-function readSymbol(value) {
-	let found = value;
-	if (typeof value === "string") {
-		if (!value.trimStart().startsWith("{")) return void 0;
-		try {
-			found = JSON.parse(value);
-		} catch {
-			return;
-		}
-	}
-	const id = typeof found === "object" && found !== null ? found.$symbol : void 0;
-	return typeof id === "string" ? id : void 0;
-}
 // src/definitions-port.ts
 /** Where another extension finds, on the VM's runtime, the symbols of the project. */
 var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
@@ -1374,22 +1437,24 @@ function offerSymbols(runtime, store, parts) {
 	});
 	Object.assign(runtime, { [SYMBOLS_PORT]: port });
 }
-// src/symbol-texts.ts
-var english = {
-	make: "Make a Symbol",
-	manage: "Manage Symbols",
-	makeTitle: (where) => `New Symbol in ${where}`,
+// src/definition-texts.ts
+var english = (noun, change, plural = `${noun}s`) => ({
+	make: `Make a ${noun}`,
+	manage: `Manage ${plural}`,
+	makeTitle: (where) => `New ${noun} in ${where}`,
 	name: "Name",
+	value: "Value",
+	valueIs: (value) => `Value: ${value}`,
 	use: "Use",
 	general: "General",
 	event: "Event",
 	scope: "Scope",
 	everySprite: "For all sprites",
 	onlyThisSprite: "For this sprite only",
-	stageScope: "A symbol of the stage is for all sprites.",
+	stageScope: `A ${noun.toLowerCase()} of the stage is for all sprites.`,
 	scopeOf: (scope) => `Scope: ${scope}`,
 	scopeFixed: "The scope cannot be changed later.",
-	savedOnlyInUse: "Symbols are saved only while the project has a block of this extension.",
+	savedOnlyInUse: `${plural} are saved only while the project has a block of this extension.`,
 	ok: "OK",
 	cancel: "Cancel",
 	close: "Close",
@@ -1397,34 +1462,36 @@ var english = {
 	taken: (name) => `"${name}" is already defined here.`,
 	stage: "Stage",
 	within: (owner, name) => `${owner}: ${name}`,
-	none: "There are no symbols yet.",
+	none: `There are no ${plural.toLowerCase()} yet.`,
 	uses: (count) => count === 1 ? "used by 1 block" : `used by ${count} blocks`,
-	rename: "Rename",
-	renameTitle: (name) => `Rename "${name}"`,
+	change,
+	changeTitle: (name) => `${change} "${name}"`,
 	remove: "Delete",
 	removeTitle: (name) => `Delete "${name}"?`,
-	removeInUse: (count) => `${count === 1 ? "1 block uses" : `${count} blocks use`} this symbol. They stay, without a definition.`,
-	removeUnused: "No block uses this symbol.",
+	removeInUse: (count) => `${count === 1 ? "1 block uses" : `${count} blocks use`} this ${noun.toLowerCase()}. They stay, without a definition.`,
+	removeUnused: `No block uses this ${noun.toLowerCase()}.`,
 	missing: (name) => `⚠ ${name} (not defined)`,
 	missingGroup: "Not defined",
-	missingNote: "Blocks use these symbols, but they were deleted, or the sprite that defined them was.",
+	missingNote: `Blocks use these ${plural.toLowerCase()}, but they were deleted, or the sprite that defined them was.`,
 	restore: "Define on the stage"
-};
-var japanese = {
-	make: "シンボルを作る",
-	manage: "シンボルを管理",
-	makeTitle: (where) => `新しいシンボル（${where}）`,
+});
+var japanese = (noun, change) => ({
+	make: `${noun}を作る`,
+	manage: `${noun}を管理`,
+	makeTitle: (where) => `新しい${noun}（${where}）`,
 	name: "名前",
+	value: "値",
+	valueIs: (value) => `値：${value}`,
 	use: "用途",
 	general: "一般",
 	event: "イベント",
 	scope: "範囲",
 	everySprite: "すべて",
 	onlyThisSprite: "このスプライトのみ",
-	stageScope: "ステージのシンボルの範囲は、いつも「すべて」です。",
+	stageScope: `ステージの${noun}の範囲は、いつも「すべて」です。`,
 	scopeOf: (scope) => `範囲：${scope}`,
 	scopeFixed: "範囲は、あとから変えられません。",
-	savedOnlyInUse: "シンボルが保存されるのは、この拡張機能のブロックがプロジェクトにある間だけです。",
+	savedOnlyInUse: `${noun}が保存されるのは、この拡張機能のブロックがプロジェクトにある間だけです。`,
 	ok: "OK",
 	cancel: "キャンセル",
 	close: "閉じる",
@@ -1432,33 +1499,56 @@ var japanese = {
 	taken: (name) => `「${name}」は、ここにもう定義されています。`,
 	stage: "ステージ",
 	within: (owner, name) => `${owner}：${name}`,
-	none: "シンボルはまだありません。",
+	none: `${noun}はまだありません。`,
 	uses: (count) => `${count}個のブロックで使用`,
-	rename: "名前を変える",
-	renameTitle: (name) => `「${name}」の名前を変える`,
+	change: `${change}を変える`,
+	changeTitle: (name) => `「${name}」の${change}を変える`,
 	remove: "削除",
 	removeTitle: (name) => `「${name}」を削除しますか？`,
-	removeInUse: (count) => `${count}個のブロックがこのシンボルを使っています。ブロックは、定義がないまま残ります。`,
-	removeUnused: "このシンボルを使っているブロックはありません。",
+	removeInUse: (count) => `${count}個のブロックがこの${noun}を使っています。ブロックは、定義がないまま残ります。`,
+	removeUnused: `この${noun}を使っているブロックはありません。`,
 	missing: (name) => `⚠ ${name}（定義なし）`,
 	missingGroup: "定義なし",
-	missingNote: "ブロックで使われていますが、シンボルか、それを定義したスプライトが削除されています。",
+	missingNote: `ブロックで使われていますが、${noun}か、それを定義したスプライトが削除されています。`,
 	restore: "ステージに定義する"
+});
+var symbolTexts = (inJapanese) => inJapanese ? japanese("シンボル", "名前") : english("Symbol", "Rename");
+var constantTexts = (inJapanese) => inJapanese ? japanese("定数", "名前と値") : english("Constant", "Change");
+// src/definition-tools.ts
+var KINDS = {
+	[SYMBOL_KIND]: {
+		texts: symbolTexts,
+		hasValue: false,
+		uses: (texts) => [{
+			value: GENERAL_USE,
+			label: texts.general,
+			icon: "general"
+		}, {
+			value: EVENT_USE,
+			label: texts.event,
+			icon: "event"
+		}]
+	},
+	[CONSTANT_KIND]: {
+		texts: constantTexts,
+		hasValue: true,
+		uses: () => []
+	}
 };
-var symbolTexts = (inJapanese) => inJapanese ? japanese : english;
-// src/symbol-tools.ts
-/** Everything about symbols that the extension and the editor need: the definitions, their menus and dialogs. */
-var SymbolTools = class {
+var isKind = (kind) => Object.hasOwn(KINDS, kind);
+/** What the extension and the editor need for the definitions that are made in dialogs: their menus, values and dialogs. */
+var DefinitionTools = class {
 	constructor(scratch, runtime, extensionId, isJapanese) {
 		this.scratch = scratch;
 		this.runtime = runtime;
 		this.extensionId = extensionId;
 		this.isJapanese = isJapanese;
+		this.latest = /* @__PURE__ */ new Map();
 		this.shown = /* @__PURE__ */ new Map();
 		this.check = true;
 		this.refresh = false;
 		this.refreshPalette = false;
-		this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE);
+		this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE, new Set(Object.entries(KINDS).filter(([, { hasValue }]) => hasValue).map(([kind]) => kind)));
 		this.store.onChange(() => {
 			this.check = this.refreshPalette = true;
 		});
@@ -1471,31 +1561,46 @@ var SymbolTools = class {
 		});
 		runtime.on("BEFORE_EXECUTE", () => this.step());
 		offerSymbols(runtime, this.store, {
-			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.menuTexts()),
-			resolve: (value) => this.resolve(value)
+			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
+			resolve: (value) => this.symbol(value)
 		});
 		const { gui } = scratch;
 		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
 	}
 	/** Declares a menu of this extension's own blocks. */
-	registerMenu(opcode, field) {
+	registerMenu(kind, opcode, field) {
 		this.store.registerField({
 			opcode,
 			field,
-			kind: SYMBOL_KIND,
+			kind,
 			use: void 0
 		});
 	}
-	menu() {
+	menu(kind) {
 		const id = this.editedId();
-		return id === void 0 ? [] : menuItems(this.store, id, SYMBOL_KIND, void 0, this.menuTexts());
+		return id === void 0 ? [] : menuItems(this.store, id, kind, void 0, this.texts(kind));
 	}
 	/** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
-	paletteValue() {
-		const items = this.menu().filter(({ value }) => this.resolve(value));
-		return (items.find(({ value }) => readMenuValue(value).id === this.latest) ?? items[0])?.value;
+	paletteValue(kind) {
+		const items = this.menu(kind).filter(({ value }) => this.store.find(readMenuValue(value).id));
+		return (items.find(({ value }) => readMenuValue(value).id === this.latest.get(kind)) ?? items[0])?.value;
 	}
-	/** The value in scripts of what a menu has. It is the same with and without a definition. */
+	/** The value of the constant that a menu has. Undefined without a definition. */
+	constant(menuValue) {
+		const id = readMenuValue(menuValue)?.id;
+		const found = id === void 0 ? void 0 : this.store.find(id);
+		return found?.kind === "constant" ? found.value ?? "" : void 0;
+	}
+	/** The constants, with the number of blocks that read each. */
+	constants() {
+		return this.store.all().filter(({ kind }) => kind === CONSTANT_KIND).map(({ id, name, value, ownerId }) => ({
+			name,
+			value: value ?? "",
+			targetId: ownerId,
+			read: this.store.placesOf(id).length
+		}));
+	}
+	/** The value in scripts of the symbol that a menu has. It is the same with and without a definition. */
 	valueOf(menuValue) {
 		const found = readMenuValue(menuValue);
 		return found ? symbolText(found.id) : "";
@@ -1504,49 +1609,39 @@ var SymbolTools = class {
 		const id = readSymbol(value);
 		return id && this.store.find(id)?.name || "";
 	}
-	openMake() {
-		this.withOptions((options) => openMakeDialog(options, ({ id }) => {
-			this.latest = id;
+	openMake(kind) {
+		this.withOptions(kind, (options) => openMakeDialog(options, ({ id }) => {
+			this.latest.set(kind, id);
 		}));
 	}
-	openManage() {
-		this.withOptions((options) => openManageDialog(options));
+	openManage(kind) {
+		this.withOptions(kind, (options) => openManageDialog(options));
 	}
-	buttonTexts() {
-		return this.texts();
+	buttonTexts(kind) {
+		return this.texts(kind);
 	}
-	resolve(value) {
+	symbol(value) {
 		const id = readSymbol(value) ?? readMenuValue(value)?.id;
 		const found = id === void 0 ? void 0 : this.store.find(id);
 		return found?.kind === "symbol" ? found : void 0;
 	}
-	texts() {
-		return symbolTexts(this.isJapanese());
-	}
-	menuTexts() {
-		return this.texts();
+	texts(kind) {
+		return KINDS[kind].texts(this.isJapanese());
 	}
 	editedId() {
 		return this.runtime.getEditingTarget?.()?.id;
 	}
-	withOptions(open) {
+	withOptions(kind, open) {
 		const target = this.runtime.targets.find(({ id }) => id === this.editedId());
 		if (!target || typeof document === "undefined") return;
-		const texts = this.texts();
+		const texts = this.texts(kind);
 		open({
 			store: this.store,
-			kind: SYMBOL_KIND,
+			kind,
 			texts,
 			document,
-			uses: [{
-				value: GENERAL_USE,
-				label: texts.general,
-				icon: "general"
-			}, {
-				value: EVENT_USE,
-				label: texts.event,
-				icon: "event"
-			}],
+			hasValue: KINDS[kind].hasValue,
+			uses: KINDS[kind].uses(texts),
 			owner: {
 				id: target.id,
 				isStage: target.isStage === true,
@@ -1559,7 +1654,10 @@ var SymbolTools = class {
 		installCascadingMenus(blockly, (opcode, field) => {
 			const known = this.store.fieldFor(opcode, field);
 			const id = this.editedId();
-			return known?.kind === "symbol" && id !== void 0 ? menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts(), (use) => use === "event" ? "event" : "general") : void 0;
+			if (!known || !isKind(known.kind) || id === void 0) return void 0;
+			const texts = this.texts(known.kind);
+			const uses = KINDS[known.kind].uses(texts);
+			return menuGroups(this.store, id, known.kind, known.use, texts, (use) => uses.find(({ value }) => value === use)?.icon);
 		});
 	}
 	step() {
@@ -1598,9 +1696,10 @@ var NamedValuesExtension = class {
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
 		const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
-		this.definitions = readDefinitions(runtime, opcodeOf);
-		this.symbols = new SymbolTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
-		this.symbols.registerMenu(opcodeOf("symbol"), "SYMBOL");
+		this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
+		this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
+		this.made.registerMenu(SYMBOL_KIND, opcodeOf("symbol"), "SYMBOL");
+		this.made.registerMenu(CONSTANT_KIND, opcodeOf("symbolConstant"), "CONSTANT");
 		keepHeld(runtime, {
 			usesValues: () => this.definitions.usesValues(),
 			holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === "native"
@@ -1616,8 +1715,10 @@ var NamedValuesExtension = class {
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
 			blocks: blockDefinitions.flatMap((block) => [
-				...block.opcode === "constant" ? ["---"] : [],
-				...block.opcode === "symbol" ? ["---", ...this.symbolButtons()] : [],
+				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
+				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
+				...block.opcode === "defineChoices" ? ["---"] : [],
+				...block.opcode === "defineConstant" ? ["---", ...this.namedConstantLabel()] : [],
 				this.toScratchBlock(block)
 			]),
 			menus: block_definitions_default.menus
@@ -1628,6 +1729,9 @@ var NamedValuesExtension = class {
 	declareVariable() {}
 	declareList() {}
 	holdList() {}
+	symbolConstant(args) {
+		return this.made.constant(this.text(args.CONSTANT)) ?? "";
+	}
 	constant(args) {
 		return this.definitions.constant(this.text(args.NAME)) ?? "";
 	}
@@ -1650,22 +1754,33 @@ var NamedValuesExtension = class {
 		return value === void 0 ? "" : value;
 	}
 	symbol(args) {
-		return this.symbols.valueOf(this.text(args.SYMBOL));
+		return this.made.valueOf(this.text(args.SYMBOL));
 	}
 	symbolName(args) {
-		return this.symbols.nameOf(args.VALUE);
+		return this.made.nameOf(args.VALUE);
 	}
 	/** For the button in the palette. */
 	makeSymbol() {
-		this.symbols.openMake();
+		this.made.openMake(SYMBOL_KIND);
 	}
 	/** For the button in the palette. */
 	manageSymbols() {
-		this.symbols.openManage();
+		this.made.openManage(SYMBOL_KIND);
+	}
+	/** For the button in the palette. */
+	makeConstant() {
+		this.made.openMake(CONSTANT_KIND);
+	}
+	/** For the button in the palette. */
+	manageConstants() {
+		this.made.openManage(CONSTANT_KIND);
 	}
 	/** TurboWarp Plus Editor lists these in its Properties panel. */
 	getInspectorConstants() {
-		return this.definitions.inspectConstants();
+		return [...this.made.constants().map((constant) => ({
+			...constant,
+			blockId: ""
+		})), ...this.definitions.inspectConstants()];
 	}
 	/** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
 	getListDeclaration(targetId, listId) {
@@ -1709,21 +1824,32 @@ var NamedValuesExtension = class {
 		})));
 	}
 	symbolMenu() {
-		return this.menu(this.symbols.menu());
+		return this.menu(this.made.menu(SYMBOL_KIND));
 	}
-	symbolButtons() {
+	symbolConstantMenu() {
+		return this.menu(this.made.menu(CONSTANT_KIND));
+	}
+	buttons(kind, makeFunc, manageFunc) {
 		const { BUTTON } = this.scratch.BlockType;
 		if (!BUTTON) return [];
-		const { make, manage } = this.symbols.buttonTexts();
+		const { make, manage } = this.made.buttonTexts(kind);
 		return [{
 			blockType: BUTTON,
 			text: make,
-			func: "makeSymbol"
+			func: makeFunc
 		}, {
 			blockType: BUTTON,
 			text: manage,
-			func: "manageSymbols"
+			func: manageFunc
 		}];
+	}
+	/** Tells when a named constant is the right one. The other kind is safer, and comes first. */
+	namedConstantLabel() {
+		const { LABEL } = this.scratch.BlockType;
+		return LABEL ? [{
+			blockType: LABEL,
+			text: this.isJapanese() ? "名前付き定数（関数などを入れるときだけ）" : this.scratch.translate("Named constants (only for functions and the like)")
+		}] : [];
 	}
 	choiceItems() {
 		return this.definitions.choiceNames().flatMap((name) => (this.definitions.choices(name) ?? []).map((value) => ({
@@ -1755,7 +1881,7 @@ var NamedValuesExtension = class {
 			text: (japanese ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
 			...block.blockType === "REPORTER" ? { disableMonitor: true } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "symbols" ? this.symbols.paletteValue() : argument.defaultValue);
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
 				return [name, {
 					type: this.scratch.ArgumentType[argument.type],
 					...argument.menu === void 0 ? {} : { menu: argument.menu },

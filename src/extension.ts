@@ -6,7 +6,9 @@ import {
 import {keepHeld, readValue} from './held-values.js';
 import {japaneseDefaults, japaneseLabels} from './japanese-labels.js';
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
-import {SymbolTools, type EditedRuntime} from './symbol-tools.js';
+import {CONSTANT_KIND} from './constants.js';
+import {DefinitionTools, type EditedRuntime} from './definition-tools.js';
+import {SYMBOL_KIND} from './symbols.js';
 
 interface BlockArgument {
   type: 'STRING' | 'NUMBER';
@@ -29,7 +31,7 @@ const choiceKey = (name: string, value: string) => `${name}: ${value}`;
 
 export class NamedValuesExtension implements TurboWarpExtension {
   private readonly definitions: Definitions;
-  private readonly symbols: SymbolTools;
+  private readonly made: DefinitionTools;
 
   public constructor(private readonly scratch: ScratchApi) {
     const runtime = scratch.vm?.runtime as ProjectRuntime | undefined;
@@ -37,9 +39,10 @@ export class NamedValuesExtension implements TurboWarpExtension {
     // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
     Object.assign(runtime, {[`ext_${extensionConfig.id}`]: this});
     const opcodeOf = (opcode: string) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
-    this.definitions = readDefinitions(runtime, opcodeOf);
-    this.symbols = new SymbolTools(scratch, runtime as EditedRuntime, extensionConfig.id, () => this.isJapanese());
-    this.symbols.registerMenu(opcodeOf('symbol'), 'SYMBOL');
+    this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
+    this.made = new DefinitionTools(scratch, runtime as EditedRuntime, extensionConfig.id, () => this.isJapanese());
+    this.made.registerMenu(SYMBOL_KIND, opcodeOf('symbol'), 'SYMBOL');
+    this.made.registerMenu(CONSTANT_KIND, opcodeOf('symbolConstant'), 'CONSTANT');
     keepHeld(runtime, {
       usesValues: () => this.definitions.usesValues(),
       holdsValues: (targetId, listId) => this.definitions.storageOfList(targetId, listId) === 'native'
@@ -56,8 +59,10 @@ export class NamedValuesExtension implements TurboWarpExtension {
       docsURI: extensionConfig.docsURI,
       blockIconURI: extensionConfig.blockIconURI,
       blocks: blockDefinitions.flatMap((block) => [
-        ...(block.opcode === 'constant' ? ['---'] : []),
-        ...(block.opcode === 'symbol' ? ['---', ...this.symbolButtons()] : []),
+        ...(block.opcode === 'symbolConstant' ? this.buttons(CONSTANT_KIND, 'makeConstant', 'manageConstants') : []),
+        ...(block.opcode === 'symbol' ? ['---', ...this.buttons(SYMBOL_KIND, 'makeSymbol', 'manageSymbols')] : []),
+        ...(block.opcode === 'defineChoices' ? ['---'] : []),
+        ...(block.opcode === 'defineConstant' ? ['---', ...this.namedConstantLabel()] : []),
         this.toScratchBlock(block)
       ]),
       menus: definitions.menus
@@ -70,6 +75,10 @@ export class NamedValuesExtension implements TurboWarpExtension {
   public declareVariable(): void {}
   public declareList(): void {}
   public holdList(): void {}
+
+  public symbolConstant(args: Args): string {
+    return this.made.constant(this.text(args.CONSTANT)) ?? '';
+  }
 
   public constant(args: Args): string {
     return this.definitions.constant(this.text(args.NAME)) ?? '';
@@ -99,26 +108,37 @@ export class NamedValuesExtension implements TurboWarpExtension {
   }
 
   public symbol(args: Args): string {
-    return this.symbols.valueOf(this.text(args.SYMBOL));
+    return this.made.valueOf(this.text(args.SYMBOL));
   }
 
   public symbolName(args: Args): string {
-    return this.symbols.nameOf(args.VALUE);
+    return this.made.nameOf(args.VALUE);
   }
 
   /** For the button in the palette. */
   public makeSymbol(): void {
-    this.symbols.openMake();
+    this.made.openMake(SYMBOL_KIND);
   }
 
   /** For the button in the palette. */
   public manageSymbols(): void {
-    this.symbols.openManage();
+    this.made.openManage(SYMBOL_KIND);
+  }
+
+  /** For the button in the palette. */
+  public makeConstant(): void {
+    this.made.openMake(CONSTANT_KIND);
+  }
+
+  /** For the button in the palette. */
+  public manageConstants(): void {
+    this.made.openManage(CONSTANT_KIND);
   }
 
   /** TurboWarp Plus Editor lists these in its Properties panel. */
   public getInspectorConstants(): InspectorConstant[] {
-    return this.definitions.inspectConstants();
+    // No block defines those made in the editor.
+    return [...this.made.constants().map((constant) => ({...constant, blockId: ''})), ...this.definitions.inspectConstants()];
   }
 
   /** TurboWarp Plus Editor shows a list as a table with this. Asked often, so the answer is the same object until it changes. */
@@ -153,17 +173,28 @@ export class NamedValuesExtension implements TurboWarpExtension {
   }
 
   public symbolMenu(): MenuItem[] {
-    return this.menu(this.symbols.menu());
+    return this.menu(this.made.menu(SYMBOL_KIND));
   }
 
-  private symbolButtons(): Record<string, unknown>[] {
+  public symbolConstantMenu(): MenuItem[] {
+    return this.menu(this.made.menu(CONSTANT_KIND));
+  }
+
+  private buttons(kind: typeof SYMBOL_KIND | typeof CONSTANT_KIND, makeFunc: string, manageFunc: string): Record<string, unknown>[] {
     const {BUTTON} = this.scratch.BlockType;
     if (!BUTTON) return [];
-    const {make, manage} = this.symbols.buttonTexts();
+    const {make, manage} = this.made.buttonTexts(kind);
     return [
-      {blockType: BUTTON, text: make, func: 'makeSymbol'},
-      {blockType: BUTTON, text: manage, func: 'manageSymbols'}
+      {blockType: BUTTON, text: make, func: makeFunc},
+      {blockType: BUTTON, text: manage, func: manageFunc}
     ];
+  }
+
+  /** Tells when a named constant is the right one. The other kind is safer, and comes first. */
+  private namedConstantLabel(): Record<string, unknown>[] {
+    const {LABEL} = this.scratch.BlockType;
+    return LABEL ? [{blockType: LABEL, text: this.isJapanese() ?
+      '名前付き定数（関数などを入れるときだけ）' : this.scratch.translate('Named constants (only for functions and the like)')}] : [];
   }
 
   private choiceItems(): {name: string; value: string}[] {
@@ -201,7 +232,8 @@ export class NamedValuesExtension implements TurboWarpExtension {
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => {
           const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : undefined) ??
-            (argument.menu === 'symbols' ? this.symbols.paletteValue() : argument.defaultValue);
+            (argument.menu === 'symbols' ? this.made.paletteValue(SYMBOL_KIND) :
+              argument.menu === 'symbolConstants' ? this.made.paletteValue(CONSTANT_KIND) : argument.defaultValue);
           return [name, {
             type: this.scratch.ArgumentType[argument.type],
             ...(argument.menu === undefined ? {} : {menu: argument.menu}),

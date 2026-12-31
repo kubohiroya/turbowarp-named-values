@@ -1,10 +1,11 @@
 import {installCascadingMenus} from './cascading-menu.js';
 import {openMakeDialog, openManageDialog, type DialogOptions} from './definition-dialogs.js';
-import {menuGroups, menuItems, type MenuItem, type MenuTexts} from './definition-menu.js';
+import {menuGroups, menuItems, type MenuItem} from './definition-menu.js';
 import {DefinitionStore, readMenuValue, type OwnedDefinition, type StoreRuntime} from './definition-store.js';
 import {offerSymbols} from './definitions-port.js';
 import type {ScratchApi} from './runtime-api.js';
-import {symbolTexts} from './symbol-texts.js';
+import {CONSTANT_KIND} from './constants.js';
+import {constantTexts, symbolTexts, type DefinitionTexts} from './definition-texts.js';
 import {EVENT_USE, GENERAL_USE, readSymbol, SYMBOL_KIND, symbolText} from './symbols.js';
 
 export interface EditedRuntime extends StoreRuntime {
@@ -13,12 +14,26 @@ export interface EditedRuntime extends StoreRuntime {
 }
 interface EditorBlockly {getMainWorkspace?(): {isDragging?(): boolean} | null | undefined}
 
-/** Everything about symbols that the extension and the editor need: the definitions, their menus and dialogs. */
-export class SymbolTools {
+type Kind = typeof SYMBOL_KIND | typeof CONSTANT_KIND;
+interface KindParts {
+  texts(inJapanese: boolean): DefinitionTexts;
+  hasValue: boolean;
+  uses(texts: DefinitionTexts): DialogOptions['uses'];
+}
+const KINDS: Readonly<Record<Kind, KindParts>> = {
+  [SYMBOL_KIND]: {texts: symbolTexts, hasValue: false, uses: (texts) => [
+    {value: GENERAL_USE, label: texts.general, icon: 'general'}, {value: EVENT_USE, label: texts.event, icon: 'event'}
+  ]},
+  [CONSTANT_KIND]: {texts: constantTexts, hasValue: true, uses: () => []}
+};
+const isKind = (kind: string): kind is Kind => Object.hasOwn(KINDS, kind);
+
+/** What the extension and the editor need for the definitions that are made in dialogs: their menus, values and dialogs. */
+export class DefinitionTools {
   private readonly store: DefinitionStore;
   private blockly: EditorBlockly | undefined;
   /** The one that the palette offers, since the last one made is likely the next one used. */
-  private latest: string | undefined;
+  private readonly latest = new Map<Kind, string>();
   private editing: string | undefined;
   private shown: ReadonlyMap<string, string> = new Map();
   private check = true;
@@ -29,7 +44,8 @@ export class SymbolTools {
     private readonly scratch: ScratchApi, private readonly runtime: EditedRuntime,
     private readonly extensionId: string, private readonly isJapanese: () => boolean
   ) {
-    this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE);
+    this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE,
+      new Set(Object.entries(KINDS).filter(([, {hasValue}]) => hasValue).map(([kind]) => kind)));
     this.store.onChange(() => {
       this.check = this.refreshPalette = true;
     });
@@ -41,30 +57,43 @@ export class SymbolTools {
     // The VM has no event for a duplicated sprite. It steps also while no script runs.
     runtime.on('BEFORE_EXECUTE', () => this.step());
     offerSymbols(runtime, this.store, {
-      menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.menuTexts()),
-      resolve: (value) => this.resolve(value)
+      menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
+      resolve: (value) => this.symbol(value)
     });
     const {gui} = scratch;
     gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => undefined);
   }
 
   /** Declares a menu of this extension's own blocks. */
-  public registerMenu(opcode: string, field: string): void {
-    this.store.registerField({opcode, field, kind: SYMBOL_KIND, use: undefined});
+  public registerMenu(kind: Kind, opcode: string, field: string): void {
+    this.store.registerField({opcode, field, kind, use: undefined});
   }
 
-  public menu(): MenuItem[] {
+  public menu(kind: Kind): MenuItem[] {
     const id = this.editedId();
-    return id === undefined ? [] : menuItems(this.store, id, SYMBOL_KIND, undefined, this.menuTexts());
+    return id === undefined ? [] : menuItems(this.store, id, kind, undefined, this.texts(kind));
   }
 
   /** What a new block from the palette has. Undefined when the edited sprite has none to offer. */
-  public paletteValue(): string | undefined {
-    const items = this.menu().filter(({value}) => this.resolve(value));
-    return (items.find(({value}) => readMenuValue(value)!.id === this.latest) ?? items[0])?.value;
+  public paletteValue(kind: Kind): string | undefined {
+    const items = this.menu(kind).filter(({value}) => this.store.find(readMenuValue(value)!.id));
+    return (items.find(({value}) => readMenuValue(value)!.id === this.latest.get(kind)) ?? items[0])?.value;
   }
 
-  /** The value in scripts of what a menu has. It is the same with and without a definition. */
+  /** The value of the constant that a menu has. Undefined without a definition. */
+  public constant(menuValue: unknown): string | undefined {
+    const id = readMenuValue(menuValue)?.id;
+    const found = id === undefined ? undefined : this.store.find(id);
+    return found?.kind === CONSTANT_KIND ? found.value ?? '' : undefined;
+  }
+
+  /** The constants, with the number of blocks that read each. */
+  public constants(): {name: string; value: string; targetId: string; read: number}[] {
+    return this.store.all().filter(({kind}) => kind === CONSTANT_KIND).map(({id, name, value, ownerId}) =>
+      ({name, value: value ?? '', targetId: ownerId, read: this.store.placesOf(id).length}));
+  }
+
+  /** The value in scripts of the symbol that a menu has. It is the same with and without a definition. */
   public valueOf(menuValue: unknown): string {
     const found = readMenuValue(menuValue);
     return found ? symbolText(found.id) : '';
@@ -75,45 +104,40 @@ export class SymbolTools {
     return (id && this.store.find(id)?.name) || '';
   }
 
-  public openMake(): void {
-    this.withOptions((options) => openMakeDialog(options, ({id}) => {
-      this.latest = id;
+  public openMake(kind: Kind): void {
+    this.withOptions(kind, (options) => openMakeDialog(options, ({id}) => {
+      this.latest.set(kind, id);
     }));
   }
 
-  public openManage(): void {
-    this.withOptions((options) => openManageDialog(options));
+  public openManage(kind: Kind): void {
+    this.withOptions(kind, (options) => openManageDialog(options));
   }
 
-  public buttonTexts(): {make: string; manage: string} {
-    return this.texts();
+  public buttonTexts(kind: Kind): {make: string; manage: string} {
+    return this.texts(kind);
   }
 
-  private resolve(value: unknown): OwnedDefinition | undefined {
+  private symbol(value: unknown): OwnedDefinition | undefined {
     const id = readSymbol(value) ?? readMenuValue(value)?.id;
     const found = id === undefined ? undefined : this.store.find(id);
     return found?.kind === SYMBOL_KIND ? found : undefined;
   }
 
-  private texts() {
-    return symbolTexts(this.isJapanese());
-  }
-
-  private menuTexts(): MenuTexts {
-    return this.texts();
+  private texts(kind: Kind): DefinitionTexts {
+    return KINDS[kind].texts(this.isJapanese());
   }
 
   private editedId(): string | undefined {
     return this.runtime.getEditingTarget?.()?.id;
   }
 
-  private withOptions(open: (options: DialogOptions) => void): void {
+  private withOptions(kind: Kind, open: (options: DialogOptions) => void): void {
     const target = this.runtime.targets.find(({id}) => id === this.editedId());
     if (!target || typeof document === 'undefined') return;
-    const texts = this.texts();
+    const texts = this.texts(kind);
     open({
-      store: this.store, kind: SYMBOL_KIND, texts, document,
-      uses: [{value: GENERAL_USE, label: texts.general, icon: 'general'}, {value: EVENT_USE, label: texts.event, icon: 'event'}],
+      store: this.store, kind, texts, document, hasValue: KINDS[kind].hasValue, uses: KINDS[kind].uses(texts),
       owner: {id: target.id, isStage: target.isStage === true, name: target.getName?.() ?? ''}
     });
   }
@@ -123,8 +147,10 @@ export class SymbolTools {
     installCascadingMenus(blockly, (opcode, field) => {
       const known = this.store.fieldFor(opcode, field);
       const id = this.editedId();
-      return known?.kind === SYMBOL_KIND && id !== undefined ?
-        menuGroups(this.store, id, SYMBOL_KIND, known.use, this.menuTexts(), (use) => use === EVENT_USE ? 'event' : 'general') : undefined;
+      if (!known || !isKind(known.kind) || id === undefined) return undefined;
+      const texts = this.texts(known.kind);
+      const uses = KINDS[known.kind].uses(texts);
+      return menuGroups(this.store, id, known.kind, known.use, texts, (use) => uses.find(({value}) => value === use)?.icon);
     });
   }
 

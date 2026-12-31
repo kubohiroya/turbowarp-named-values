@@ -163,6 +163,17 @@
       ]
     },
     {
+      "opcode": "symbolConstant",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "CONSTANT",
+          "type": "STRING",
+          "menu": "symbolConstants"
+        }
+      ]
+    },
+    {
       "opcode": "symbolName",
       "blockType": "REPORTER",
       "arguments": [
@@ -188,6 +199,10 @@
     },
     {
       "id": "storages",
+      "acceptReporters": false
+    },
+    {
+      "id": "symbolConstants",
       "acceptReporters": false
     },
     {

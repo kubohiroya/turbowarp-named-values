@@ -1,6 +1,6 @@
 import type { DefinitionStore, OwnedDefinition } from './definition-store.js';
 import { type IconName } from './icons.js';
-import type { SymbolTexts } from './symbol-texts.js';
+import type { DefinitionTexts } from './definition-texts.js';
 export interface Choice {
     value: string;
     label: string;
@@ -9,8 +9,10 @@ export interface Choice {
 export interface DialogOptions {
     store: DefinitionStore;
     kind: string;
-    texts: SymbolTexts;
-    /** The uses to choose from, and their labels. The first is chosen at the start. */
+    texts: DefinitionTexts;
+    /** Whether this kind has a value. */
+    hasValue: boolean;
+    /** The uses to choose from. The first is chosen at the start. Empty for a kind that has one use only. */
     uses: readonly Choice[];
     /** The sprite or stage that is edited. */
     owner: {

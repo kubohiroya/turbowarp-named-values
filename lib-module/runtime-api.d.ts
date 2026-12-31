@@ -28,6 +28,7 @@ export interface ScratchApi {
     };
     BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string> & {
         readonly BUTTON?: string;
+        readonly LABEL?: string;
     };
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
     Cast: {

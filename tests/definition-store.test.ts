@@ -3,7 +3,7 @@ import {DefinitionStore, menuValue, type StoreTarget} from '../src/definition-st
 import {menuGroups, menuItems} from '../src/definition-menu.js';
 import {SYMBOLS_PORT, type SymbolsPort} from '../src/definitions-port.js';
 import {NamedValuesExtension} from '../src/extension.js';
-import {symbolTexts} from '../src/symbol-texts.js';
+import {symbolTexts} from '../src/definition-texts.js';
 import {EVENT_USE, GENERAL_USE, readSymbol, symbolText} from '../src/symbols.js';
 import {host, ID} from './helpers.js';
 
@@ -25,7 +25,7 @@ function project(...targets: StoreTarget[]) {
     emitProjectChanged: () => runtime.emit('PROJECT_CHANGED')
   };
   let count = 0;
-  const store = new DefinitionStore(runtime, ID, GENERAL_USE, () => `id${count += 1}`);
+  const store = new DefinitionStore(runtime, ID, GENERAL_USE, new Set(['constant']), () => `id${count += 1}`);
   store.registerField({opcode: OPCODE, field: 'SYMBOL', kind, use: undefined});
   const define = (owner: string, name: string, scope: 'global' | 'sprite' = 'global', use = GENERAL_USE) =>
     store.create(owner, {kind, name, scope, use});
@@ -73,7 +73,7 @@ it('renames in every block without changing the id, and clears what was compiled
   use(dog, menuValue(made));
   store.reconcile();
   expect(store.placesOf(made.id)).toHaveLength(2);
-  store.rename(made.id, 'bump');
+  store.update(made.id, {name: 'bump'});
   expect([value(cat), value(dog)]).toEqual(['id1:bump', 'id1:bump']);
   expect(dog.resetCache).toHaveBeenCalled();
   expect(store.find('id1')?.name).toBe('bump');
@@ -191,7 +191,7 @@ it('gives the value of a symbol, which only has the id, and its present name', (
   expect(port.valueOf('q')).toBe(symbol);
   expect(port.menuItems('cat', 'general')).toEqual([]);
   const {blocks} = values.getInfo() as {blocks: {func?: string; opcode?: string; arguments: Record<string, {defaultValue?: string}>}[]};
-  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeSymbol', 'manageSymbols']);
+  expect(blocks.flatMap(({func}) => func ?? [])).toEqual(['makeConstant', 'manageConstants', 'makeSymbol', 'manageSymbols']);
   expect(blocks.find(({opcode}) => opcode === 'symbol')!.arguments.SYMBOL!.defaultValue).toBe('q:hit');
 });
 
@@ -210,6 +210,62 @@ it('takes the menus of other extensions: their blocks count as uses and follow a
   store.remove(made.id);
   expect(port.menuItems('cat', 'event')).toEqual([{text: '⚠ hit (not defined)', value: `${made.id}:hit`}]);
   expect(port.resolve(`${made.id}:hit`)).toBeUndefined();
+});
+
+it('gives the value of a constant made in the editor, wherever a constant can be used', () => {
+  const block = (opcode: string, fields = {}, inputs = {}) => ({opcode, fields, inputs});
+  const cat = sprite('cat');
+  const {runtime} = project(sprite('stage'), cat);
+  const {scratch} = host(Object.assign(runtime, {getEditingTarget: () => cat}) as never);
+  scratch.BlockType = {...scratch.BlockType, BUTTON: 'button', LABEL: 'label'};
+  const values = new NamedValuesExtension(scratch);
+  cat.extensionStorage = {[ID]: {version: 1, definitions: [{id: 'q', kind: 'constant', name: 'list', scope: 'global', use: 'general', value: 'a,b'}]}};
+  Object.assign(cat.blocks._blocks, {
+    choices: block(`${ID}_defineChoices`, {}, {NAME: {block: 'name'}, TEXT: {block: 'made'}, SEPARATOR: {block: 'comma'}}),
+    named: block(`${ID}_defineConstant`, {}, {NAME: {block: 'name'}, VALUE: {block: 'made'}}),
+    name: block('text', {TEXT: {value: 'letters'}}), comma: block('text', {TEXT: {value: ','}}),
+    made: block(`${ID}_symbolConstant`, {CONSTANT: {value: 'q:list'}})
+  });
+  runtime.emitProjectChanged();
+  expect(values.symbolConstant({CONSTANT: 'q:old'})).toBe('a,b');
+  expect([values.symbolConstant({CONSTANT: 'gone:x'}), values.symbolConstant({CONSTANT: ''})]).toEqual(['', '']);
+  expect(values.choiceMenu().map(({value}) => value)).toEqual(['letters: a', 'letters: b']);
+  expect(values.constant({NAME: 'letters'})).toBe('a,b');
+  expect(values.symbolConstantMenu()).toEqual([{text: 'list', value: 'q:list'}]);
+  // A constant is no symbol, and neither menu has the other's.
+  expect(values.symbolMenu()).toEqual([{text: '(nothing defined)', value: ''}]);
+  expect(values.getInspectorConstants()).toEqual([
+    {name: 'list', value: 'a,b', targetId: 'cat', blockId: '', read: 1},
+    {name: 'letters', value: 'a,b', targetId: 'cat', blockId: 'named', read: 0}
+  ]);
+  // Named constants come last, after the note on when to use them.
+  const {blocks} = values.getInfo() as {blocks: ({opcode?: string; blockType: string} | '---')[]};
+  expect(blocks.slice(-4).map((item) => item === '---' ? item : item.opcode ?? item.blockType)).toEqual(['---', 'label', 'defineConstant', 'constant']);
+  expect(blocks[2]).toMatchObject({opcode: 'symbolConstant'});
+});
+
+it('copies the value with a constant, and does not make up a value that is lost', () => {
+  const [stage, cat] = [sprite('stage'), sprite('cat')];
+  const {runtime, store} = project(stage, cat);
+  store.registerField({opcode: 'c', field: 'CONSTANT', kind: 'constant', use: undefined});
+  const reads = (target: StoreTarget, text: string) => {
+    target.blocks._blocks.c = {opcode: 'c', fields: {CONSTANT: {value: text}}};
+  };
+  const made = store.create('cat', {kind: 'constant', name: 'size', scope: 'sprite', use: GENERAL_USE, value: '5'});
+  reads(cat, menuValue(made));
+  store.reconcile();
+  const copy = sprite('cat2');
+  reads(copy, menuValue(made));
+  const other = sprite('other');
+  reads(other, 'far:speed');
+  runtime.targets.push(copy, other);
+  store.reconcile();
+  expect(store.all().filter(({ownerId}) => ownerId === 'cat2')).toMatchObject([{name: 'size', value: '5', scope: 'sprite'}]);
+  expect(store.missing().map(({name}) => name)).toEqual(['speed']);
+  store.restore('far', {name: 'speed', value: '9'});
+  expect(store.find('far')).toMatchObject({ownerId: 'stage', value: '9'});
+  store.update(made.id, {name: 'size', value: '6'});
+  expect(store.all().filter(({name}) => name === 'size').map(({value: content}) => content)).toEqual(['6', '5']);
 });
 
 it('reads only symbols as symbols', () => {

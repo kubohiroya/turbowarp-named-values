@@ -14,6 +14,8 @@ export interface Definition {
   readonly scope: DefinitionScope;
   /** What it is for, when a kind has several uses. */
   readonly use: string;
+  /** Only for a kind that has one. */
+  readonly value?: string;
 }
 
 export interface OwnedDefinition extends Definition {
@@ -65,6 +67,7 @@ export interface NewDefinition {
   name: string;
   scope: DefinitionScope;
   use: string;
+  value?: string;
 }
 
 interface Repair {defined: boolean; pointed: boolean}
@@ -74,7 +77,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isDefinition = (value: unknown): value is Definition =>
   isRecord(value) && ['id', 'kind', 'name', 'use'].every((key) => typeof value[key] === 'string') &&
-  value.id !== '' && (value.scope === 'global' || value.scope === 'sprite');
+  value.id !== '' && (value.value === undefined || typeof value.value === 'string') && (value.scope === 'global' || value.scope === 'sprite');
 
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export const menuValue = ({id, name}: Pick<Definition, 'id' | 'name'>): string => `${id}:${name}`;
@@ -104,6 +107,8 @@ export class DefinitionStore {
     private readonly storageKey: string,
     /** The use of a definition that is made again when no block tells it. */
     private readonly defaultUse: string,
+    /** Kinds with a value. One that is missing cannot be made again without asking for its value. */
+    private readonly valueKinds: ReadonlySet<string> = new Set(),
     private readonly newId: () => string = randomId
   ) {
     for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'targetWasRemoved']) runtime.on(event, () => this.forget());
@@ -158,20 +163,23 @@ export class DefinitionStore {
       item.ownerId === ownerId && item.kind === kind && item.name === wanted && item.id !== exceptId) ? 'taken' : undefined;
   }
 
-  public create(ownerId: string, {kind, name, scope, use}: NewDefinition): OwnedDefinition {
+  public create(ownerId: string, {kind, name, scope, use, value}: NewDefinition): OwnedDefinition {
     this.requireName(ownerId, kind, name);
-    const id = this.add(this.original(ownerId), {id: this.newId(), kind, name: name.trim(), scope, use});
+    const id = this.add(this.original(ownerId), {
+      id: this.newId(), kind, name: name.trim(), scope, use, ...(value === undefined ? {} : {value})
+    });
     this.changed();
     return this.find(id)!;
   }
 
   /** The id stays, so blocks and values that were kept still mean the same definition. */
-  public rename(id: string, name: string): void {
+  public update(id: string, {name, value}: {name: string; value?: string | undefined}): void {
     const before = this.require(id);
     this.requireName(before.ownerId, before.kind, name, id);
     const owner = this.original(before.ownerId);
     const next = name.trim();
-    this.write(owner, this.stored(owner).map((item) => isDefinition(item) && item.id === id ? {...item, name: next} : item));
+    this.write(owner, this.stored(owner).map((item) => isDefinition(item) && item.id === id ?
+      {...item, name: next, ...(value === undefined ? {} : {value})} : item));
     this.point(this.references().get(id)?.places ?? [], {id, name: next});
     this.changed();
   }
@@ -197,12 +205,16 @@ export class DefinitionStore {
   }
 
   /** Defines a missing one again, on the stage, under the id that the blocks have. */
-  public restore(id: string): OwnedDefinition {
+  public restore(id: string, details: {name?: string; value?: string | undefined} = {}): OwnedDefinition {
     const lost = this.missing().find((item) => item.id === id);
     if (!lost) throw new Error('Nothing refers to this definition, or it is defined.');
-    this.restoreOnStage(lost);
+    this.restoreOnStage({...lost, name: details.name ?? lost.name}, details.value);
     this.changed();
     return this.find(id)!;
+  }
+
+  public stageId(): string | undefined {
+    return this.originals().find((target) => target.isStage)?.id;
   }
 
   /** The values that menus have for one id: the name in them can differ while it is missing. */
@@ -223,7 +235,8 @@ export class DefinitionStore {
    *   A sprite whose blocks refer to a definition only for another sprite gets one of its own.
    * - The same sprite file can be added twice. The later sprite gets new ids for the definitions only for it. Of a
    *   global one there is only one, so the later sprite uses that of the earlier, as a duplicate does.
-   * - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage.
+   * - A sprite that was added can refer to definitions of the project it comes from. They are made on the stage,
+   *   except those with a value, which nobody here knows.
    * - Blocks that were kept elsewhere can have an old name.
    *
    * Returns whether blocks were changed.
@@ -295,14 +308,14 @@ export class DefinitionStore {
     for (const {id, places} of [...this.references().values()]) {
       const definition = this.find(id);
       if (definition?.scope !== 'sprite') continue;
-      const {kind, name, use} = definition;
+      const {kind, name, use, value} = definition;
       for (const targetId of new Set(places.map((place) => place.targetId))) {
         if (targetId === definition.ownerId) continue;
         const target = this.original(targetId);
         const same = this.all().find((item) =>
-          item.ownerId === targetId && item.kind === kind && item.use === use && item.name === name);
+          item.ownerId === targetId && item.kind === kind && item.use === use && item.name === name && item.value === value);
         const own = same?.id ?? this.add(target, {
-          id: this.newId(), kind, use, name: this.freeName(targetId, kind, name), scope: target.isStage ? 'global' : 'sprite'
+          id: this.newId(), kind, use, name: this.freeName(targetId, kind, name), scope: target.isStage ? 'global' : 'sprite', ...(value === undefined ? {} : {value})
         });
         repair.pointed = this.point(places.filter((place) => place.targetId === targetId), this.find(own)!) || repair.pointed;
         repair.defined ||= !same;
@@ -317,19 +330,19 @@ export class DefinitionStore {
     if (old.size === targets.length) return repair;
     for (const lost of this.missing()) {
       // One that other sprites miss as well was removed on purpose.
-      if (lost.places.some(({targetId}) => old.has(targetId))) continue;
+      if (this.valueKinds.has(lost.kind) || lost.places.some(({targetId}) => old.has(targetId))) continue;
       repair.pointed = this.restoreOnStage(lost) || repair.pointed;
       repair.defined = true;
     }
     return repair;
   }
 
-  private restoreOnStage({id, kind, name, use, places}: DefinitionUse): boolean {
+  private restoreOnStage({id, kind, name, use, places}: DefinitionUse, value?: string): boolean {
     const stage = this.originals().find((target) => target.isStage);
     if (!stage) return false;
     const free = this.freeName(stage.id, kind, name || '?');
-    this.add(stage, {id, kind, use: use ?? this.defaultUse, scope: 'global', name: free});
-    return free !== name && this.point(places, {id, name: free});
+    this.add(stage, {id, kind, use: use ?? this.defaultUse, scope: 'global', name: free, ...(value === undefined ? {} : {value})});
+    return this.point(places, {id, name: free});
   }
 
   private read(): Map<string, OwnedDefinition> {
@@ -338,8 +351,8 @@ export class DefinitionStore {
     for (const target of this.originals()) {
       for (const item of this.stored(target)) {
         if (!isDefinition(item) || index.has(item.id)) continue;
-        const {id, kind, name, scope, use} = item;
-        index.set(id, {id, kind, name, scope, use, ownerId: target.id, ownerName: target.isStage ? undefined : target.getName?.() ?? ''});
+        const {id, kind, name, scope, use, value} = item;
+        index.set(id, {id, kind, name, scope, use, ...(value === undefined ? {} : {value}), ownerId: target.id, ownerName: target.isStage ? undefined : target.getName?.() ?? ''});
       }
     }
     this.index = index;
