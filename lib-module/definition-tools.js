@@ -5,6 +5,7 @@ import { DefinitionStore, readMenuValue } from './definition-store.js';
 import { offerSymbols } from './definitions-port.js';
 import { CONSTANT_KIND } from './constants.js';
 import { constantTexts, symbolTexts } from './definition-texts.js';
+import { STATE_KIND } from './states.js';
 import { EVENT_USE, GENERAL_USE, readSymbol, SYMBOL_KIND, symbolText } from './symbols.js';
 const KINDS = {
     [SYMBOL_KIND]: { texts: symbolTexts, hasValue: false, uses: (texts) => [
@@ -27,7 +28,7 @@ export class DefinitionTools {
         this.check = true;
         this.refresh = false;
         this.refreshPalette = false;
-        this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE, new Set(Object.entries(KINDS).filter(([, { hasValue }]) => hasValue).map(([kind]) => kind)));
+        this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE, new Set([STATE_KIND, ...Object.entries(KINDS).filter(([, { hasValue }]) => hasValue).map(([kind]) => kind)]));
         this.store.onChange(() => {
             this.check = this.refreshPalette = true;
         });
@@ -97,6 +98,10 @@ export class DefinitionTools {
         const id = this.symbolId(value);
         const found = id === undefined ? undefined : this.store.find(id);
         return found?.kind === SYMBOL_KIND ? found : undefined;
+    }
+    /** For when only what the palette tells has changed. */
+    showPaletteAgain() {
+        this.refreshPalette = true;
     }
     /** Has the blocks made again, for when their shape changed. */
     showAgain() {

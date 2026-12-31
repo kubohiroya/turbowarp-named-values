@@ -97,11 +97,14 @@ export async function buildSamples({check = false} = {}) {
       }
     }
     assert.ok(extensionBlocks > 0, 'Each sample must use this extension');
-    project.extensions = [extension.id];
+    // Other extensions stay links, so that their own releases reach the sample.
+    const others = sample.extensionURLs ?? {};
+    assert.ok(Object.values(others).every(url => url.startsWith('https://')), 'Link other extensions over https');
+    project.extensions = [extension.id, ...Object.keys(others)];
     // Embed the distributed file as is: TurboWarp Plus Editor compares its bytes with the npm release
     // and opens an official build without a question. Any added line would make it a different file.
     const extensionURL = `data:application/javascript;base64,${Buffer.from(bundle).toString('base64')}`;
-    project.extensionURLs = {[extension.id]: extensionURL};
+    project.extensionURLs = {[extension.id]: extensionURL, ...others};
     entries.set('project.json', Buffer.from(`${JSON.stringify(project)}\n`));
     const output = new URL(`samples/${sample.name}.sb3`, root);
     const archive = zip(entries);

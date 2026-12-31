@@ -6,6 +6,7 @@ import {offerSymbols} from './definitions-port.js';
 import type {ScratchApi} from './runtime-api.js';
 import {CONSTANT_KIND} from './constants.js';
 import {constantTexts, symbolTexts, type DefinitionTexts} from './definition-texts.js';
+import {STATE_KIND} from './states.js';
 import {EVENT_USE, GENERAL_USE, readSymbol, SYMBOL_KIND, symbolText} from './symbols.js';
 
 export interface EditedRuntime extends StoreRuntime {
@@ -31,7 +32,7 @@ const isKind = (kind: string): kind is Kind => Object.hasOwn(KINDS, kind);
 
 /** What the extension and the editor need for the definitions that are made in dialogs: their menus, values and dialogs. */
 export class DefinitionTools {
-  private readonly store: DefinitionStore;
+  public readonly store: DefinitionStore;
   private blockly: EditorBlockly | undefined;
   /** The one that the palette offers, since the last one made is likely the next one used. */
   private readonly latest = new Map<string, string>();
@@ -46,7 +47,7 @@ export class DefinitionTools {
     private readonly extensionId: string, private readonly isJapanese: () => boolean
   ) {
     this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE,
-      new Set(Object.entries(KINDS).filter(([, {hasValue}]) => hasValue).map(([kind]) => kind)));
+      new Set([STATE_KIND, ...Object.entries(KINDS).filter(([, {hasValue}]) => hasValue).map(([kind]) => kind)]));
     this.store.onChange(() => {
       this.check = this.refreshPalette = true;
     });
@@ -129,6 +130,11 @@ export class DefinitionTools {
     const id = this.symbolId(value);
     const found = id === undefined ? undefined : this.store.find(id);
     return found?.kind === SYMBOL_KIND ? found : undefined;
+  }
+
+  /** For when only what the palette tells has changed. */
+  public showPaletteAgain(): void {
+    this.refreshPalette = true;
   }
 
   /** Has the blocks made again, for when their shape changed. */

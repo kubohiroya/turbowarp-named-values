@@ -14,6 +14,10 @@ A TurboWarp extension that gives names to constants and to sets of choices (enum
 
 Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last choice` shows `west`. See [`samples/README.md`](samples/README.md) for the sources.
 
+[**Open "Save and load"**](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-named-values%2Fsamples%2Fsave-and-load.sb3) · [Download SB3](https://kubohiroya.github.io/turbowarp-named-values/samples/save-and-load.sb3)
+
+Space adds points, an item and a star, S saves, and L loads. The green flag starts again and keeps `best score`.
+
 ## What it does
 
 - Define a [constant](#constants) once, in a dialog of the editor, and use it anywhere in the project.
@@ -24,6 +28,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 - Use [scope variables](#scope-variables): variables that exist only inside one block of a script, so nothing else can change them.
 - Make [symbols](#symbols) in a dialog of the editor. Two never mix, also with the same name.
 - Send [events](#events) with data to other sprites, which handle them in order
+- Take the whole [state](#saving-and-restoring-the-state) of the project or a sprite, to start again or to save and load a game
 - Declare the shape of the items of a list with a schema of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions) (0.20.0 or later), for the list table of TurboWarp Plus Editor.
 - Put arrays and objects in lists and variables as they are, instead of as JSON text.
 - See every constant with its value, beside the variables, in the Properties panel of TurboWarp Plus Editor.
@@ -46,7 +51,7 @@ Click the green flag. `heading` shows `east`, `choices` shows `4`, and `last cho
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.6.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.7.0
 ```
 
 ## Quick start
@@ -147,6 +152,50 @@ Sprite:
 
 The details are in [Events: design and development](docs/events.md).
 
+## Saving and restoring the state
+
+Get the **state** of the whole project, the stage or a sprite as one text, and put it back later. It has variables and lists, position, direction, size, costume, visibility, effects, volume and layers. The state of a sprite also has all its clones.
+
+**Variables that are left out.** Right-click a variable that should stay, such as a best score, and choose **Leave out of states**. **Variables Not in States** in the palette does the same. All other variables and lists of Scratch are in every state.
+
+**Start again, and keep the best score.**
+
+1. Bring the project to its start, press **Prepare the Current State** in the palette, and call it "start".
+2. Put this one block anywhere. It connects to nothing, and works before any script starts.
+
+```text
+each time the green flag is clicked, first go back to [start]
+```
+
+After you edit positions or values, press **Replace with the current state** in **Manage Prepared States**.
+
+**Save and load.** Keep the saved game in a [scope variable](#scope-variables), which is never in a state. [TurboWarp-Browser-Storage](https://github.com/kubohiroya/turbowarp-browser-storage) keeps it in the browser.
+
+```text
+when [s] key pressed
+  scope [saved game]
+    set [saved game] to (state of [the whole project])
+    save value [saved game] in storage [save] as [slot 1]
+
+when [l] key pressed
+  scope [saved game]
+    set [saved game] to (value of [slot 1] in storage [save])
+    go back to state [saved game]
+```
+
+In a variable of Scratch, the next save would have the one before in it, and each would be larger. If you use one, always choose **Leave out of states** for it.
+
+**What happens then.**
+
+- Clones that come back start with `when I come back as a clone`, not with "when I start as a clone". Without that block they do nothing.
+- The scripts of the stage and the sprites themselves go on. To continue from a scene, broadcast a message after going back, and use "stop other scripts in sprite" where it is received.
+- Variables that are not in the state become 0 or empty. `problem with the last state` tells which.
+- A text that is not a state changes nothing.
+
+**Named data, too.** Data of [Structured Data](https://github.com/kubohiroya/turbowarp-structured-data) is not in a state. Keep `to JSON [bag]` in another scope variable and save it, and read it with `parse JSON […] as [bag]` when you load.
+
+The details are in [States: design and development](docs/states.md).
+
 ## Scope variables
 
 A `scope` block has variables that exist only inside it. Use them for values that one script needs while it works.
@@ -170,7 +219,7 @@ scope [total] = [0] [count] = [0] (+)(-)
 | Value | Use |
 |---|---|
 | Needed only while one script works | Scope variable |
-| Kept by a sprite, or shared by the project | Variable of Scratch |
+| Kept by a sprite, or shared by the project | Variable of Scratch. Saved and restored together as a [state](#saving-and-restoring-the-state) |
 | Never changes | [Constant](#constants) |
 
 The details are in [Scope variables: design](docs/scopes.md).
@@ -251,6 +300,64 @@ Adds a number to a variable of a scope around this block.
 | Opcode | `changeScopeVariable` |
 | `NAME` | String, menu |
 | `VALUE` | Number, default: `1` |
+
+### `each time the green flag is clicked, first go back to [STATE]`
+
+With every green flag, puts back a prepared state before any script starts. It connects to nothing, and works in any sprite or the stage. A click on the block does it at once.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `restoreAtFlag` |
+| `STATE` | String, menu |
+
+### `go back to [STATE]`
+
+Puts back a state that was prepared in the editor with "Prepare the Current State".
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `restorePrepared` |
+| `STATE` | String, menu |
+
+### `state of [WHO]`
+
+Returns the present state of the whole project, the stage, or a sprite with its clones, as one text: variables and lists, position and looks. Variables that were marked to be left out are not in it. Keep the text in a scope variable, and save it with TurboWarp-Browser-Storage.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `captureState` |
+| `WHO` | String, menu |
+
+### `go back to state [TEXT]`
+
+Puts back a state that `state of` returned. The clones are made again. The scripts of the stage and sprites go on; only those of the old clones end. Variables that are not in the state become 0 or empty. A text that is not a state changes nothing.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `restoreState` |
+| `TEXT` | String, default: empty text |
+
+### `when I come back as a clone`
+
+Starts in each clone that a state brought back, in place of "when I start as a clone", after its variables and looks came back.
+
+| Property | Value |
+|---|---|
+| Type | Event |
+| Opcode | `whenCloneRestored` |
+
+### `problem with the last state`
+
+Tells why the last state was not taken or put back, or what of it did not match. Empty when all went well.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `lastStateProblem` |
 
 ### `when event [EVENT] arrives, up to [LIMIT] at once`
 

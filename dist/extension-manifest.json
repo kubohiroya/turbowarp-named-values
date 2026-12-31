@@ -31,6 +31,17 @@
       ]
     },
     {
+      "opcode": "captureState",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "WHO",
+          "type": "STRING",
+          "menu": "stateOwners"
+        }
+      ]
+    },
+    {
       "opcode": "changeScopeVariable",
       "blockType": "COMMAND",
       "arguments": [
@@ -220,6 +231,11 @@
       "arguments": []
     },
     {
+      "opcode": "lastStateProblem",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
       "opcode": "removeEventHandler",
       "blockType": "COMMAND",
       "arguments": [
@@ -230,6 +246,38 @@
         },
         {
           "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "restoreAtFlag",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "states"
+        }
+      ]
+    },
+    {
+      "opcode": "restorePrepared",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "states"
+        }
+      ]
+    },
+    {
+      "opcode": "restoreState",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "TEXT",
           "type": "STRING"
         }
       ]
@@ -328,6 +376,11 @@
       ]
     },
     {
+      "opcode": "whenCloneRestored",
+      "blockType": "EVENT",
+      "arguments": []
+    },
+    {
       "opcode": "whenEvent",
       "blockType": "LOOP",
       "arguments": [
@@ -370,6 +423,14 @@
     },
     {
       "id": "scopeVariables",
+      "acceptReporters": false
+    },
+    {
+      "id": "stateOwners",
+      "acceptReporters": false
+    },
+    {
+      "id": "states",
       "acceptReporters": false
     },
     {

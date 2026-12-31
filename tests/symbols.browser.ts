@@ -277,3 +277,78 @@ test('constants are made in a dialog with their value, and follow a change', () 
   await dialog.getByRole('button', {name: '閉じる'}).click();
   for (const compiled of [false, true]) await expect.poll(async () => (await call<{value: unknown}>('run', compiled)).value).toBe('9');
 }));
+
+test('the state starts again, and is saved and loaded with the clones', () => editor(async (page, call) => {
+  const dialog = page.locator('dialog');
+  const ok = () => dialog.getByRole('button', {name: 'OK'}).click();
+  const values = async () => [await call('variable', 'Stage', '最高点'), await call('variable', 'ねこ', '体力'), await call('variable', 'ねこ', '持ち物'), await call('clones')];
+  await call('variables', 'ねこ');
+  await call('setVariable', 'ねこ', '体力', 3);
+  await call('press', 'chooseTransient');
+  await expect(dialog.getByText('クラウド変数は')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', {name: '☁ 世界'})).toHaveCount(0);
+  await dialog.getByRole('checkbox', {name: '最高点'}).check();
+  await shoot(page, 'states-left-out');
+  await ok();
+  assert.deepEqual(await call('marked', 'Stage'), ['最高点']);
+  assert.equal(await call('variableMenu', 'read'), '状態に入れない');
+  assert.deepEqual(await call('marked', 'ねこ'), ['体力']);
+  assert.equal(await call('variableMenu', 'read'), '状態に入れる');
+  assert.deepEqual(await call('marked', 'ねこ'), []);
+
+  await call('clone', 'ねこ');
+  await call('press', 'makeState');
+  await expect(dialog.getByLabel('名前')).toHaveValue('はじめ');
+  await expect(dialog.getByText(/クローン 1$/)).toBeVisible();
+  await dialog.getByLabel('名前').fill('');
+  await ok();
+  await expect(dialog.getByRole('alert')).toHaveText('名前を入れてください。');
+  await dialog.getByLabel('名前').fill('はじめ');
+  await ok();
+  await expect(dialog).toHaveCount(0);
+  const [state] = await call<string[]>('preparedStates');
+  assert.match(state!, /^\w+:はじめ$/);
+  await call('stateScripts', state, 'ねこ');
+  assert.deepEqual(await call('statesShown'), [['はじめ', false], ['ねこ', false]]);
+  await shoot(page, 'states-blocks');
+
+  for (const compiled of [false, true]) {
+    await call('setVariable', 'ねこ', '体力', 1);
+    await call('setVariable', 'ねこ', '持ち物', []);
+    await call('setVariable', 'Stage', '最高点', 120);
+    assert.equal((await call<{value: unknown}>('run', compiled)).value, 3);
+    assert.deepEqual(await values(), [120, 3, ['剣', '盾'], 1]);
+  }
+
+  // A state from before the names changed. The menu follows the sprite.
+  await call('setVariable', 'ねこ', '体力', 2);
+  const saved = await call('primitive', 'captureState', {WHO: '_project_'}, 'ねこ');
+  await call('renameVariable', 'ねこ', '体力', 'ライフ');
+  await call('renameSprite', 'ねこ', 'とら');
+  await expect.poll(async () => (await call<[string][]>('statesShown'))[1]![0]).toBe('とら');
+  await call('setVariable', 'とら', 'ライフ', 9);
+  await call('primitive', 'restoreState', {TEXT: saved}, 'とら');
+  assert.equal(await call('variable', 'とら', 'ライフ'), 2);
+  assert.equal(await call('primitive', 'lastStateProblem', {}, 'とら'), '');
+
+  await call('press', 'manageStates');
+  await expect(dialog.getByText('1か所で使用中')).toBeVisible();
+  await expect(dialog.getByText(/^いまと違うもの：ステージ, とら$/)).toBeVisible();
+  await expect(dialog.getByText(/クローンが動きません：とら$/)).toBeVisible();
+  await shoot(page, 'states-manage');
+  await dialog.getByRole('button', {name: 'いまの状態で作り直す'}).click();
+  await expect(dialog.getByText('作り直しました')).toBeVisible();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+  await call('reload');
+  assert.equal((await call<{value: unknown}>('run', true)).value, 2);
+
+  await call('edit', 'とら');
+  await call('press', 'manageStates');
+  await dialog.getByRole('button', {name: '削除する'}).click();
+  await dialog.getByRole('button', {name: '本当に削除する'}).click();
+  await expect(dialog.getByText('用意した状態はまだありません。')).toBeVisible();
+  await dialog.getByRole('button', {name: '閉じる'}).click();
+  await expect.poll(async () => (await call<[string][]>('statesShown'))[0]![0]).toBe('はじめ（定義がありません）');
+  await call('setVariable', 'とら', 'ライフ', 8);
+  assert.equal((await call<{value: unknown}>('run', true)).value, 8);
+}));

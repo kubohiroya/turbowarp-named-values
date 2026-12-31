@@ -178,6 +178,61 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "restoreAtFlag",
+			"blockType": "COMMAND",
+			"text": "each time the green flag is clicked, first go back to [STATE]",
+			"description": "With every green flag, puts back a prepared state before any script starts. It connects to nothing, and works in any sprite or the stage. A click on the block does it at once.",
+			"arguments": { "STATE": {
+				"type": "STRING",
+				"menu": "states"
+			} }
+		},
+		{
+			"opcode": "restorePrepared",
+			"blockType": "COMMAND",
+			"text": "go back to [STATE]",
+			"description": "Puts back a state that was prepared in the editor with \"Prepare the Current State\".",
+			"arguments": { "STATE": {
+				"type": "STRING",
+				"menu": "states"
+			} }
+		},
+		{
+			"opcode": "captureState",
+			"blockType": "REPORTER",
+			"text": "state of [WHO]",
+			"description": "Returns the present state of the whole project, the stage, or a sprite with its clones, as one text: variables and lists, position and looks. Variables that were marked to be left out are not in it. Keep the text in a scope variable, and save it with TurboWarp-Browser-Storage.",
+			"arguments": { "WHO": {
+				"type": "STRING",
+				"menu": "stateOwners",
+				"defaultValue": "_project_"
+			} }
+		},
+		{
+			"opcode": "restoreState",
+			"blockType": "COMMAND",
+			"text": "go back to state [TEXT]",
+			"description": "Puts back a state that `state of` returned. The clones are made again. The scripts of the stage and sprites go on; only those of the old clones end. Variables that are not in the state become 0 or empty. A text that is not a state changes nothing.",
+			"arguments": { "TEXT": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
+		},
+		{
+			"opcode": "whenCloneRestored",
+			"blockType": "EVENT",
+			"text": "when I come back as a clone",
+			"description": "Starts in each clone that a state brought back, in place of \"when I start as a clone\", after its variables and looks came back.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastStateProblem",
+			"blockType": "REPORTER",
+			"text": "problem with the last state",
+			"description": "Tells why the last state was not taken or put back, or what of it did not match. Empty when all went well.",
+			"arguments": {}
+		},
+		{
 			"opcode": "whenEvent",
 			"blockType": "LOOP",
 			"text": "when event [EVENT] arrives, up to [LIMIT] at once",
@@ -495,6 +550,14 @@ var block_definitions_default = {
 		"eventTimes": {
 			"acceptReporters": false,
 			"items": "eventTimesMenu"
+		},
+		"states": {
+			"acceptReporters": false,
+			"items": "stateMenu"
+		},
+		"stateOwners": {
+			"acceptReporters": false,
+			"items": "whoMenu"
 		}
 	}
 };
@@ -794,6 +857,12 @@ var japaneseLabels = {
 	scopeVariable: "[NAME]",
 	setScopeVariable: "[NAME] を [VALUE] にする",
 	changeScopeVariable: "[NAME] を [VALUE] ずつ変える",
+	restoreAtFlag: "緑の旗が押されるたびに、最初に [STATE] に戻す",
+	restorePrepared: "[STATE] に戻す",
+	captureState: "[WHO] の状態",
+	restoreState: "状態 [TEXT] に戻す",
+	whenCloneRestored: "クローンが復元されたとき",
+	lastStateProblem: "直前の状態の問題",
 	whenEvent: "イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで",
 	eventData: "届いたイベントの [PATH]",
 	keepEvent: "届いたイベントを [NAME] として残す",
@@ -1037,7 +1106,11 @@ var STYLE = `
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
-.kubohiroya-definitions li button{padding:4px 10px}`;
+.kubohiroya-definitions li button{padding:4px 10px}
+.kubohiroya-definitions select{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions li.tall>span{flex-basis:100%}
+.kubohiroya-definitions .warning{color:#b3261e}
+.kubohiroya-definitions li label{flex:1;padding:2px 0;cursor:pointer}`;
 function make(document, tag, set = {}, ...children) {
 	const element = document.createElement(tag);
 	Object.assign(element, set);
@@ -1242,8 +1315,8 @@ function radios(document, label, name, choices, first = choices[0]?.value) {
 }
 // src/definition-store.ts
 var FORMAT_VERSION = 1;
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var isDefinition = (value) => isRecord(value) && [
+var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isDefinition = (value) => isRecord$1(value) && [
 	"id",
 	"kind",
 	"name",
@@ -1596,12 +1669,12 @@ var DefinitionStore = class {
 	/** Also what this version cannot read, so that it is not lost when the project is saved. */
 	stored(target) {
 		const saved = target.extensionStorage?.[this.storageKey];
-		return isRecord(saved) && Array.isArray(saved.definitions) ? saved.definitions : [];
+		return isRecord$1(saved) && Array.isArray(saved.definitions) ? saved.definitions : [];
 	}
 	write(target, definitions) {
 		const storage = target.extensionStorage ?? (target.extensionStorage = {});
 		const saved = storage[this.storageKey];
-		const { version, ...rest } = isRecord(saved) ? { ...saved } : {};
+		const { version, ...rest } = isRecord$1(saved) ? { ...saved } : {};
 		delete rest.definitions;
 		storage[this.storageKey] = definitions.length === 0 && Object.keys(rest).length === 0 ? void 0 : {
 			...rest,
@@ -1713,7 +1786,7 @@ function offerSymbols(runtime, store, parts) {
 	Object.assign(runtime, { [SYMBOLS_PORT]: port });
 }
 // src/definition-texts.ts
-var english$1 = (noun, change, plural = `${noun}s`) => ({
+var english$2 = (noun, change, plural = `${noun}s`) => ({
 	make: `Make a ${noun}`,
 	manage: `Manage ${plural}`,
 	makeTitle: (where) => `New ${noun} in ${where}`,
@@ -1750,7 +1823,7 @@ var english$1 = (noun, change, plural = `${noun}s`) => ({
 	missingNote: `Blocks use these ${plural.toLowerCase()}, but they were deleted, or the sprite that defined them was.`,
 	restore: "Define on the stage"
 });
-var japanese$1 = (noun, change) => ({
+var japanese$2 = (noun, change) => ({
 	make: `${noun}を作る`,
 	manage: `${noun}を管理`,
 	makeTitle: (where) => `新しい${noun}（${where}）`,
@@ -1787,8 +1860,456 @@ var japanese$1 = (noun, change) => ({
 	missingNote: `ブロックで使われていますが、${noun}か、それを定義したスプライトが削除されています。`,
 	restore: "ステージに定義する"
 });
-var symbolTexts = (inJapanese) => inJapanese ? japanese$1("シンボル", "名前") : english$1("Symbol", "Rename");
-var constantTexts = (inJapanese) => inJapanese ? japanese$1("定数", "名前と値") : english$1("Constant", "Change");
+var symbolTexts = (inJapanese) => inJapanese ? japanese$2("シンボル", "名前") : english$2("Symbol", "Rename");
+var constantTexts = (inJapanese) => inJapanese ? japanese$2("定数", "名前と値") : english$2("Constant", "Change");
+// src/states.ts
+/**
+* The state of the stage or of a sprite, as text: its variables and lists, position and looks, and all its clones.
+* It is like an object whose fields are saved: a variable that is marked as transient is left out, and stays as it is
+* when a state is put back. Scope variables are never part of it, so they are the place for the text itself.
+*/
+var STATE_KIND = "state";
+var PROJECT = "_project_";
+var STAGE = "_stage_";
+var KIND = "project-state";
+var VERSION = 1;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var parse = (text) => {
+	try {
+		return JSON.parse(String(text));
+	} catch {
+		return;
+	}
+};
+var NUMBERS = {
+	NaN: NaN,
+	Infinity: Infinity,
+	"-Infinity": -Infinity,
+	"-0": -0
+};
+var INVALID = Symbol("invalid");
+/** Whether JSON keeps all of a value: not a function, an object of another extension, or one that contains itself. */
+function isJson(value, around = []) {
+	if (typeof value !== "object" || value === null) return value === null || ["string", "boolean"].includes(typeof value) || Number.isFinite(value);
+	const prototype = Object.getPrototypeOf(value);
+	return !around.includes(value) && (Array.isArray(value) || prototype === Object.prototype || prototype === null) && Object.values(value).every((part) => isJson(part, [...around, value]));
+}
+var canSave = (value) => value === void 0 || typeof value === "number" || isJson(value);
+/** JSON has no such numbers. Objects are marked, to tell them from these. */
+function encode(value) {
+	if (typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))) return { $number: Object.is(value, -0) ? "-0" : String(value) };
+	return typeof value === "object" && value !== null ? { $value: value } : value ?? "";
+}
+function decode(value) {
+	if ([
+		"string",
+		"number",
+		"boolean"
+	].includes(typeof value)) return value;
+	if (isRecord(value) && Object.keys(value).length === 1) {
+		if ("$value" in value) return holdValue(value.$value);
+		if (Object.hasOwn(NUMBERS, String(value.$number))) return NUMBERS[String(value.$number)];
+	}
+	return INVALID;
+}
+/** INVALID when the value is none of that type. */
+function decodeAny(value, type) {
+	if (type !== "list") return decode(value);
+	if (!Array.isArray(value)) return INVALID;
+	const items = value.map(decode);
+	return items.includes(INVALID) ? INVALID : items;
+}
+var partOf = (type) => type === "list" ? "lists" : "variables";
+/** A variable can have any name, also `__proto__`. */
+var put = (record, name, value) => Object.defineProperty(record, name, {
+	value,
+	configurable: true,
+	enumerable: true,
+	writable: true
+});
+var get = (record, key) => isRecord(record) && Object.hasOwn(record, key) ? record[key] : void 0;
+var isNumber = (value) => typeof decode(value) === "number";
+/** Two records with the same content are the same text, whatever was made first. */
+var inOrder = (value) => isRecord(value) ? Object.keys(value).sort().map((key) => [key, inOrder(value[key])]) : value;
+var LOOKS = {
+	...Object.fromEntries([
+		"x",
+		"y",
+		"direction",
+		"size",
+		"volume",
+		"tempo"
+	].map((name) => [name, isNumber])),
+	...Object.fromEntries([
+		"rotationStyle",
+		"costume",
+		"costumeId"
+	].map((name) => [name, (value) => typeof value === "string"])),
+	...Object.fromEntries(["visible", "draggable"].map((name) => [name, (value) => typeof value === "boolean"])),
+	order: Number.isInteger,
+	effects: (value) => isRecord(value) && Object.values(value).every(isNumber)
+};
+var isBody = (item) => isRecord(item) && isRecord(item.variables) && isRecord(item.lists) && Object.entries(LOOKS).every(([key, fits]) => item[key] === void 0 || fits(item[key])) && Object.values(item.variables).every((value) => decode(value) !== INVALID) && Object.values(item.lists).every((value) => decodeAny(value, "list") !== INVALID);
+function isSavedTarget(item) {
+	if (!isBody(item)) return false;
+	const { name, isStage, ids, clones } = item;
+	return typeof name === "string" && typeof isStage === "boolean" && isRecord(ids) && isRecord(ids.variables) && isRecord(ids.lists) && (clones === void 0 || Array.isArray(clones) && clones.every(isBody));
+}
+/** `newer` when a later version of this extension wrote it. */
+function readState(text) {
+	const state = parse(text);
+	if (!isRecord(state) || state.kind !== KIND || typeof state.version !== "number") return void 0;
+	if (state.version > VERSION) return "newer";
+	return Array.isArray(state.targets) && state.targets.every(isSavedTarget) ? state.targets : void 0;
+}
+var savedTargets = (text) => {
+	const saved = readState(text);
+	return Array.isArray(saved) ? saved : [];
+};
+function countState(text) {
+	const saved = savedTargets(text);
+	const size = (values) => Object.keys(values).length;
+	return {
+		variables: saved.reduce((sum, { variables, lists }) => sum + size(variables) + size(lists), 0),
+		sprites: saved.filter(({ isStage }) => !isStage).length,
+		clones: saved.reduce((sum, { clones }) => sum + (clones?.length ?? 0), 0)
+	};
+}
+var States = class {
+	constructor(runtime, options) {
+		this.runtime = runtime;
+		this.options = options;
+		this.lastProblem = "";
+		this.names = /* @__PURE__ */ new Map();
+		this.pending = /* @__PURE__ */ new Map();
+		this.problems = {
+			refused: /* @__PURE__ */ new Set(),
+			absent: /* @__PURE__ */ new Set(),
+			reset: /* @__PURE__ */ new Set()
+		};
+		runtime.on("PROJECT_START", () => {
+			this.begin();
+			for (const target of this.originals()) for (const block of Object.values(target.blocks._blocks)) if (block?.opcode === options.atFlag) this.putBack(this.preparedText(block.fields?.STATE?.value));
+		});
+		runtime.on("PROJECT_STOP_ALL", () => this.pending.clear());
+		runtime.on("RUNTIME_DISPOSED", () => {
+			this.pending.clear();
+			this.names.clear();
+		});
+		runtime.on("BEFORE_EXECUTE", () => {
+			this.followSprites();
+			if (this.pending.size) this.finish();
+		});
+	}
+	originals() {
+		return this.runtime.targets.filter((target) => target.isOriginal !== false);
+	}
+	/** What `who` in a menu stands for. */
+	chosen(who) {
+		const originals = this.originals();
+		return who === "_project_" ? originals : originals.filter((target) => who === "_stage_" ? target.isStage : !target.isStage && target.getName() === who);
+	}
+	variables(target) {
+		return Object.values(target.variables).filter((variable) => (variable?.type === "" || variable?.type === "list") && !variable.isCloud);
+	}
+	/** The names of all marked ones, to show them. */
+	transientNames() {
+		return this.originals().flatMap((target) => this.variables(target).filter(({ id }) => this.isTransient(target, id)).map(({ name }) => name));
+	}
+	isTransient(target, id) {
+		return this.marks(target).includes(id);
+	}
+	/** The mark is with the sprite, so it goes along when the sprite is saved in a file. */
+	setTransient(target, ids, on) {
+		const marks = [...this.marks(target).filter((id) => target.variables[id] && !ids.includes(id)), ...on ? ids : []];
+		const storage = target.extensionStorage ?? (target.extensionStorage = {});
+		const saved = storage[this.options.storageKey];
+		const { transient, version, ...rest } = isRecord(saved) ? saved : {};
+		storage[this.options.storageKey] = marks.length || Object.keys(rest).length ? {
+			version: version ?? 1,
+			...rest,
+			...marks.length ? { transient: marks } : {}
+		} : void 0;
+		this.runtime.emitProjectChanged?.();
+		this.options.onChange("marks");
+	}
+	marks(target) {
+		const saved = target.extensionStorage?.[this.options.storageKey];
+		return isRecord(saved) && Array.isArray(saved.transient) ? saved.transient : [];
+	}
+	/** From the back. */
+	layers() {
+		const sprites = this.runtime.targets.filter((target) => !target.isStage);
+		const at = new Map(sprites.map((target, index) => [target, target.getLayerOrder() ?? index]));
+		return sprites.sort((one, other) => at.get(one) - at.get(other));
+	}
+	/** Empty when there is no such sprite. */
+	capture(who) {
+		const texts = this.options.texts();
+		const chosen = this.chosen(who);
+		if (!chosen.length) {
+			this.lastProblem = texts.noSprite(who);
+			return "";
+		}
+		const layers = this.layers();
+		const unsaved = /* @__PURE__ */ new Set();
+		const body = (target, original) => {
+			const saved = {
+				variables: {},
+				lists: {}
+			};
+			for (const { id, name, type, value } of this.variables(target)) {
+				if (this.isTransient(original, id)) continue;
+				if (type === "list" ? value.every(canSave) : canSave(value)) put(saved[partOf(type)], name, type === "list" ? value.map(encode) : encode(value));
+				else unsaved.add(name);
+			}
+			const costume = target.getCostumes()[target.currentCostume];
+			return Object.assign(saved, target.isStage ? { tempo: encode(target.tempo ?? 60) } : {
+				x: encode(target.x),
+				y: encode(target.y),
+				direction: encode(target.direction),
+				size: encode(target.size),
+				visible: target.visible,
+				draggable: target.draggable,
+				rotationStyle: target.rotationStyle,
+				order: layers.indexOf(target)
+			}, costume && {
+				costume: costume.name,
+				costumeId: costume.assetId
+			}, {
+				volume: encode(target.volume),
+				effects: Object.fromEntries(Object.entries(target.effects).map(([name, value]) => [name, encode(value)]))
+			});
+		};
+		const targets = chosen.map((target) => {
+			const ids = {
+				variables: {},
+				lists: {}
+			};
+			for (const { id, name, type } of this.variables(target)) put(ids[partOf(type)], name, id);
+			return {
+				name: target.getName(),
+				isStage: target.isStage === true,
+				...body(target, target),
+				ids,
+				...target.isStage ? {} : { clones: this.clonesOf(target).map((clone) => body(clone, target)) }
+			};
+		});
+		this.lastProblem = unsaved.size ? texts.unsaved([...unsaved].join(", ")) : "";
+		return JSON.stringify({
+			kind: KIND,
+			version: VERSION,
+			targets
+		});
+	}
+	clonesOf(original) {
+		return this.runtime.targets.filter((target) => target.sprite === original.sprite && target !== original);
+	}
+	/** Which target is which saved one: by the ids of its variables, as sprites can be renamed, and then by name. */
+	match(saved) {
+		const found = /* @__PURE__ */ new Map();
+		const open = new Set(saved);
+		const originals = this.originals();
+		const named = (target, item) => item.name === target.getName();
+		const shares = (target, item) => [item.ids.variables, item.ids.lists].some((ids) => Object.values(ids).some((id) => target.variables[String(id)]));
+		const passes = [
+			(target, item) => named(target, item) && shares(target, item),
+			shares,
+			named
+		];
+		for (const fits of passes) for (const target of originals) {
+			if (found.has(target)) continue;
+			const item = [...open].find((each) => target.isStage ? each.isStage : !each.isStage && fits(target, each));
+			if (!item) continue;
+			found.set(target, item);
+			open.delete(item);
+		}
+		return found;
+	}
+	/** `value` is what a menu of prepared states has. */
+	restorePrepared(value) {
+		this.restore(this.preparedText(value));
+	}
+	/** Reads and checks all before it changes any. Undefined stands for a state that is not defined. */
+	restore(text) {
+		this.begin();
+		this.putBack(text);
+		this.finish();
+	}
+	preparedText(value) {
+		const id = readMenuValue(value)?.id;
+		const state = id === void 0 ? void 0 : this.options.store.find(id);
+		return state?.kind === "state" ? state.value ?? "" : void 0;
+	}
+	begin() {
+		this.pending.clear();
+		this.problems = {
+			refused: /* @__PURE__ */ new Set(),
+			absent: /* @__PURE__ */ new Set(),
+			reset: /* @__PURE__ */ new Set()
+		};
+		this.lastProblem = "";
+	}
+	/** The stage and sprites themselves. Of two states with the same sprite, the later one counts. */
+	putBack(text) {
+		const texts = this.options.texts();
+		const saved = readState(text);
+		const matched = Array.isArray(saved) ? this.match(saved) : /* @__PURE__ */ new Map();
+		const next = new Map([...this.pending, ...matched]);
+		const others = this.runtime.targets.filter((target) => target.isOriginal === false && ![...next.keys()].some(({ sprite }) => sprite === target.sprite)).length;
+		const clones = [...next.values()].reduce((sum, item) => sum + (item.clones?.length ?? 0), others);
+		const refused = text === void 0 ? texts.noState : saved === "newer" ? texts.newer : !saved ? texts.unreadable : clones > (this.runtime.runtimeOptions?.maxClones ?? 300) ? texts.tooMany : void 0;
+		if (refused !== void 0) this.problems.refused.add(refused);
+		else {
+			const found = new Set(matched.values());
+			for (const item of saved) if (!found.has(item)) this.problems.absent.add(item.name);
+			for (const [target, item] of matched) {
+				for (const clone of this.clonesOf(target)) {
+					this.runtime.disposeTarget(clone);
+					this.runtime.stopForTarget(clone);
+				}
+				this.apply(target, target, item, item);
+				this.pending.set(target, item);
+			}
+		}
+		this.tell();
+	}
+	/** The clones, and what is in front of what. */
+	finish() {
+		const orders = /* @__PURE__ */ new Map();
+		const clones = [];
+		const pending = [...this.pending];
+		this.pending.clear();
+		for (const [target, item] of pending) {
+			if (item.order !== void 0) orders.set(target, item.order);
+			for (const body of item.clones ?? []) {
+				const clone = target.makeClone();
+				if (!clone) break;
+				this.runtime.addTarget(clone);
+				this.runtime.stopForTarget(clone);
+				this.apply(clone, target, body, item);
+				if (body.order !== void 0) orders.set(clone, body.order);
+				clones.push(clone);
+			}
+		}
+		if (orders.size) {
+			const layers = this.layers().filter((target) => !orders.has(target));
+			for (const [target, order] of [...orders].sort(([, one], [, other]) => one - other)) layers.splice(order, 0, target);
+			for (const target of layers) target.goToFront();
+		}
+		this.tell();
+		for (const clone of clones) this.runtime.startHats(this.options.whenCloneRestored, null, clone);
+	}
+	tell() {
+		const texts = this.options.texts();
+		const { refused, absent, reset } = this.problems;
+		this.lastProblem = [
+			...refused,
+			...absent.size ? [texts.absent([...absent].join(", "))] : [],
+			...reset.size ? [texts.reset([...reset].join(", "))] : []
+		].join(" ");
+	}
+	apply(target, original, body, item) {
+		for (const variable of this.variables(target)) {
+			if (this.isTransient(original, variable.id)) continue;
+			const part = partOf(variable.type);
+			const old = Object.entries(item.ids[part]).find(([, id]) => id === variable.id)?.[0];
+			const owner = get(item.ids[part], variable.name);
+			const saved = old !== void 0 ? get(body[part], old) : typeof owner === "string" && target.variables[owner] ? void 0 : get(body[part], variable.name);
+			if (saved === void 0) this.problems.reset.add(variable.name);
+			variable.value = saved === void 0 ? variable.type === "list" ? [] : 0 : decodeAny(saved, variable.type);
+			if (variable.type === "list") variable._monitorUpToDate = false;
+		}
+		const costumes = target.getCostumes();
+		const named = costumes.findIndex(({ name }) => name === body.costume);
+		const costume = named >= 0 ? named : body.costumeId === void 0 ? -1 : costumes.findIndex(({ assetId }) => assetId === body.costumeId);
+		if (costume >= 0) target.setCostume(costume);
+		else if (body.costume !== void 0) this.problems.absent.add(body.costume);
+		const number = (value, otherwise) => value === void 0 ? otherwise : decode(value);
+		if (target.isStage) target.tempo = number(body.tempo, target.tempo ?? 60);
+		else {
+			if (body.rotationStyle !== void 0) target.setRotationStyle(body.rotationStyle);
+			target.setDirection(number(body.direction, target.direction));
+			target.setSize(number(body.size, target.size));
+			target.setXY(number(body.x, target.x), number(body.y, target.y), true);
+			if (body.visible !== void 0) target.setVisible(body.visible);
+			if (body.draggable !== void 0) target.setDraggable(body.draggable);
+		}
+		for (const [name, value] of Object.entries(body.effects ?? {})) target.setEffect(name, decode(value));
+		target.volume = number(body.volume, target.volume);
+		this.runtime.ext_scratch3_sound?._syncEffectsForTarget?.(target);
+		this.runtime.requestTargetsUpdate?.(target);
+	}
+	/** The sprite that a state of one sprite is of. */
+	spriteOf(text) {
+		return [...this.match(savedTargets(text)).keys()][0]?.getName();
+	}
+	/** What to tell about a prepared state: the names of what differs from now, and of sprites whose clones would do nothing. */
+	review({ use, value }) {
+		const saved = savedTargets(value);
+		const problem = this.lastProblem;
+		const now = savedTargets(this.capture(use === "_project_" || use === "_stage_" ? use : this.spriteOf(value) ?? ""));
+		this.lastProblem = problem;
+		const matched = this.match(saved);
+		const content = (item) => item && JSON.stringify([item, ...item.clones ?? []].map((body) => inOrder(Object.fromEntries(Object.entries(body).filter(([key]) => ![
+			"ids",
+			"name",
+			"clones",
+			"order",
+			"costumeId"
+		].includes(key))))));
+		const different = now.filter((item) => {
+			const target = this.originals().find((each) => each.isStage ? item.isStage : !item.isStage && each.getName() === item.name);
+			return content(target && matched.get(target)) !== content(item);
+		}).map(({ name, isStage }) => isStage ? this.options.texts().stage : name);
+		const found = new Set(matched.values());
+		const still = [...matched].filter(([target, { clones }]) => clones?.length && !Object.values(target.blocks._blocks).some((block) => block?.opcode === this.options.whenCloneRestored)).map(([target]) => target.getName());
+		return {
+			different: [...different, ...saved.filter((item) => !found.has(item)).map(({ name }) => name)],
+			still
+		};
+	}
+	prepared() {
+		return this.options.store.all().filter(({ kind }) => kind === STATE_KIND);
+	}
+	/**
+	* The VM renames sprites only in the menus of its own blocks, and duplicates them without what extensions store.
+	* It has no event for a duplicate, so this is called with every frame.
+	*/
+	followSprites() {
+		const originals = this.originals().filter(({ isStage }) => !isStage);
+		if (originals.length === this.names.size && originals.every((target) => this.names.get(target.sprite) === target.getName())) return;
+		const before = this.names;
+		this.names = new Map(originals.map((target) => [target.sprite, target.getName()]));
+		const renamed = new Map(originals.flatMap((target) => {
+			const old = before.get(target.sprite);
+			return old === void 0 || old === target.getName() ? [] : [[old, target.getName()]];
+		}));
+		if (before.size) {
+			for (const target of originals) if (!before.has(target.sprite)) this.copyMarks(target, originals.filter(({ sprite }) => before.has(sprite)));
+		}
+		if (!renamed.size) return;
+		let changed = false;
+		for (const { blocks } of this.originals()) for (const block of Object.values(blocks._blocks)) {
+			const field = block?.opcode === this.options.who ? block.fields?.WHO : void 0;
+			const name = renamed.get(String(field?.value));
+			if (name === void 0) continue;
+			field.value = name;
+			blocks.resetCache?.();
+			changed = true;
+		}
+		if (changed) this.options.onChange("names");
+	}
+	/** A copy has other ids, and the name of its sprite with another number. */
+	copyMarks(copy, others) {
+		const base = (target) => target.getName().replace(/\d+$/, "");
+		const names = (target) => JSON.stringify(this.variables(target).map(({ name, type }) => [name, type]).sort());
+		const from = this.marks(copy).length ? void 0 : others.find((target) => this.marks(target).length && base(target) === base(copy) && names(target) === names(copy));
+		if (!from) return;
+		const marked = this.variables(from).filter(({ id }) => this.isTransient(from, id));
+		this.setTransient(copy, this.variables(copy).filter(({ name, type }) => marked.some((each) => each.name === name && each.type === type)).map(({ id }) => id), true);
+	}
+};
 // src/definition-tools.ts
 var KINDS = {
 	[SYMBOL_KIND]: {
@@ -1824,7 +2345,7 @@ var DefinitionTools = class {
 		this.check = true;
 		this.refresh = false;
 		this.refreshPalette = false;
-		this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE, new Set(Object.entries(KINDS).filter(([, { hasValue }]) => hasValue).map(([kind]) => kind)));
+		this.store = new DefinitionStore(runtime, extensionId, GENERAL_USE, /* @__PURE__ */ new Set([STATE_KIND, ...Object.entries(KINDS).filter(([, { hasValue }]) => hasValue).map(([kind]) => kind)]));
 		this.store.onChange(() => {
 			this.check = this.refreshPalette = true;
 		});
@@ -1906,6 +2427,10 @@ var DefinitionTools = class {
 		const found = id === void 0 ? void 0 : this.store.find(id);
 		return found?.kind === "symbol" ? found : void 0;
 	}
+	/** For when only what the palette tells has changed. */
+	showPaletteAgain() {
+		this.refreshPalette = true;
+	}
 	/** Has the blocks made again, for when their shape changed. */
 	showAgain() {
 		this.refresh = this.refreshPalette = true;
@@ -1971,6 +2496,26 @@ var DefinitionTools = class {
 		else show();
 	}
 };
+// src/extend-block.ts
+/** The definition that the editor gave, kept on the extended one. */
+var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
+/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
+function extendBlock(blocks, type, wrap) {
+	const extended = (definition) => {
+		if (!definition) return void 0;
+		const given = definition[GIVEN] ?? definition;
+		return Object.assign(wrap(given), { [GIVEN]: given });
+	};
+	let current = extended(blocks[type]);
+	Object.defineProperty(blocks, type, {
+		configurable: true,
+		enumerable: true,
+		get: () => current,
+		set: (definition) => {
+			current = extended(definition);
+		}
+	});
+}
 // src/scope-shape.ts
 var SCOPE_BODY = "SUBSTACK";
 /** The end of the opcode of Named Functions' anonymous function, in a bundle as well. */
@@ -2020,8 +2565,6 @@ var scopeTexts = (inJapanese) => inJapanese ? {
 var BUTTONS = "SCOPE_BUTTONS";
 var FIELD = "NAME";
 var SHADOW = "<shadow type=\"text\"><field name=\"TEXT\">0</field></shadow>";
-/** The definition that the editor gave, kept on the extended one. */
-var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
 var escapeXml = (text) => text.replace(/[&<>"']/g, (found) => `&#${found.charCodeAt(0)};`);
 /** The `scope` block in the palette. */
 function scopeXml(opcode) {
@@ -2279,25 +2822,8 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			this.setTooltip(problem ? texts()[problem] : "");
 		}
 	});
-	/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
-	const extend = (type, wrap) => {
-		const extended = (definition) => {
-			if (!definition) return void 0;
-			const given = definition[GIVEN] ?? definition;
-			return Object.assign(wrap(given), { [GIVEN]: given });
-		};
-		let current = extended(Blocks[type]);
-		Object.defineProperty(Blocks, type, {
-			configurable: true,
-			enumerable: true,
-			get: () => current,
-			set: (definition) => {
-				current = extended(definition);
-			}
-		});
-	};
-	extend(opcodes.scope, extendScope);
-	for (const type of opcodes.uses) extend(type, extendUse);
+	extendBlock(Blocks, opcodes.scope, extendScope);
+	for (const type of opcodes.uses) extendBlock(Blocks, type, extendUse);
 }
 /** Only reached by scripts that send to themselves for ever. Such senders cannot wait, as nothing would go on. */
 var QUEUE_MAX = 1e4;
@@ -2377,7 +2903,7 @@ function offerEvents(runtime, port) {
 var dataOf = (runtime) => runtime[DATA_PORT];
 var functionsOf = (runtime) => runtime[FUNCTION_CALLS_PORT];
 // src/event-texts.ts
-var english = {
+var english$1 = {
 	notDefined: "The event is not defined.",
 	notAnEvent: (name) => `"${name}" is a symbol, but not one for events.`,
 	noEvent: "This script does not handle an event.",
@@ -2388,7 +2914,7 @@ var english = {
 	tooMany: (name, count) => `"${name}" was not sent, as ${count} events already wait for one receiver.`,
 	endless: (name) => `"${name}" was not sent, as this script and a receiver would wait for each other for ever. Send it without waiting.`
 };
-var japanese = {
+var japanese$1 = {
 	notDefined: "イベントが定義されていません。",
 	notAnEvent: (name) => `「${name}」は、用途が「イベント」のシンボルではありません。`,
 	noEvent: "このスクリプトは、イベントを処理していません。",
@@ -2399,7 +2925,7 @@ var japanese = {
 	tooMany: (name, count) => `1つの受け手に${count}件のイベントが溜まっているため、「${name}」を送りませんでした。`,
 	endless: (name) => `このスクリプトと受け手が互いを待ち続けるため、「${name}」を送りませんでした。待たずに送ってください。`
 };
-var eventTexts = (inJapanese) => inJapanese ? japanese : english;
+var eventTexts = (inJapanese) => inJapanese ? japanese$1 : english$1;
 // src/events.ts
 /** `Thread.STATUS_DONE` of the VM. */
 var DONE = 4;
@@ -2733,6 +3259,254 @@ function installReceiverShape(blockly) {
 	});
 	return true;
 }
+// src/state-dialogs.ts
+var whoItems = (states, texts) => [
+	{
+		text: texts.project,
+		value: PROJECT
+	},
+	{
+		text: texts.stage,
+		value: STAGE
+	},
+	...states.originals().filter(({ isStage }) => !isStage).map((target) => ({
+		text: target.getName(),
+		value: target.getName()
+	}))
+];
+var summary = (text, texts) => {
+	const { variables, sprites, clones } = countState(text);
+	return texts.summary(variables, sprites, clones);
+};
+function openMakeState({ document, texts, states, store }) {
+	const dialog = new Dialog(document);
+	const owner = store.stageId();
+	if (owner === void 0) return dialog.close();
+	const who = make(document, "select", {}, ...whoItems(states, texts).map(({ text, value }) => make(document, "option", { value }, text)));
+	const taken = new Map(whoItems(states, texts).map(({ value }) => [value, states.capture(value)]));
+	const about = note(document, "");
+	const tell = () => void (about.textContent = summary(taken.get(who.value), texts));
+	who.addEventListener("change", tell);
+	tell();
+	const name = make(document, "input", {
+		type: "text",
+		value: states.prepared().length ? "" : texts.first,
+		autocomplete: "off"
+	});
+	const problem = make(document, "p", { className: "problem" });
+	problem.setAttribute("role", "alert");
+	name.addEventListener("input", () => void (problem.textContent = ""));
+	const form = make(document, "form", { noValidate: true }, note(document, texts.explain), make(document, "label", {}, texts.name, name), problem, make(document, "label", {}, texts.where, who), about, make(document, "menu", {}, make(document, "button", {
+		type: "button",
+		onclick: () => dialog.close()
+	}, texts.cancel), make(document, "button", {
+		type: "submit",
+		className: "main"
+	}, texts.ok)));
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const found = store.nameProblem(owner, STATE_KIND, name.value);
+		if (found) return void (problem.textContent = found === "empty" ? texts.empty : texts.taken);
+		store.create(owner, {
+			kind: STATE_KIND,
+			name: name.value,
+			scope: "global",
+			use: who.value === "_project_" || who.value === "_stage_" ? who.value : "sprite",
+			value: taken.get(who.value)
+		});
+		dialog.close();
+	});
+	dialog.show(texts.make, form);
+	name.select();
+}
+function openManageStates(options, dialog = new Dialog(options.document)) {
+	const { document, texts, states, store } = options;
+	const items = states.prepared().map((state) => {
+		const { different, still } = states.review(state);
+		const about = make(document, "span", {}, summary(state.value, texts));
+		const stale = make(document, "span", {}, different.length ? texts.different(different.join(", ")) : "");
+		const again = make(document, "button", { type: "button" }, texts.again);
+		again.addEventListener("click", () => {
+			const who = state.use === "_project_" || state.use === "_stage_" ? state.use : states.spriteOf(state.value);
+			if (who === void 0) return;
+			const value = states.capture(who);
+			store.update(state.id, {
+				name: state.name,
+				value
+			});
+			about.textContent = summary(value, texts);
+			stale.textContent = texts.done;
+		});
+		const remove = make(document, "button", { type: "button" }, texts.remove);
+		let sure = false;
+		remove.addEventListener("click", () => {
+			if (!sure) {
+				sure = true;
+				remove.textContent = texts.reallyRemove;
+				return;
+			}
+			store.remove(state.id);
+			openManageStates(options, dialog);
+		});
+		return make(document, "li", { className: "tall" }, make(document, "span", {}, state.name, make(document, "small", {}, about, make(document, "span", {}, texts.used(store.placesOf(state.id).length)), stale, ...still.length ? [make(document, "span", { className: "warning" }, texts.still(still.join(", ")))] : [])), again, remove);
+	});
+	const close = make(document, "button", {
+		type: "button",
+		onclick: () => dialog.close(),
+		autofocus: true
+	}, texts.close);
+	dialog.show(texts.manage, ...items.length ? [make(document, "ul", {}, ...items), note(document, texts.staleNote)] : [make(document, "p", {}, texts.none)], make(document, "menu", {}, close));
+}
+function openTransient({ document, texts, states }) {
+	const dialog = new Dialog(document);
+	const boxes = [];
+	const groups = states.originals().flatMap((target) => {
+		const variables = states.variables(target);
+		if (!variables.length) return [];
+		return [make(document, "h3", {}, target.isStage ? texts.everySprite : target.getName()), make(document, "ul", {}, ...variables.map(({ id, name, type }) => {
+			const box = make(document, "input", {
+				type: "checkbox",
+				checked: states.isTransient(target, id)
+			});
+			boxes.push({
+				target,
+				id,
+				box
+			});
+			return make(document, "li", {}, make(document, "label", { className: "marked" }, box, name, ...type === "list" ? [make(document, "small", {}, texts.list)] : []));
+		}))];
+	});
+	const form = make(document, "form", {}, note(document, texts.transientNote), ...groups.length ? groups : [make(document, "p", {}, texts.noVariables)], note(document, texts.automatic), make(document, "menu", {}, make(document, "button", {
+		type: "button",
+		onclick: () => dialog.close()
+	}, texts.cancel), make(document, "button", {
+		type: "submit",
+		className: "main"
+	}, texts.ok)));
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		for (const target of new Set(boxes.map((item) => item.target))) {
+			const own = boxes.filter((item) => item.target === target);
+			if (own.every(({ id, box }) => box.checked === states.isTransient(target, id))) continue;
+			states.setTransient(target, own.map(({ id }) => id), false);
+			states.setTransient(target, own.filter(({ box }) => box.checked).map(({ id }) => id), true);
+		}
+		dialog.close();
+	});
+	dialog.show(texts.transient, form);
+}
+/** Adds the mark to the menu that a right-click on a variable opens. */
+function installTransientMenu(blocks, states, texts) {
+	for (const [type, field] of [["data_variable", "VARIABLE"], ["data_listcontents", "LIST"]]) extendBlock(blocks, type, (given) => ({
+		...given,
+		init() {
+			given.init.call(this);
+			const before = this.customContextMenu;
+			this.customContextMenu = function(options) {
+				before?.call(this, options);
+				const id = this.getFieldValue(field);
+				const target = states.originals().find((item) => states.variables(item).some((variable) => variable.id === id));
+				if (!target || id === null) return;
+				const on = states.isTransient(target, id);
+				options.push({
+					text: on ? texts().include : texts().exclude,
+					enabled: true,
+					callback: () => states.setTransient(target, [id], !on)
+				});
+			};
+		}
+	}));
+}
+// src/state-texts.ts
+var japanese = {
+	make: "いまの状態を用意する",
+	manage: "用意した状態の管理",
+	transient: "状態に入れない変数",
+	explain: "変数・リスト・位置・見た目と、クローンをまるごと入れておき、あとで戻せます。",
+	where: "範囲",
+	project: "作品全体",
+	stage: "ステージ",
+	name: "名前",
+	first: "はじめ",
+	empty: "名前を入れてください。",
+	taken: "同じ名前の状態があります。",
+	summary: (variables, sprites, clones) => `変数とリスト ${variables}、スプライト ${sprites}、クローン ${clones}`,
+	used: (n) => `${n}か所で使用中`,
+	again: "いまの状態で作り直す",
+	done: "作り直しました",
+	remove: "削除する",
+	reallyRemove: "本当に削除する",
+	none: "用意した状態はまだありません。",
+	staleNote: "スプライトの位置や変数の値を編集したら、「いまの状態で作り直す」を押してください。",
+	transientNote: "最高点のように、状態を戻しても変えたくない変数に印を付けます。ほかの変数は、あとで作るものも、すべて状態に入ります。",
+	automatic: "クラウド変数は、いつも状態に入りません。セーブデータは、変数ではなくスコープ変数に入れてください。",
+	everySprite: "すべて",
+	noVariables: "変数もリストもありません。",
+	list: "リスト",
+	exclude: "状態に入れない",
+	include: "状態に入れる",
+	ok: "OK",
+	cancel: "キャンセル",
+	close: "閉じる",
+	missing: (name) => `${name}（定義がありません）`,
+	missingGroup: "定義がありません",
+	newer: "新しい版の「名前付きの値」で作られた状態なので、読めません。何も変えていません。",
+	noSprite: (name) => `スプライトがありません：${name}`,
+	unsaved: (names) => `保存できない値が入っているので、状態に入れなかった変数：${names}`,
+	unreadable: "状態を読めませんでした。何も変えていません。",
+	noState: "状態の定義がありません。何も変えていません。",
+	tooMany: "クローンが多すぎます。何も変えていません。",
+	absent: (names) => `いまの作品にないもの：${names}。`,
+	reset: (names) => `状態になかったので、0か空にした変数：${names}。`,
+	different: (names) => `いまと違うもの：${names}`,
+	still: (names) => `「クローンが復元されたとき」のブロックがないので、クローンが動きません：${names}`,
+	marked: (names) => `入れない：${names.slice(0, 2).join("、")}${names.length > 2 ? ` ほか${names.length - 2}` : ""}`
+};
+var english = {
+	make: "Prepare the Current State",
+	manage: "Manage Prepared States",
+	transient: "Variables Not in States",
+	explain: "Keeps variables, lists, positions, looks and all clones as they are now, to put them back later.",
+	where: "What",
+	project: "the whole project",
+	stage: "Stage",
+	name: "Name",
+	first: "start",
+	empty: "Enter a name.",
+	taken: "There is a state with this name.",
+	summary: (variables, sprites, clones) => `variables and lists: ${variables}, sprites: ${sprites}, clones: ${clones}`,
+	used: (n) => n === 1 ? "used in 1 place" : `used in ${n} places`,
+	again: "Replace with the current state",
+	done: "Replaced",
+	remove: "Delete",
+	reallyRemove: "Really delete",
+	none: "There are no prepared states yet.",
+	staleNote: "After you edit positions or values, press \"Replace with the current state\".",
+	transientNote: "Tick what should stay when a state is put back, such as a best score. All others are in every state, also those that you make later.",
+	automatic: "Cloud variables are never in a state. Keep a saved game in a scope variable, not in one of these.",
+	everySprite: "For all sprites",
+	noVariables: "There are no variables or lists.",
+	list: "list",
+	exclude: "Leave out of states",
+	include: "Put in states",
+	ok: "OK",
+	cancel: "Cancel",
+	close: "Close",
+	missing: (name) => `${name} (not defined)`,
+	missingGroup: "Not defined",
+	newer: "A newer version of Named Values made this state, so it cannot be read. Nothing was changed.",
+	noSprite: (name) => `There is no sprite ${name}`,
+	unsaved: (names) => `Not in the state, as their values cannot be saved: ${names}`,
+	unreadable: "The state could not be read. Nothing was changed.",
+	noState: "The state is not defined. Nothing was changed.",
+	tooMany: "There are too many clones. Nothing was changed.",
+	absent: (names) => `Not in the project now: ${names}.`,
+	reset: (names) => `Not in the state, so set to 0 or empty: ${names}.`,
+	different: (names) => `Different now: ${names}`,
+	still: (names) => `Clones will do nothing, as there is no block "when I come back as a clone": ${names}`,
+	marked: (names) => `left out: ${names.slice(0, 2).join(", ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`
+};
+var stateTexts = (inJapanese) => inJapanese ? japanese : english;
 // src/scopes-port.ts
 /**
 * How the variables of scopes get into the anonymous functions of Named Functions. Such a function runs later, as a
@@ -2944,6 +3718,28 @@ var NamedValuesExtension = class {
 		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
 		offerPublicVariables(runtime);
 		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+		const { store } = this.made;
+		this.states = new States(runtime, {
+			store,
+			storageKey: extensionConfig.id,
+			atFlag: opcodeOf("restoreAtFlag"),
+			whenCloneRestored: opcodeOf("whenCloneRestored"),
+			who: opcodeOf("captureState"),
+			texts: () => stateTexts(this.isJapanese()),
+			onChange: (what) => what === "names" ? this.made.showAgain() : this.made.showPaletteAgain()
+		});
+		store.registerField({
+			opcode: opcodeOf("restorePrepared"),
+			field: "STATE",
+			kind: STATE_KIND,
+			use: void 0
+		});
+		store.registerField({
+			opcode: opcodeOf("restoreAtFlag"),
+			field: "STATE",
+			kind: STATE_KIND,
+			use: void 0
+		});
 		scratch.gui?.getBlockly?.().then((blockly) => {
 			installScopeBlocks(blockly, {
 				scope: opcodeOf("scope"),
@@ -2951,6 +3747,15 @@ var NamedValuesExtension = class {
 				reads: opcodeOf("scopeVariable"),
 				reachesFunctions: () => closuresOf(runtime) !== void 0
 			}, () => scopeTexts(this.isJapanese()));
+			const { Blocks } = blockly ?? {};
+			if (Blocks) extendBlock(Blocks, opcodeOf("restoreAtFlag"), (given) => ({
+				...given,
+				init() {
+					given.init.call(this);
+					this.setPreviousStatement(false);
+				}
+			}));
+			if (Blocks) installTransientMenu(Blocks, this.states, () => stateTexts(this.isJapanese()));
 			this.shapesReceivers = installReceiverShape(blockly);
 			if (this.shapesReceivers) this.made.showAgain();
 		}).catch(() => void 0);
@@ -2971,6 +3776,7 @@ var NamedValuesExtension = class {
 			blocks: blockDefinitions.flatMap((block) => [
 				...block.opcode === "symbolConstant" ? this.buttons(CONSTANT_KIND, "makeConstant", "manageConstants") : [],
 				...block.opcode === "symbol" ? ["---", ...this.buttons(SYMBOL_KIND, "makeSymbol", "manageSymbols")] : [],
+				...block.opcode === "restoreAtFlag" ? ["---", ...this.stateButtons()] : [],
 				...block.opcode === "whenEvent" ? ["---", ...this.eventButton()] : [],
 				...SECTION_STARTS.has(block.opcode) ? ["---"] : [],
 				...block.opcode === "scope" ? this.scopeInPalette() : [],
@@ -3054,6 +3860,34 @@ var NamedValuesExtension = class {
 	}
 	lastEventError() {
 		return this.events.lastError;
+	}
+	captureState(args) {
+		return this.states.capture(this.text(args.WHO));
+	}
+	restoreState(args) {
+		this.states.restore(this.text(args.TEXT));
+	}
+	restorePrepared(args) {
+		this.states.restorePrepared(args.STATE);
+	}
+	/** The green flag does this. Here it is for a click on the block. */
+	restoreAtFlag(args) {
+		this.states.restorePrepared(args.STATE);
+	}
+	lastStateProblem() {
+		return this.states.lastProblem;
+	}
+	/** For the button in the palette. */
+	makeState() {
+		if (typeof document !== "undefined") openMakeState(this.stateOptions());
+	}
+	/** For the button in the palette. */
+	manageStates() {
+		if (typeof document !== "undefined") openManageStates(this.stateOptions());
+	}
+	/** For the button in the palette. */
+	chooseTransient() {
+		if (typeof document !== "undefined") openTransient(this.stateOptions());
 	}
 	/** For the button in the palette. */
 	makeEvent() {
@@ -3144,6 +3978,12 @@ var NamedValuesExtension = class {
 			value: "once"
 		}];
 	}
+	stateMenu() {
+		return this.menu(this.stateItems());
+	}
+	whoMenu() {
+		return whoItems(this.states, stateTexts(this.isJapanese()));
+	}
 	/** The editor fills the menu from the scopes around each block. */
 	scopeVariableMenu() {
 		return [{
@@ -3167,6 +4007,53 @@ var NamedValuesExtension = class {
 			text: manage,
 			func: manageFunc
 		}];
+	}
+	stateItems() {
+		const { store } = this.made;
+		const texts = stateTexts(this.isJapanese());
+		const id = this.scratch.vm?.editingTarget?.id ?? store.stageId();
+		return id === void 0 ? [] : menuItems(store, id, STATE_KIND, void 0, {
+			stage: "",
+			onlyThisSprite: "",
+			missing: texts.missing,
+			missingGroup: texts.missingGroup,
+			within: (_owner, name) => name
+		});
+	}
+	stateOptions() {
+		return {
+			document,
+			texts: stateTexts(this.isJapanese()),
+			states: this.states,
+			store: this.made.store
+		};
+	}
+	/** The marks are on variables, which do not show them, so the palette tells which there are. */
+	stateButtons() {
+		const { BUTTON, LABEL } = this.scratch.BlockType;
+		const { make, manage, transient, marked } = stateTexts(this.isJapanese());
+		const names = this.states.transientNames();
+		return BUTTON ? [
+			{
+				blockType: BUTTON,
+				text: make,
+				func: "makeState"
+			},
+			{
+				blockType: BUTTON,
+				text: manage,
+				func: "manageStates"
+			},
+			{
+				blockType: BUTTON,
+				text: transient,
+				func: "chooseTransient"
+			},
+			...LABEL && names.length ? [{
+				blockType: LABEL,
+				text: marked(names)
+			}] : []
+		] : [];
 	}
 	eventButton() {
 		const { BUTTON } = this.scratch.BlockType;
@@ -3226,13 +4113,14 @@ var NamedValuesExtension = class {
 				branchIconURI: "",
 				hideFromPalette: this.scratch.BlockType.XML !== void 0
 			} : {},
+			...block.opcode === "restoreAtFlag" ? { isTerminal: true } : block.opcode === "whenCloneRestored" ? { isEdgeActivated: false } : {},
 			...block.opcode === "whenEvent" ? {
 				branchIconURI: "",
 				isTerminal: true,
 				...this.shapesReceivers ? { extensions: [RECEIVER_SHAPE] } : {}
 			} : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => {
-				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "events" || argument.menu === "eventNames" ? this.made.paletteValue("symbol", "event") : argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
+				const defaultValue = (japanese ? japaneseDefaults[block.opcode]?.[name] : void 0) ?? (argument.menu === "states" ? this.stateItems()[0]?.value : argument.menu === "events" || argument.menu === "eventNames" ? this.made.paletteValue("symbol", "event") : argument.menu === "symbols" ? this.made.paletteValue("symbol") : argument.menu === "symbolConstants" ? this.made.paletteValue("constant") : argument.defaultValue);
 				return [name, {
 					type: this.scratch.ArgumentType[argument.type],
 					...argument.menu === void 0 ? {} : { menu: argument.menu },

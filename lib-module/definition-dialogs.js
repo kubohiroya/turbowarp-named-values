@@ -22,15 +22,19 @@ const STYLE = `
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
-.kubohiroya-definitions li button{padding:4px 10px}`;
-function make(document, tag, set = {}, ...children) {
+.kubohiroya-definitions li button{padding:4px 10px}
+.kubohiroya-definitions select{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions li.tall>span{flex-basis:100%}
+.kubohiroya-definitions .warning{color:#b3261e}
+.kubohiroya-definitions li label{flex:1;padding:2px 0;cursor:pointer}`;
+export function make(document, tag, set = {}, ...children) {
     const element = document.createElement(tag);
     Object.assign(element, set);
     element.append(...children);
     return element;
 }
 /** A dialog that takes its content again and again, so that steps do not lie over each other. */
-class Dialog {
+export class Dialog {
     constructor(document) {
         this.document = document;
         this.style = make(document, 'style', { textContent: STYLE });
@@ -151,7 +155,7 @@ function nameForm(dialog, { store, kind, texts, owner, hasValue, document }, tit
     dialog.show(title, form);
     input.select();
 }
-const note = (document, text) => make(document, 'p', { className: 'note' }, text);
+export const note = (document, text) => make(document, 'p', { className: 'note' }, text);
 const scopeChoice = (scope, texts) => scope === 'global' ?
     { value: scope, label: texts.everySprite, icon: 'all' } : { value: scope, label: texts.onlyThisSprite, icon: 'sprite' };
 /** Words with their picture, kept on one line. */

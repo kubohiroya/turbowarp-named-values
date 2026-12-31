@@ -39,10 +39,14 @@ const STYLE = `
 .kubohiroya-definitions li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 0;border-top:1px solid #dde1e8}
 .kubohiroya-definitions li>span{flex:1 1 150px;overflow-wrap:anywhere}
 .kubohiroya-definitions li small{display:flex;flex-wrap:wrap;gap:0 12px;color:#5b6472}
-.kubohiroya-definitions li button{padding:4px 10px}`;
+.kubohiroya-definitions li button{padding:4px 10px}
+.kubohiroya-definitions select{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid #8a93a3;border-radius:4px;background:#fff;color:inherit;font:inherit}
+.kubohiroya-definitions li.tall>span{flex-basis:100%}
+.kubohiroya-definitions .warning{color:#b3261e}
+.kubohiroya-definitions li label{flex:1;padding:2px 0;cursor:pointer}`;
 
 type Child = Node | string;
-function make<K extends keyof HTMLElementTagNameMap>(
+export function make<K extends keyof HTMLElementTagNameMap>(
   document: Document, tag: K, set: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]
 ): HTMLElementTagNameMap[K] {
   const element: HTMLElement = document.createElement(tag);
@@ -52,7 +56,7 @@ function make<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** A dialog that takes its content again and again, so that steps do not lie over each other. */
-class Dialog {
+export class Dialog {
   private readonly element: HTMLDialogElement;
   private readonly style: HTMLStyleElement;
 
@@ -196,7 +200,7 @@ function nameForm(
   input.select();
 }
 
-const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
+export const note = (document: Document, text: string) => make(document, 'p', {className: 'note'}, text);
 
 const scopeChoice = (scope: DefinitionScope, texts: DefinitionTexts): Choice => scope === 'global' ?
   {value: scope, label: texts.everySprite, icon: 'all'} : {value: scope, label: texts.onlyThisSprite, icon: 'sprite'};

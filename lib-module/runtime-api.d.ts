@@ -33,6 +33,7 @@ export interface ScratchApi {
         readonly BUTTON?: string;
         readonly LABEL?: string;
         readonly LOOP?: string;
+        readonly EVENT?: string;
         readonly XML?: string;
     };
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
