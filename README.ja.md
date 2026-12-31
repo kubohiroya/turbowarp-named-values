@@ -51,7 +51,7 @@
 npmパッケージとして使う場合は、版を固定します。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.8.1
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.9.0
 ```
 
 ## クイックスタート
@@ -202,6 +202,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.8.1
 
 - 復元されたクローンでは、「クローンされたとき」の代わりに`クローンが復元されたとき`が動きます。このブロックがないと、クローンは止まったままです。クローンが自分で登録したイベントの受け手や、Clones のキーは戻らないので、ここで登録し直します。
 - ステージとスプライトの本体のスクリプトは、そのまま続きます。「つづきから」始めるには、戻したあとにメッセージを送り、受け取った側で「スプライトの他のスクリプトを止める」を使います。
+- 戻せたかどうかは`直前の状態の操作ができた`で分かります。「できなければ最初から始める」のように使えます。一部が合わなかっただけなら、真です。
 - 状態にない変数は、0か空になります。その名前は`直前の状態の問題`で分かります。
 - 保存できない値（ほかの拡張のオブジェクトなど）が入っていた変数は、変わりません。その名前も同じブロックで分かります。
 - 読めない状態では、何も変えません。戻す途中で失敗したときは、元のままにします。
@@ -267,6 +268,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.8.1
 | `[WHO] の状態` | `state of [WHO]` |
 | `状態 [TEXT] に戻す` | `go back to state [TEXT]` |
 | `クローンが復元されたとき` | `when I come back as a clone` |
+| `直前の状態の操作ができた` | `the last state worked?` |
 | `直前の状態の問題` | `problem with the last state` |
 | `イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで` | `when event [EVENT] arrives, up to [LIMIT] at once` |
 | `届いたイベントの [PATH]` | `[PATH] of the received event` |

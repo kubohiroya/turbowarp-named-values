@@ -28,6 +28,7 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   whenCloneRestored: 'クローンが復元されたとき',
   recordState: '[WHO] の状態を [STATE] に記録する',
   isRecorded: '[STATE] が記録されている',
+  didLastState: '直前の状態の操作ができた',
   lastStateProblem: '直前の状態の問題',
   whenEvent: 'イベント [EVENT] が届くたびに 同時に [LIMIT] 件まで',
   eventData: '届いたイベントの [PATH]',

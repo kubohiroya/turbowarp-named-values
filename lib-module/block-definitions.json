@@ -177,6 +177,13 @@
             }
         },
         {
+            "opcode": "didLastState",
+            "blockType": "BOOLEAN",
+            "text": "the last state worked?",
+            "description": "Tells whether the last state was taken, recorded or put back. It is also true when some of it did not match: `problem with the last state` then has the names. When it is false, nothing was changed. After the green flag it tells about all blocks that ran for the flag: one that failed makes it false.",
+            "arguments": {}
+        },
+        {
             "opcode": "lastStateProblem",
             "blockType": "REPORTER",
             "text": "problem with the last state",

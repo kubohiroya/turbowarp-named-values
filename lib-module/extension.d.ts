@@ -51,6 +51,7 @@ export declare class NamedValuesExtension implements TurboWarpExtension {
     restoreAtFlag(args: Args): void;
     recordState(args: Args): void;
     isRecorded(args: Args): boolean;
+    didLastState(): boolean;
     lastStateProblem(): string;
     /** For the button in the palette. */
     makeState(): void;

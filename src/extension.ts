@@ -249,6 +249,10 @@ export class NamedValuesExtension implements TurboWarpExtension {
     return this.states.isRecorded(args.STATE);
   }
 
+  public didLastState(): boolean {
+    return this.states.lastWorked;
+  }
+
   public lastStateProblem(): string {
     return this.states.lastProblem;
   }

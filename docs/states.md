@@ -27,7 +27,7 @@ The author writes data of other extensions as text, and saves it next to the sta
 | Variables that were there when the state was taken, but without a value in it: it could not be saved, or the variable was marked | Stay, and their names are returned. A clone that comes back has the value of the sprite itself |
 | Sprites not in the state | Stay as they are |
 | Marked variables | Stay. A clone that comes back has the value of the sprite itself |
-| A text that is not a state, a state of a newer version, too many clones | Change nothing. `problem with the last state` returns the reason |
+| A text that is not a state, a state of a newer version, too many clones | Change nothing. `the last state worked?` is false, and `problem with the last state` returns the reason |
 | Something fails on the way, also in another extension | Everything is as it was, and the reason is returned. The clones that were there go on, with their scripts. Several blocks for the green flag are undone together |
 | The state of a sprite that is not there | Is empty text. The same block returns the reason |
 | Values that cannot be saved: functions, objects of other extensions, objects that contain themselves | The variable is not in the state, and its name is returned |

@@ -206,6 +206,8 @@ export interface StateOptions {
 export class States {
   /** Why the last state was not taken or put back, or what of it did not match. */
   public lastProblem = '';
+  /** False when nothing was taken or put back. What did not match is a problem, but the rest was done. */
+  public lastWorked = true;
   private names = new Map<object, string>();
   /** The clones of these sprites have yet to come back. */
   private readonly pending = new Map<StateTarget, SavedTarget>();
@@ -301,6 +303,7 @@ export class States {
     const chosen = this.chosen(who);
     if (!chosen.length) {
       this.lastProblem = texts.noSprite(who);
+      this.lastWorked = false;
       return '';
     }
     const layers = this.layers();
@@ -329,6 +332,7 @@ export class States {
         ...(target.isStage ? {} : {clones: this.clonesOf(target).map((clone) => body(clone, target))})
       };
     });
+    this.lastWorked = true;
     this.lastProblem = unsaved.size ? texts.unsaved([...unsaved].join(', ')) : '';
     return JSON.stringify({kind: KIND, version: VERSION, targets});
   }
@@ -389,6 +393,7 @@ export class States {
     const name = this.definition(menuValue);
     if (name?.use !== RECORD_USE) {
       this.lastProblem = this.options.texts().noRecordName;
+      this.lastWorked = false;
       return;
     }
     const text = this.capture(who);
@@ -405,6 +410,7 @@ export class States {
     this.layersBefore = this.layers();
     this.problems = {refused: new Set(), absent: new Set(), reset: new Set(), kept: new Set()};
     this.lastProblem = '';
+    this.lastWorked = true;
   }
 
   /** The stage and sprites themselves. Of two states with the same sprite, the later one counts. False when it failed and all was undone. */
@@ -532,6 +538,7 @@ export class States {
   private tell(): void {
     const texts = this.options.texts();
     const {refused, absent, reset, kept} = this.problems;
+    this.lastWorked = !refused.size;
     this.lastProblem = [...refused, ...(absent.size ? [texts.absent([...absent].join(', '))] : []),
       ...(reset.size ? [texts.reset([...reset].join(', '))] : []), ...(kept.size ? [texts.kept([...kept].join(', '))] : [])].join(' ');
   }
@@ -585,9 +592,10 @@ export class States {
   /** What to tell about a prepared state: the names of what differs from now, and of sprites whose clones would do nothing. */
   public review({use, value}: Pick<OwnedDefinition, 'use' | 'value'>): {different: string[]; still: string[]} {
     const saved = savedTargets(value);
-    const problem = this.lastProblem;
+    const [problem, worked] = [this.lastProblem, this.lastWorked];
     const now = savedTargets(this.capture(use === PROJECT || use === STAGE ? use : this.spriteOf(value) ?? ''));
     this.lastProblem = problem;
+    this.lastWorked = worked;
     const matched = this.match(saved);
     const content = (item: SavedTarget | undefined) => item && JSON.stringify([item, ...item.clones ?? []].map((body) =>
       inOrder(Object.fromEntries(Object.entries(body).filter(([key]) => !['ids', 'name', 'clones', 'order', 'costumeId'].includes(key))))));
