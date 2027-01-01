@@ -133,14 +133,16 @@ for (const order of [['values', 'functions'], ['functions', 'values']] as const)
         const blob = await vm.saveProjectSb3();
         await vm.loadProject(await blob.arrayBuffer());
         const restored = runtime.targets[1];
-        const afterLoad = await consumer.call(restored.variables.fn.value, {price: 150}, restored.id);
-        // Saving assigns new block ids. A saved anonymous reference must not call another block.
+        // Function IDs survive SB3 block renumbering. Check both sides before recreating the closure.
+        const saved = restored.variables.fn.value;
+        const afterLoad = await Promise.all([150, 75].map(price => consumer.call(saved, {price}, restored.id)));
         capture();
         const recreated = await consumer.call(restored.variables.fn.value, {price: 150}, restored.id);
-        return {captured, compiled, updated, answers, stale: afterLoad.code, recreated};
+        return {captured, compiled, updated, answers, afterLoad, recreated};
       }, enabled);
       assert.deepEqual(report, {captured: '100', compiled: [enabled, enabled], updated: '200',
-        answers: [{ok: true, value: true}, {ok: true, value: false}], stale: 'NOT_FOUND', recreated: {ok: true, value: true}});
+        answers: [{ok: true, value: true}, {ok: true, value: false}],
+        afterLoad: [{ok: true, value: true}, {ok: true, value: false}], recreated: {ok: true, value: true}});
     }
   }));
 }
