@@ -4,6 +4,7 @@
  */
 import type {OwnedDefinition} from './definition-store.js';
 import {EventQueue, QUEUE_MAX, stuckQueues, type Delivery, type EventObject, type Worker} from './event-queue.js';
+import type {SymbolResult} from './definitions-port.js';
 import {dataOf, functionsOf, offerEvents} from './events-port.js';
 import {eventTexts, type EventTexts} from './event-texts.js';
 import {holdValue} from './held-values.js';
@@ -34,8 +35,8 @@ export interface EventUtility {
 export interface EventsHost {
   /** The project's opcode of the `when event` block. */
   receiver: string;
-  /** The symbol that a value of a menu or a script stands for. */
-  symbol(value: unknown): OwnedDefinition | undefined;
+  /** The symbol that a value of a menu or a script stands for, if this sprite or clone can use it. */
+  symbolFor(value: unknown, callerId: string): SymbolResult;
   /** The id in the value of a menu, also without a definition. */
   symbolId(menuValue: unknown): string | undefined;
   inJapanese(): boolean;
@@ -89,13 +90,10 @@ class BlockQueue extends EventQueue {
 
 /** A function that a script added. Each event is a call. */
 class FunctionQueue extends EventQueue {
-  /** The project stopped or the clone is gone, so that a call that ends early is no failure. */
-  public over = false;
-
   public constructor(
     limit: number, public readonly target: EventTarget,
-    private readonly call: (delivery: Delivery, worker: Worker) => Promise<unknown>,
-    private readonly ended: (worker: Worker, error?: unknown) => void
+    /** Never rejects. */
+    private readonly call: (delivery: Delivery, worker: Worker) => Promise<void>
   ) {
     super(limit);
   }
@@ -106,13 +104,11 @@ class FunctionQueue extends EventQueue {
       if (!delivery) return;
       const worker: Worker = {};
       this.workers.add(worker);
-      const end = (error?: unknown) => {
+      void this.call(delivery, worker).then(() => {
         this.workers.delete(worker);
         delivery.finish();
-        this.ended(worker, this.over ? undefined : error);
         this.fill();
-      };
-      this.call(delivery, worker).then(() => end(), (error: unknown) => end(error ?? new Error()));
+      });
     }
   }
 }
@@ -205,51 +201,52 @@ export class Events {
 
   public addHandler(event: unknown, name: string, callee: string, options: {limit: number; once: boolean}, target: EventTarget): void {
     this.attempt((texts) => {
-      const {id: symbolId} = this.eventSymbol(event, texts);
+      const {id: symbolId} = this.eventSymbol(event, target, texts);
       const functions = functionsOf(this.runtime);
       if (!functions) throw new Error(texts.needsFunctions);
       if (!functions.resolve(callee, target.id)) throw new Error(texts.noFunction(callee));
       const key = handlerKey(target, symbolId, name);
       this.drop(key);
       const queue = new FunctionQueue(atLeastOne(options.limit), target, ({event: object}, worker) =>
-        this.call(callee, object, target, worker), (worker, error) => {
-        if (worker.thread) this.waits.delete(worker.thread);
-        if (error !== undefined) this.fail(error);
-      });
+        this.call(callee, object, target, worker));
       this.functions.add(queue);
       this.handlers.set(key, {symbolId, once: options.once, queue});
     });
   }
 
   public removeHandler(event: unknown, name: string, target: EventTarget): void {
-    this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+    this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
   }
 
   /** The function gets the event as its first argument, whatever the name. It may also take none. */
-  private async call(callee: string, event: EventObject, target: EventTarget, worker: Worker): Promise<unknown> {
+  private async call(callee: string, event: EventObject, target: EventTarget, worker: Worker): Promise<void> {
+    const texts = eventTexts(this.host.inJapanese());
     const functions = functionsOf(this.runtime);
-    const found = functions?.resolve(callee, target.id);
-    if (!functions || !found) throw new Error(eventTexts(this.host.inJapanese()).noFunction(callee));
-    const takesEvent = Object.keys(found.parameters.properties ?? {}).length > 0;
-    return functions.call(callee, takesEvent ? [event] : [], target.id, {
+    if (!functions) return this.fail(texts.needsFunctions);
+    const takesEvent = Object.keys(functions.resolve(callee, target.id)?.parameters.properties ?? {}).length > 0;
+    const result = await functions.callResult(callee, takesEvent ? [event] : [], target.id, {
       onThread: (thread) => {
         worker.thread = thread;
         this.events.set(thread, event);
       }
     });
+    if (worker.thread) this.waits.delete(worker.thread);
+    // When the project stopped or the clone is gone, a call that ends early is no failure.
+    if (result.ok || result.code === 'CANCELLED' || result.code === 'NO_TARGET') return;
+    this.fail(result.code === 'NOT_FOUND' ? texts.noFunction(callee) : result.message);
   }
 
-  private eventSymbol(value: unknown, texts: EventTexts): OwnedDefinition {
-    const symbol = this.host.symbol(value);
-    if (!symbol) throw new Error(texts.notDefined);
-    if (symbol.use !== EVENT_USE) throw new Error(texts.notAnEvent(symbol.name));
-    return symbol;
+  private eventSymbol(value: unknown, {id}: EventTarget, texts: EventTexts): OwnedDefinition {
+    const result = this.host.symbolFor(value, id);
+    if (!result.ok) throw new Error(result.code === 'OUT_OF_SCOPE' ? texts.notForThisSprite : texts.notDefined);
+    if (result.value.use !== EVENT_USE) throw new Error(texts.notAnEvent(result.value.name));
+    return result.value;
   }
 
   private make(
     value: unknown, dataName: string, {thread, target: sender}: EventUtility, texts: EventTexts
   ): {symbol: OwnedDefinition; object: EventObject} {
-    const symbol = this.eventSymbol(value, texts);
+    const symbol = this.eventSymbol(value, sender, texts);
     const name = dataName.trim();
     let detail: unknown = null;
     if (name) {
@@ -333,16 +330,13 @@ export class Events {
     }
     for (const [key, {queue}] of this.handlers) if (!targets.has(queue.target)) this.handlers.delete(key);
     for (const queue of this.functions) {
-      if (targets.has(queue.target)) continue;
-      queue.over = true;
-      queue.clear();
+      if (!targets.has(queue.target)) queue.clear();
     }
     const kept = new Set([...this.handlers.values()].map(({queue}) => queue));
     for (const queue of this.functions) if (queue.idle && !kept.has(queue)) this.functions.delete(queue);
   }
 
   private reset(): void {
-    for (const queue of this.functions) queue.over = true;
     for (const queue of [...this.blocks.values(), ...this.functions]) queue.clear();
     this.blocks.clear();
     this.handlers.clear();

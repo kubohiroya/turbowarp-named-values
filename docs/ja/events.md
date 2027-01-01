@@ -6,7 +6,7 @@
 
 ## 考え方
 
-- イベントの種類は、用途が「イベント」の[シンボル](symbols.md)です。名前が同じでも、別に作ったものは別のイベントです。
+- イベントの種類は、用途が「イベント」の[シンボル](symbols.md)です。名前が同じでも、別に作ったものは別のイベントです。 範囲が「このスプライトのみ」のイベントは、値を変数で渡しても、ほかのスプライトからは送ることも受け取ることもできません。
 - イベントは1つのオブジェクトで、すべての受け手が同じものを読みます。文字への変換も複製もしません。構造化データの値は書き換わらない（更新は新しい値との入れ替え）ので、送ったあとに送り手がデータを変えても、イベントの中身は変わりません。
 - Scratchのメッセージとは別の仕組みです。「〜を受け取ったとき」には届きません。
 
@@ -72,7 +72,7 @@
 |---|---|---|
 | `@kubohiroya/turbowarp-named-values/events/v1` | この拡張機能 | `eventOf(thread)`：スレッドが処理しているイベント |
 | `@kubohiroya/turbowarp-structured-data/data/v1` | Structured Data 0.19.0以降 | `read(target, name)`、`write(target, name, value)`：値そのものの受け渡し |
-| `@kubohiroya/turbowarp-named-functions/function-calls/v1` | Named Functions | `resolve`、`call`。0.29.1以降は`onThread`で関数のスレッドが分かる。それより前では、関数の中で`@event`と`届いたイベントの`が使えず、引数だけで受け取る |
+| `@kubohiroya/turbowarp-named-functions/function-calls/v1` | Named Functions | `resolve`、`callResult`。0.30.0以降が必要 |
 
 どれも使うたびに調べるので、読み込む順番は問いません。
 

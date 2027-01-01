@@ -49,13 +49,12 @@ class BlockQueue extends EventQueue {
 }
 /** A function that a script added. Each event is a call. */
 class FunctionQueue extends EventQueue {
-    constructor(limit, target, call, ended) {
+    constructor(limit, target, 
+    /** Never rejects. */
+    call) {
         super(limit);
         this.target = target;
         this.call = call;
-        this.ended = ended;
-        /** The project stopped or the clone is gone, so that a call that ends early is no failure. */
-        this.over = false;
     }
     fill() {
         while (this.workers.size < this.limit) {
@@ -64,13 +63,11 @@ class FunctionQueue extends EventQueue {
                 return;
             const worker = {};
             this.workers.add(worker);
-            const end = (error) => {
+            void this.call(delivery, worker).then(() => {
                 this.workers.delete(worker);
                 delivery.finish();
-                this.ended(worker, this.over ? undefined : error);
                 this.fill();
-            };
-            this.call(delivery, worker).then(() => end(), (error) => end(error ?? new Error()));
+            });
         }
     }
 }
@@ -163,7 +160,7 @@ export class Events {
     }
     addHandler(event, name, callee, options, target) {
         this.attempt((texts) => {
-            const { id: symbolId } = this.eventSymbol(event, texts);
+            const { id: symbolId } = this.eventSymbol(event, target, texts);
             const functions = functionsOf(this.runtime);
             if (!functions)
                 throw new Error(texts.needsFunctions);
@@ -171,43 +168,44 @@ export class Events {
                 throw new Error(texts.noFunction(callee));
             const key = handlerKey(target, symbolId, name);
             this.drop(key);
-            const queue = new FunctionQueue(atLeastOne(options.limit), target, ({ event: object }, worker) => this.call(callee, object, target, worker), (worker, error) => {
-                if (worker.thread)
-                    this.waits.delete(worker.thread);
-                if (error !== undefined)
-                    this.fail(error);
-            });
+            const queue = new FunctionQueue(atLeastOne(options.limit), target, ({ event: object }, worker) => this.call(callee, object, target, worker));
             this.functions.add(queue);
             this.handlers.set(key, { symbolId, once: options.once, queue });
         });
     }
     removeHandler(event, name, target) {
-        this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+        this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
     }
     /** The function gets the event as its first argument, whatever the name. It may also take none. */
     async call(callee, event, target, worker) {
+        const texts = eventTexts(this.host.inJapanese());
         const functions = functionsOf(this.runtime);
-        const found = functions?.resolve(callee, target.id);
-        if (!functions || !found)
-            throw new Error(eventTexts(this.host.inJapanese()).noFunction(callee));
-        const takesEvent = Object.keys(found.parameters.properties ?? {}).length > 0;
-        return functions.call(callee, takesEvent ? [event] : [], target.id, {
+        if (!functions)
+            return this.fail(texts.needsFunctions);
+        const takesEvent = Object.keys(functions.resolve(callee, target.id)?.parameters.properties ?? {}).length > 0;
+        const result = await functions.callResult(callee, takesEvent ? [event] : [], target.id, {
             onThread: (thread) => {
                 worker.thread = thread;
                 this.events.set(thread, event);
             }
         });
+        if (worker.thread)
+            this.waits.delete(worker.thread);
+        // When the project stopped or the clone is gone, a call that ends early is no failure.
+        if (result.ok || result.code === 'CANCELLED' || result.code === 'NO_TARGET')
+            return;
+        this.fail(result.code === 'NOT_FOUND' ? texts.noFunction(callee) : result.message);
     }
-    eventSymbol(value, texts) {
-        const symbol = this.host.symbol(value);
-        if (!symbol)
-            throw new Error(texts.notDefined);
-        if (symbol.use !== EVENT_USE)
-            throw new Error(texts.notAnEvent(symbol.name));
-        return symbol;
+    eventSymbol(value, { id }, texts) {
+        const result = this.host.symbolFor(value, id);
+        if (!result.ok)
+            throw new Error(result.code === 'OUT_OF_SCOPE' ? texts.notForThisSprite : texts.notDefined);
+        if (result.value.use !== EVENT_USE)
+            throw new Error(texts.notAnEvent(result.value.name));
+        return result.value;
     }
     make(value, dataName, { thread, target: sender }, texts) {
-        const symbol = this.eventSymbol(value, texts);
+        const symbol = this.eventSymbol(value, sender, texts);
         const name = dataName.trim();
         let detail = null;
         if (name) {
@@ -299,10 +297,8 @@ export class Events {
             if (!targets.has(queue.target))
                 this.handlers.delete(key);
         for (const queue of this.functions) {
-            if (targets.has(queue.target))
-                continue;
-            queue.over = true;
-            queue.clear();
+            if (!targets.has(queue.target))
+                queue.clear();
         }
         const kept = new Set([...this.handlers.values()].map(({ queue }) => queue));
         for (const queue of this.functions)
@@ -310,8 +306,6 @@ export class Events {
                 this.functions.delete(queue);
     }
     reset() {
-        for (const queue of this.functions)
-            queue.over = true;
         for (const queue of [...this.blocks.values(), ...this.functions])
             queue.clear();
         this.blocks.clear();

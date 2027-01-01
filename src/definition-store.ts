@@ -32,6 +32,8 @@ export interface StoreTarget {
   id: string;
   isOriginal?: boolean;
   isStage?: boolean;
+  /** The same object for an original and its clones. */
+  sprite?: object;
   getName?(): string;
   extensionStorage?: Record<string, unknown>;
   blocks: {_blocks: Record<string, StoreBlock | undefined>; resetCache?(): void};

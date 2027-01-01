@@ -2,6 +2,7 @@
 export interface EventTexts {
     notDefined: string;
     notAnEvent(name: string): string;
+    notForThisSprite: string;
     noEvent: string;
     noData(name: string): string;
     needsData: string;

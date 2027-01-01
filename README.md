@@ -51,7 +51,7 @@ Space adds points, an item and a star, S saves, and L loads. The green flag star
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.10.0
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.0
 ```
 
 ## Quick start
@@ -147,7 +147,7 @@ Sprite:
 - In a receiver, the blocks of Structured Data also read the event under the name `@event`, with the data at `$.detail`. A receiver cannot change it.
 - An event that arrives while another is handled waits for its turn. Raise the number in `up to [LIMIT] at once` to handle some side by side.
 - `send event` goes on at once. Only when 256 events wait for one receiver does it wait for a place. `send event … and wait` waits until all receivers are done.
-- `make [FUNCTION] receiver [NAME] of event [EVENT]` adds a receiver while the project runs. Plug in a function or an anonymous function of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions). Its first argument is the event: if that is called `event`, read it with `function argument [event.detail.score]`. To use `@event` in a function, 0.29.1 or later is needed.
+- `make [FUNCTION] receiver [NAME] of event [EVENT]` adds a receiver while the project runs. Plug in a function or an anonymous function of [Named Functions](https://github.com/kubohiroya/turbowarp-named-functions). Its first argument is the event: if that is called `event`, read it with `function argument [event.detail.score]`. To use `@event` in a function, 0.30.0 or later is needed.
 - When an event could not be sent, `last event error` says why.
 
 The details are in [Events: design and development](docs/events.md).
