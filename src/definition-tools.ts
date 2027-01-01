@@ -1,4 +1,4 @@
-import {installCascadingMenus} from './cascading-menu.js';
+import {installCascadingMenus} from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import {openMakeDialog, openManageDialog, type DialogOptions} from './definition-dialogs.js';
 import {menuGroups, menuItems, type MenuItem} from './definition-menu.js';
 import {DefinitionStore, readMenuValue, type StoreRuntime} from './definition-store.js';
@@ -129,8 +129,7 @@ export class DefinitionTools {
   /** The symbol, if a script of the caller can use it for this. */
   public symbolFor(value: unknown, callerId: string, use?: string): SymbolResult {
     const failed = (code: SymbolProblem) => ({ok: false, code} as const);
-    const {targets} = this.runtime;
-    const caller = targets.find(({id}) => id === callerId);
+    const caller = this.store.target(callerId);
     if (!caller) return failed('NO_TARGET');
     // Text that starts with a brace is no value of a menu, even when it is not JSON.
     const id = typeof value === 'string' && value.trimStart().startsWith('{') ? readSymbol(value) : this.symbolId(value);
@@ -140,7 +139,7 @@ export class DefinitionTools {
     if (found.kind !== SYMBOL_KIND) return failed('INVALID_SYMBOL');
     if (found.scope !== 'global' && found.ownerId !== callerId) {
       // A clone shares the definitions of its original.
-      const owner = targets.find((target) => target.id === found.ownerId);
+      const owner = this.store.target(found.ownerId);
       if (!caller.sprite || owner?.sprite !== caller.sprite) return failed('OUT_OF_SCOPE');
     }
     return use === undefined || found.use === use ? {ok: true, value: found} : failed('WRONG_USE');

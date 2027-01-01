@@ -1,6 +1,6 @@
 import type {DefinitionScope, DefinitionStore, DefinitionUse, OwnedDefinition} from './definition-store.js';
 import {GENERAL_USE} from './symbols.js';
-import {drawIcon, type IconName} from './icons.js';
+import {drawIcon, type IconName} from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import type {DefinitionTexts} from './definition-texts.js';
 
 export interface Choice {value: string; label: string; icon: IconName}

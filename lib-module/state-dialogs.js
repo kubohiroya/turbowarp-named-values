@@ -1,5 +1,6 @@
+import { extensionConfig } from './config.js';
 import { Dialog, make, note } from './definition-dialogs.js';
-import { extendBlock } from './extend-block.js';
+import { extendBlock } from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import { countState, PROJECT, RECORD_USE, STAGE, STATE_KIND } from './states.js';
 export const whoItems = (states, texts) => [
     { text: texts.project, value: PROJECT }, { text: texts.stage, value: STAGE },
@@ -126,7 +127,7 @@ export function openTransient({ document, texts, states }) {
 /** Adds the mark to the menu that a right-click on a variable opens. */
 export function installTransientMenu(blocks, states, texts) {
     for (const [type, field] of [['data_variable', 'VARIABLE'], ['data_listcontents', 'LIST']]) {
-        extendBlock(blocks, type, (given) => ({ ...given, init() {
+        extendBlock(blocks, type, extensionConfig.id, (given) => ({ ...given, init() {
                 given.init.call(this);
                 const before = this.customContextMenu;
                 this.customContextMenu = function (options) {

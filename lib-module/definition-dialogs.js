@@ -1,5 +1,5 @@
 import { GENERAL_USE } from './symbols.js';
-import { drawIcon } from './icons.js';
+import { drawIcon } from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 const STYLE = `
 .kubohiroya-definitions{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;border:0;border-radius:8px;background:#fff;color:#2e3440;color-scheme:light;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)}
 .kubohiroya-definitions::backdrop{background:rgba(0,0,0,.45)}

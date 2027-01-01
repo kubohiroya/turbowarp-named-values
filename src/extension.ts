@@ -1,3 +1,4 @@
+import {isJapanese, projectOpcode} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import definitions from './block-definitions.json' with {type: 'json'};
 import {extensionConfig} from './config.js';
 import {
@@ -11,7 +12,7 @@ import {DefinitionTools, type EditedRuntime} from './definition-tools.js';
 import {installScopeBlocks, scopeTexts, scopeXml} from './scope-editor.js';
 import {Events, type EventRuntime, type EventUtility} from './events.js';
 import {installReceiverShape, RECEIVER_SHAPE} from './event-shape.js';
-import {extendBlock} from './extend-block.js';
+import {extendBlock} from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import {menuItems} from './definition-menu.js';
 import {readMenuValue} from './definition-store.js';
 import {installTransientMenu, openMakeRecord, openMakeState, openManageStates, openTransient, whoItems} from './state-dialogs.js';
@@ -56,7 +57,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
     if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
     // The TurboWarp Extension Loader accepts this handoff. Without it the editor cannot find an unsandboxed extension.
     Object.assign(runtime, {[`ext_${extensionConfig.id}`]: this});
-    const opcodeOf = (opcode: string) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+    const opcodeOf = (opcode: string) => projectOpcode(scratch, extensionConfig.id, opcode);
     this.opcodeOf = opcodeOf;
     this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
     this.made = new DefinitionTools(scratch, runtime as EditedRuntime, extensionConfig.id, () => this.isJapanese());
@@ -92,7 +93,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
         scope: opcodeOf('scope'), uses, reads: opcodeOf('scopeVariable'), reachesFunctions: () => closuresOf(runtime) !== undefined
       }, () => scopeTexts(this.isJapanese()));
       const {Blocks} = (blockly ?? {}) as {Blocks?: Record<string, {init(this: {setPreviousStatement(has: boolean): void}): void} | undefined>};
-      if (Blocks) extendBlock(Blocks, opcodeOf('restoreAtFlag'), (given) => ({...given, init() {
+      if (Blocks) extendBlock(Blocks, opcodeOf('restoreAtFlag'), extensionConfig.id, (given) => ({...given, init() {
         given.init.call(this);
         this.setPreviousStatement(false);
       }}));
@@ -462,7 +463,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
   }
 
   private isJapanese(): boolean {
-    return /^ja(?:-|$)/i.test(this.scratch.translate.language ?? '');
+    return isJapanese(this.scratch);
   }
 
   private toScratchBlock(block: BlockDefinition): Record<string, unknown> {

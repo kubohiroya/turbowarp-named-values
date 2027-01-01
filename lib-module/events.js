@@ -1,5 +1,10 @@
+/**
+ * Sends events from one script to others. An event is an object that all its receivers share, and what kind it is follows
+ * from a symbol. The receivers are the `when event` blocks of all sprites and clones, and functions that scripts added.
+ */
+import { functionsOf } from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import { EventQueue, QUEUE_MAX, stuckQueues } from './event-queue.js';
-import { dataOf, functionsOf, offerEvents } from './events-port.js';
+import { dataOf, offerEvents } from './events-port.js';
 import { eventTexts } from './event-texts.js';
 import { holdValue } from './held-values.js';
 import { EVENT_USE } from './symbols.js';
@@ -182,7 +187,7 @@ export class Events {
         const functions = functionsOf(this.runtime);
         if (!functions)
             return this.fail(texts.needsFunctions);
-        const takesEvent = Object.keys(functions.resolve(callee, target.id)?.parameters.properties ?? {}).length > 0;
+        const takesEvent = Object.keys(functions.resolve(callee, target.id)?.parameters?.properties ?? {}).length > 0;
         const result = await functions.callResult(callee, takesEvent ? [event] : [], target.id, {
             onThread: (thread) => {
                 worker.thread = thread;

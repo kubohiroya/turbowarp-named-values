@@ -1,4 +1,4 @@
-import { installCascadingMenus } from './cascading-menu.js';
+import { installCascadingMenus } from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import { openMakeDialog, openManageDialog } from './definition-dialogs.js';
 import { menuGroups, menuItems } from './definition-menu.js';
 import { DefinitionStore, readMenuValue } from './definition-store.js';
@@ -97,8 +97,7 @@ export class DefinitionTools {
     /** The symbol, if a script of the caller can use it for this. */
     symbolFor(value, callerId, use) {
         const failed = (code) => ({ ok: false, code });
-        const { targets } = this.runtime;
-        const caller = targets.find(({ id }) => id === callerId);
+        const caller = this.store.target(callerId);
         if (!caller)
             return failed('NO_TARGET');
         // Text that starts with a brace is no value of a menu, even when it is not JSON.
@@ -112,7 +111,7 @@ export class DefinitionTools {
             return failed('INVALID_SYMBOL');
         if (found.scope !== 'global' && found.ownerId !== callerId) {
             // A clone shares the definitions of its original.
-            const owner = targets.find((target) => target.id === found.ownerId);
+            const owner = this.store.target(found.ownerId);
             if (!caller.sprite || owner?.sprite !== caller.sprite)
                 return failed('OUT_OF_SCOPE');
         }

@@ -3,7 +3,8 @@
  * use them. The block definitions of the editor are extended here, so neither TurboWarp nor TurboWarp Plus Editor
  * has to know about them.
  */
-import { extendBlock } from './extend-block.js';
+import { extensionConfig } from './config.js';
+import { blockEdits, extendBlock } from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import { ANONYMOUS_FUNCTION, readVariables, SCOPE_BODY, writeVariables } from './scope-shape.js';
 export const scopeTexts = (inJapanese) => inJapanese ? {
     noScope: '（スコープの中で選べます）',
@@ -34,29 +35,8 @@ export function installScopeBlocks(blockly, opcodes, texts) {
     const editor = blockly;
     if (!editor?.Blocks || !editor.FieldTextInput || !editor.FieldImage || !editor.Events || !editor.Xml)
         return;
-    const { Blocks, Events, Xml } = editor;
-    const quietly = (run) => {
-        Events.disable();
-        try {
-            run();
-        }
-        finally {
-            Events.enable();
-        }
-    };
-    /** One step for undo. */
-    const together = (run, group = true) => {
-        const outer = Events.getGroup();
-        if (!outer)
-            Events.setGroup(group);
-        try {
-            run();
-        }
-        finally {
-            if (!outer)
-                Events.setGroup(false);
-        }
-    };
+    const { Blocks, Xml } = editor;
+    const { quietly, together, change, empty } = blockEdits(editor);
     /** The scopes around a block from the inside out. With `own`, only as far as the anonymous function that it is in. */
     const scopesAround = (block, own = false) => {
         const scopes = [];
@@ -93,14 +73,6 @@ export function installScopeBlocks(blockly, opcodes, texts) {
                 return at >= 0 && block.getFieldValue(FIELD) === name && variable.name !== name &&
                     !scopes.slice(0, at).some((other) => has(other, name)) && scopes.slice(at + 1).some((other) => has(other, name));
             });
-    };
-    /** Changes the variables, and tells the VM and undo. */
-    const change = (block, run) => {
-        const before = Xml.domToText(block.mutationToDom());
-        run();
-        const after = Xml.domToText(block.mutationToDom());
-        if (before !== after && Events.isEnabled())
-            Events.fire(new Events.BlockChange(block, 'mutation', null, before, after));
     };
     const nameField = (block, variable) => {
         const field = new editor.FieldTextInput(variable.name);
@@ -214,17 +186,7 @@ export function installScopeBlocks(blockly, opcodes, texts) {
     const remove = (block, id) => {
         if (id === undefined || block.scopeVariables.length < 2)
             return;
-        const { connection } = block.getInput(id);
-        const child = connection.targetBlock();
-        connection.setShadowDom(null);
-        if (child?.isShadow())
-            child.dispose();
-        else if (child) {
-            child.unplug();
-            child.bumpNeighbours_?.();
-        }
-        // Undo goes backwards. The input must come back before what was in it, so that has to be reported first.
-        Events.fireNow_?.();
+        empty(block, [id]);
         change(block, () => {
             block.scopeVariables = block.scopeVariables.filter((variable) => variable.id !== id);
             show(block);
@@ -316,7 +278,7 @@ export function installScopeBlocks(blockly, opcodes, texts) {
             this.setTooltip(problem ? texts()[problem] : '');
         }
     });
-    extendBlock(Blocks, opcodes.scope, extendScope);
+    extendBlock(Blocks, opcodes.scope, extensionConfig.id, extendScope);
     for (const type of opcodes.uses)
-        extendBlock(Blocks, type, extendUse);
+        extendBlock(Blocks, type, extensionConfig.id, extendUse);
 }
