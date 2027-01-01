@@ -195,6 +195,9 @@ importers:
       '@kubohiroya/turbowarp-extension-manifest':
         specifier: ^0.10.2
         version: 0.10.2
+      '@kubohiroya/turbowarp-named-functions':
+        specifier: 0.30.1
+        version: 0.30.1
       '@kubohiroya/turbowarp-plus-editor-test-runtime':
         specifier: ^0.3.6
         version: 0.3.6
@@ -459,6 +462,10 @@ packages:
     resolution: {integrity: sha512-EnCeCZOUzMxSZQcWH1JTgDcvehRy5VtQ/GZYQfTZuSbMorwStfcb+26dMPUQSzSnWsSIAsOECUMZARAxFrQ+hg==}
     engines: {node: ^22.18.0 || >=24}
 
+  '@kubohiroya/turbowarp-named-functions@0.30.1':
+    resolution: {integrity: sha512-2uATa95V+NSQzL70vKLHRV9ynoV9PAggXaOBqYXYU7vFN6dn1RNccZKHN2JKHLrskJrL1Ya4QtPYSMQ/3Jo2kA==}
+    engines: {node: '>=24'}
+
   '@kubohiroya/turbowarp-plus-editor-host@0.1.2':
     resolution: {integrity: sha512-NlDGDUXWk+fWYx2tqjlyGS7vMp9EJ7bTZcgKBsFA2xf8VRLo7PtLVNgT9PTXl8QwAXtZudAg2Iah4p8W5WUSkw==}
 
@@ -470,6 +477,10 @@ packages:
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.1':
     resolution: {integrity: sha512-ubGjXzVRFIMYoaPV8Bta2XUMlG0GwdtcOdT1CQdayBwFxmJ0dA7wiGAmGX3euTz7ttIwjzluAO15Y8PndundYQ==}
+    engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-runtime-adapter@0.7.2':
+    resolution: {integrity: sha512-8jaiz7Pkz5WXWspd6VgNKF8+xF3WxFRFF0z4yHlARQIo88FY9jaepIvFxYWmFRmXIMKPUdSg/RuCtDJDDaOiNw==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/vite-plugin-turbowarp-extension@1.0.2':
@@ -1418,6 +1429,10 @@ snapshots:
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
 
+  '@kubohiroya/turbowarp-named-functions@0.30.1':
+    dependencies:
+      '@kubohiroya/turbowarp-runtime-adapter': 0.7.2
+
   '@kubohiroya/turbowarp-plus-editor-host@0.1.2': {}
 
   '@kubohiroya/turbowarp-plus-editor-test-runtime-blocks@0.1.2': {}
@@ -1429,6 +1444,8 @@ snapshots:
       esbuild: 0.28.2
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.1': {}
+
+  '@kubohiroya/turbowarp-runtime-adapter@0.7.2': {}
 
   '@kubohiroya/vite-plugin-turbowarp-extension@1.0.2(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
