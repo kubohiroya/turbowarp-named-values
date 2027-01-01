@@ -147,7 +147,7 @@ pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.0
 - 受け手の中では、構造化データのブロックも`@event`という名前でイベントを読めます。データは`$.detail`にあります。受け手は中身を変えられません。
 - 処理中に次のイベントが届くと、順番を待ちます。`同時に [LIMIT] 件まで`を増やすと、並んで処理します。
 - `送る`は、すぐ次へ進みます。1つの受け手に256件溜まったときだけ、空きを待ちます。`送って待つ`は、すべての受け手の処理が終わるまで待ちます。
-- `イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする`は、実行中に受け手を加えます。[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)の関数か無名関数を差し込みます。関数の最初の引数にイベントが入るので、引数が`event`なら`関数の引数 [event.detail.score]`で読めます。関数の中で`@event`を使うには、0.30.0以降が必要です。
+- `イベント [EVENT] の受け手 [NAME] を [FUNCTION] にする`は、実行中に受け手を加えます。[Named Functions](https://github.com/kubohiroya/turbowarp-named-functions)の関数か無名関数を差し込みます。関数の最初の引数にイベントが入るので、引数が`event`なら`関数の引数 [event.detail.score]`で読めます。Named Functionsは0.30.0以降が必要です。
 - 送れなかったときは、`直前のイベントのエラー`に理由が出ます。
 
 くわしくは[イベントの設計・開発資料](docs/ja/events.md)にあります。
