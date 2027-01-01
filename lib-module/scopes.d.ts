@@ -66,6 +66,8 @@ export declare class Scopes {
     update(name: string, { thread }: ScopeUtility, next: (value: unknown) => unknown): void;
     /** The variables around an anonymous function that the blocks in it use, with their values now. */
     capture(functionId: string, thread: Thread): Record<string, unknown> | undefined;
+    /** What these names mean at a block, with their values now. A name that no scope around the block has is left out. */
+    read(names: readonly string[], blockId: string, thread: Thread): Record<string, unknown>;
     /** The values that a name means at a block. A copy cannot be changed. */
     private find;
     /** Going on would work with a value that nobody set. Only this script stops. */

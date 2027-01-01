@@ -38,6 +38,7 @@ function project(...blocks: ScopeBlock[]) {
       cut: () => void stack.pop(),
       self,
       capture: (id: string) => scopes.capture(id, self),
+      ask: (names: string[], id: string) => scopes.read(names, id, self),
       write: (id: string, name: string, value: unknown) => {
         stack.push({id, executionContext: {}});
         scopes.update(name, at(), () => value);
@@ -108,6 +109,7 @@ it('gives an anonymous function a copy of the variables it uses, which it cannot
   const script = thread();
   script.enter('s', {v1: 1, v2: {list: [2]}, v3: 3});
   const values = script.capture('f');
+  expect(script.ask(['x', 'z', 'w'], 'f')).toEqual({x: 1, z: 3});
   // `w` is nowhere, and is reported when it is used.
   expect(values).toEqual({x: 1, y: {list: [2]}, z: 3});
   script.write('f', 'x', 100);
@@ -118,6 +120,9 @@ it('gives an anonymous function a copy of the variables it uses, which it cannot
   expect(String(called.read('first', 'y'))).toBe('{"list":[2]}');
   called.enter('t', {v1: 'own'});
   expect(called.read('b', 'y')).toBe('own');
+  // Inside a function, a block sees the own variables and the copies, and nothing that was not copied.
+  expect(called.ask(['x', 'y', 'w'], 'b')).toMatchObject({x: 1});
+  expect(called.ask(['y', 'w'], 'b')).toEqual({y: 'own'});
   // A function in the function gets them from both.
   expect(called.capture('g')).toEqual({z: 3});
   expect(undeclared).not.toHaveBeenCalled();

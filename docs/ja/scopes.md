@@ -56,6 +56,8 @@ Named Functionsの無名関数は、あとから別のスレッドで実行さ�
 | `Symbol.for('@kubohiroya/turbowarp-named-values/scopes/v1')` | この拡張機能 | `capture(functionBlockId, thread)`: 関数の中のブロックが使う、外側の変数の名前と値 |
 | `Symbol.for('@kubohiroya/turbowarp-named-functions/closures/v1')` | Named Functions | `scopeVariables(thread)`: そのスレッドが実行している関数について、`capture`が返したもの |
 
+同じ窓口の`read(names, blockId, thread)`は、指定した名前が`blockId`の位置で指す変数の、その時点の値を返します。ブロックに必要な値を、引数ではなく、囲むスコープから受け取る拡張機能のための口です。どのスコープにもない名前は結果に入りません。[TurboWarp-Parallel](https://github.com/kubohiroya/turbowarp-parallel)が、Workerの処理に渡す関数と配列を受け取るために使います。
+
 - 名前がどの変数を指すかは、関数を作った時点で、内側から順に決めます。関数の中の関数は、外側の関数が持つ写しから受け取ります。
 - 無名関数のブロックは、opcodeの末尾`_anonymousFunction`で見分けます。
 

@@ -56,6 +56,8 @@ An anonymous function of Named Functions runs later, in a thread of its own. So 
 | `Symbol.for('@kubohiroya/turbowarp-named-values/scopes/v1')` | This extension | `capture(functionBlockId, thread)`: the variables around the function that the blocks in it use, by name |
 | `Symbol.for('@kubohiroya/turbowarp-named-functions/closures/v1')` | Named Functions | `scopeVariables(thread)`: what `capture` gave for the function that the thread runs |
 
+`read(names, blockId, thread)` of the same object returns what the given names mean at `blockId`, with their values at that moment. It is for an extension whose block takes what it needs from the scopes around it instead of from arguments. A name that no scope has is left out. [TurboWarp-Parallel](https://github.com/kubohiroya/turbowarp-parallel) uses it for the functions and arrays that it gives to a task in a Worker.
+
 - Which variable a name means is decided when the function is made, from the inside out. A function in a function gets its copy from the outer one.
 - The block of an anonymous function is known by the end of its opcode, `_anonymousFunction`.
 
