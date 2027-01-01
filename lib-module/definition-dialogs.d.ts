@@ -1,5 +1,5 @@
 import type { DefinitionStore, OwnedDefinition } from './definition-store.js';
-import { type IconName } from './icons.js';
+import { type IconName } from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import type { DefinitionTexts } from './definition-texts.js';
 export interface Choice {
     value: string;

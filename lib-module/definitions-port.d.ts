@@ -1,6 +1,7 @@
+import { SYMBOLS_PORT } from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type { DefinitionStore, OwnedDefinition } from './definition-store.js';
 /** Where another extension finds, on the VM's runtime, the symbols of the project. */
-export declare const SYMBOLS_PORT: unique symbol;
+export { SYMBOLS_PORT };
 /**
  * Why a value is no symbol for a caller, checked in this order: the caller is gone; the value has no id of a symbol;
  * no symbol has the id; only another sprite can use it; it is made for another use.

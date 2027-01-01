@@ -1,6 +1,7 @@
 import {beforeEach, expect, it, vi} from 'vitest';
 import {QUEUE_MAX, QUEUE_SIZE, type EventObject} from '../src/event-queue.js';
-import {DATA_PORT, EVENTS_PORT, FUNCTION_CALLS_PORT, type DataPort, type EventsPort, type FunctionCallsPort} from '../src/events-port.js';
+import {FUNCTION_CALLS_PORT, type FunctionsClient} from '@kubohiroya/turbowarp-runtime-adapter/ports';
+import {DATA_PORT, EVENTS_PORT, type DataPort, type EventsPort} from '../src/events-port.js';
 import {Events, type EventTarget, type EventUtility} from '../src/events.js';
 
 interface Thread {status: number; target: EventTarget}
@@ -235,12 +236,13 @@ it('drops what a stopped project or a deleted clone had', async () => {
 
 function withFunctions(given: ReturnType<typeof project>) {
   const calls: {callee: string; args: unknown; targetId: string; thread: object; end(code?: string): void}[] = [];
-  const port: FunctionCallsPort = {
-    resolve: (callee) => callee === 'none' ? undefined : {parameters: {properties: callee === 'plain' ? {} : {e: {}}}},
+  const port: FunctionsClient = {
+    resolve: (callee) => callee === 'none' ? undefined :
+      {targetId: 'cat', blockId: 'fn', parameters: {properties: callee === 'plain' ? {} : {e: {}}}},
     callResult: (callee, args, targetId, options) => new Promise((resolve) => {
       const thread = {};
       options!.onThread!(thread);
-      calls.push({callee, args, targetId, thread, end: (code) => resolve(code ? {ok: false, code, message: `message of ${code}`} : {ok: true, value: null})});
+      calls.push({callee: String(callee), args, targetId, thread, end: (code) => resolve(code ? {ok: false, code, message: `message of ${code}`} : {ok: true, value: null})});
     })
   };
   Object.assign(given.runtime, {[FUNCTION_CALLS_PORT]: port});

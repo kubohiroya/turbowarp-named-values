@@ -1,8 +1,9 @@
+import {SYMBOLS_PORT} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type {DefinitionStore, OwnedDefinition} from './definition-store.js';
 import {SYMBOL_KIND, symbolText} from './symbols.js';
 
 /** Where another extension finds, on the VM's runtime, the symbols of the project. */
-export const SYMBOLS_PORT = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
+export {SYMBOLS_PORT};
 
 /**
  * Why a value is no symbol for a caller, checked in this order: the caller is gone; the value has no id of a symbol;

@@ -1,9 +1,7 @@
+import type {IconName, MenuGroup} from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import {menuValue, readMenuValue, type DefinitionStore, type OwnedDefinition} from './definition-store.js';
-import type {IconName} from './icons.js';
 
 export interface MenuItem {text: string; value: string}
-/** The definitions of one owner, or those only for the edited sprite. */
-export interface MenuGroup {text: string; icon: IconName; items: (MenuItem & {icon?: IconName | undefined})[]}
 /** The picture for a use of a kind. */
 export type UseIcon = (use: string) => IconName | undefined;
 export interface MenuTexts {

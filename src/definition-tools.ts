@@ -1,4 +1,4 @@
-import {installCascadingMenus} from './cascading-menu.js';
+import {installCascadingMenus} from '@kubohiroya/turbowarp-runtime-adapter/block-editor';
 import {openMakeDialog, openManageDialog, type DialogOptions} from './definition-dialogs.js';
 import {menuGroups, menuItems, type MenuItem} from './definition-menu.js';
 import {DefinitionStore, readMenuValue, type StoreRuntime} from './definition-store.js';
