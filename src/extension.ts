@@ -67,6 +67,7 @@ export class NamedValuesExtension implements TurboWarpExtension {
     this.events = new Events(runtime as unknown as EventRuntime, {
       receiver: opcodeOf('whenEvent'),
       symbol: (value) => this.made.symbol(value),
+      eventFor: (value, targetId) => this.made.symbolFor(value, targetId, EVENT_USE),
       symbolId: (menuValue) => this.made.symbolId(menuValue),
       inJapanese: () => this.isJapanese()
     });

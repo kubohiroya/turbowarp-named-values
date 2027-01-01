@@ -27,10 +27,17 @@ function project(sprites: Record<string, string[]>) {
     },
     [DATA_PORT]: {read: (_target, name) => data.get(name), write: (_target, name, value) => void data.set(name, value)} satisfies DataPort
   };
+  const symbol = (id: unknown) => id === 'gone' ? undefined :
+    ({id: String(id), kind: 'symbol', name: `<${String(id)}>`, scope: 'global', use: id === 'plain' ? 'general' : 'event', ownerId: 'Stage', ownerName: undefined}) as never;
   const events = new Events(runtime, {
-    receiver: 'v_whenEvent', symbolId: String, inJapanese: () => false,
-    symbol: (id) => id === 'gone' ? undefined :
-      ({id: String(id), kind: 'symbol', name: `<${String(id)}>`, scope: 'global', use: id === 'plain' ? 'general' : 'event', ownerId: 'Stage', ownerName: undefined}) as never
+    receiver: 'v_whenEvent', symbolId: String, inJapanese: () => false, symbol,
+    // `dogs` is only for the sprite Dog.
+    eventFor: (id, targetId) => {
+      const value = symbol(id);
+      if (!value) return {ok: false, code: 'NOT_FOUND'};
+      if (id === 'dogs' && !targetId.startsWith('Dog')) return {ok: false, code: 'OUT_OF_SCOPE'};
+      return id === 'plain' ? {ok: false, code: 'WRONG_USE'} : {ok: true, value};
+    }
   });
   const util = (target: EventTarget, thread: object = {}): EventUtility => ({thread, target, startBranch: vi.fn()});
   /** Runs the block `when event` once: true when it has an event to handle. */
@@ -197,6 +204,10 @@ it('says what is wrong instead of dropping an event', () => {
   const tries: [() => void, string][] = [
     [() => events.send('gone', '', from('Cat')), 'not defined'],
     [() => events.sendAndWait('plain', '', from('Cat')), 'not one for events'],
+    [() => events.send('dogs', '', from('Cat')), 'only for another sprite'],
+    [() => events.sendAndWait('dogs', '', from('Cat')), 'only for another sprite'],
+    [() => events.addHandler('dogs', 'h', 'f', {limit: 1, once: false}, from('Cat').target), 'only for another sprite'],
+    [() => events.removeHandler('dogs', 'h', from('Cat').target), 'only for another sprite'],
     [() => events.send('a', 'nothing', from('Cat')), 'no structured data called "nothing"'],
     [() => events.send('a', '@event', from('Cat')), 'does not handle an event'],
     [() => events.keep('x', from('Cat')), 'does not handle an event'],

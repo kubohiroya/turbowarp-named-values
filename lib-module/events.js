@@ -2,7 +2,6 @@ import { EventQueue, QUEUE_MAX, stuckQueues } from './event-queue.js';
 import { dataOf, functionsOf, offerEvents } from './events-port.js';
 import { eventTexts } from './event-texts.js';
 import { holdValue } from './held-values.js';
-import { EVENT_USE } from './symbols.js';
 /** `Thread.STATUS_DONE` of the VM. */
 const DONE = 4;
 /** A `when event` block of one sprite or clone. Its threads go on to the next event, and end when there is none. */
@@ -163,7 +162,7 @@ export class Events {
     }
     addHandler(event, name, callee, options, target) {
         this.attempt((texts) => {
-            const { id: symbolId } = this.eventSymbol(event, texts);
+            const { id: symbolId } = this.eventSymbol(event, target, texts);
             const functions = functionsOf(this.runtime);
             if (!functions)
                 throw new Error(texts.needsFunctions);
@@ -182,7 +181,7 @@ export class Events {
         });
     }
     removeHandler(event, name, target) {
-        this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+        this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
     }
     /** The function gets the event as its first argument, whatever the name. It may also take none. */
     async call(callee, event, target, worker) {
@@ -198,16 +197,16 @@ export class Events {
             }
         });
     }
-    eventSymbol(value, texts) {
-        const symbol = this.host.symbol(value);
-        if (!symbol)
-            throw new Error(texts.notDefined);
-        if (symbol.use !== EVENT_USE)
-            throw new Error(texts.notAnEvent(symbol.name));
-        return symbol;
+    eventSymbol(value, { id }, texts) {
+        const found = this.host.eventFor(value, id);
+        if (found.ok)
+            return found.value;
+        const name = this.host.symbol(value)?.name ?? '';
+        throw new Error(found.code === 'WRONG_USE' ? texts.notAnEvent(name) :
+            found.code === 'OUT_OF_SCOPE' ? texts.notForSprite(name) : texts.notDefined);
     }
     make(value, dataName, { thread, target: sender }, texts) {
-        const symbol = this.eventSymbol(value, texts);
+        const symbol = this.eventSymbol(value, sender, texts);
         const name = dataName.trim();
         let detail = null;
         if (name) {

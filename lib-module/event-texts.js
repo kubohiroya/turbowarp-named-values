@@ -1,6 +1,7 @@
 const english = {
     notDefined: 'The event is not defined.',
     notAnEvent: (name) => `"${name}" is a symbol, but not one for events.`,
+    notForSprite: (name) => `The event "${name}" is only for another sprite.`,
     noEvent: 'This script does not handle an event.',
     noData: (name) => `There is no structured data called "${name}".`,
     needsData: 'Data needs the extension Structured Data 0.19.0 or later.',
@@ -12,6 +13,7 @@ const english = {
 const japanese = {
     notDefined: 'イベントが定義されていません。',
     notAnEvent: (name) => `「${name}」は、用途が「イベント」のシンボルではありません。`,
+    notForSprite: (name) => `イベント「${name}」は、ほかのスプライト専用です。`,
     noEvent: 'このスクリプトは、イベントを処理していません。',
     noData: (name) => `「${name}」という名前付きデータがありません。`,
     needsData: 'データを扱うには、構造化データ（Structured Data）の拡張機能の0.19.0以降が必要です。',

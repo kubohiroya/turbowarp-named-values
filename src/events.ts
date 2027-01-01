@@ -2,12 +2,12 @@
  * Sends events from one script to others. An event is an object that all its receivers share, and what kind it is follows
  * from a symbol. The receivers are the `when event` blocks of all sprites and clones, and functions that scripts added.
  */
-import type {OwnedDefinition} from './definition-store.js';
+import type {Lookup, OwnedDefinition} from './definition-store.js';
+import type {SymbolProblem} from './definitions-port.js';
 import {EventQueue, QUEUE_MAX, stuckQueues, type Delivery, type EventObject, type Worker} from './event-queue.js';
 import {dataOf, functionsOf, offerEvents} from './events-port.js';
 import {eventTexts, type EventTexts} from './event-texts.js';
 import {holdValue} from './held-values.js';
-import {EVENT_USE} from './symbols.js';
 
 interface EventBlock {opcode: string; fields: Record<string, {value?: unknown} | undefined>}
 export interface EventTarget {
@@ -34,8 +34,10 @@ export interface EventUtility {
 export interface EventsHost {
   /** The project's opcode of the `when event` block. */
   receiver: string;
-  /** The symbol that a value of a menu or a script stands for. */
+  /** The symbol that a value of a menu or a script stands for. Only to name it in an error. */
   symbol(value: unknown): OwnedDefinition | undefined;
+  /** The event that the value stands for, when a script of the sprite, clone or stage may use it. */
+  eventFor(value: unknown, targetId: string): Lookup<SymbolProblem>;
   /** The id in the value of a menu, also without a definition. */
   symbolId(menuValue: unknown): string | undefined;
   inJapanese(): boolean;
@@ -205,7 +207,7 @@ export class Events {
 
   public addHandler(event: unknown, name: string, callee: string, options: {limit: number; once: boolean}, target: EventTarget): void {
     this.attempt((texts) => {
-      const {id: symbolId} = this.eventSymbol(event, texts);
+      const {id: symbolId} = this.eventSymbol(event, target, texts);
       const functions = functionsOf(this.runtime);
       if (!functions) throw new Error(texts.needsFunctions);
       if (!functions.resolve(callee, target.id)) throw new Error(texts.noFunction(callee));
@@ -222,7 +224,7 @@ export class Events {
   }
 
   public removeHandler(event: unknown, name: string, target: EventTarget): void {
-    this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+    this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
   }
 
   /** The function gets the event as its first argument, whatever the name. It may also take none. */
@@ -239,17 +241,18 @@ export class Events {
     });
   }
 
-  private eventSymbol(value: unknown, texts: EventTexts): OwnedDefinition {
-    const symbol = this.host.symbol(value);
-    if (!symbol) throw new Error(texts.notDefined);
-    if (symbol.use !== EVENT_USE) throw new Error(texts.notAnEvent(symbol.name));
-    return symbol;
+  private eventSymbol(value: unknown, {id}: EventTarget, texts: EventTexts): OwnedDefinition {
+    const found = this.host.eventFor(value, id);
+    if (found.ok) return found.value;
+    const name = this.host.symbol(value)?.name ?? '';
+    throw new Error(found.code === 'WRONG_USE' ? texts.notAnEvent(name) :
+      found.code === 'OUT_OF_SCOPE' ? texts.notForSprite(name) : texts.notDefined);
   }
 
   private make(
     value: unknown, dataName: string, {thread, target: sender}: EventUtility, texts: EventTexts
   ): {symbol: OwnedDefinition; object: EventObject} {
-    const symbol = this.eventSymbol(value, texts);
+    const symbol = this.eventSymbol(value, sender, texts);
     const name = dataName.trim();
     let detail: unknown = null;
     if (name) {

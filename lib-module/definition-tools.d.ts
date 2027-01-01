@@ -1,5 +1,6 @@
 import { type MenuItem } from './definition-menu.js';
-import { DefinitionStore, type OwnedDefinition, type StoreRuntime } from './definition-store.js';
+import { DefinitionStore, type Lookup, type OwnedDefinition, type StoreRuntime } from './definition-store.js';
+import { type SymbolProblem } from './definitions-port.js';
 import type { ScratchApi } from './runtime-api.js';
 import { CONSTANT_KIND } from './constants.js';
 import { SYMBOL_KIND } from './symbols.js';
@@ -55,6 +56,8 @@ export declare class DefinitionTools {
     /** The id in the value of a menu or of a script, with and without a definition. */
     symbolId(value: unknown): string | undefined;
     symbol(value: unknown): OwnedDefinition | undefined;
+    /** The one place that decides whether a script may use a symbol: for the event blocks here and for other extensions. */
+    symbolFor(value: unknown, callerTargetId: string, use?: string): Lookup<SymbolProblem>;
     /** For when only what the palette tells has changed. */
     showPaletteAgain(): void;
     /** Has the blocks made again, for when their shape changed. */

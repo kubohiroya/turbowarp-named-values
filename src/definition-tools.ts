@@ -1,8 +1,8 @@
 import {installCascadingMenus} from './cascading-menu.js';
 import {openMakeDialog, openManageDialog, type DialogOptions} from './definition-dialogs.js';
 import {menuGroups, menuItems, type MenuItem} from './definition-menu.js';
-import {DefinitionStore, readMenuValue, type OwnedDefinition, type StoreRuntime} from './definition-store.js';
-import {offerSymbols} from './definitions-port.js';
+import {DefinitionStore, readMenuValue, type Lookup, type OwnedDefinition, type StoreRuntime} from './definition-store.js';
+import {offerSymbols, type SymbolProblem} from './definitions-port.js';
 import type {ScratchApi} from './runtime-api.js';
 import {CONSTANT_KIND} from './constants.js';
 import {constantTexts, symbolTexts, type DefinitionTexts} from './definition-texts.js';
@@ -61,10 +61,7 @@ export class DefinitionTools {
     offerSymbols(runtime, this.store, {
       menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
       resolve: (value) => this.symbol(value),
-      resolveFor: (value, {callerTargetId, use}) => {
-        const id = this.symbolId(value);
-        return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : {ok: false, code: 'INVALID_SYMBOL'};
-      }
+      resolveFor: (value, {callerTargetId, use}) => this.symbolFor(value, callerTargetId, use)
     });
     const {gui} = scratch;
     gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => undefined);
@@ -136,6 +133,12 @@ export class DefinitionTools {
     const id = this.symbolId(value);
     const found = id === undefined ? undefined : this.store.find(id);
     return found?.kind === SYMBOL_KIND ? found : undefined;
+  }
+
+  /** The one place that decides whether a script may use a symbol: for the event blocks here and for other extensions. */
+  public symbolFor(value: unknown, callerTargetId: string, use?: string): Lookup<SymbolProblem> {
+    const id = this.symbolId(value);
+    return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : {ok: false, code: 'INVALID_SYMBOL'};
   }
 
   /** For when only what the palette tells has changed. */

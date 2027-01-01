@@ -2517,13 +2517,7 @@ var DefinitionTools = class {
 		offerSymbols(runtime, this.store, {
 			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
 			resolve: (value) => this.symbol(value),
-			resolveFor: (value, { callerTargetId, use }) => {
-				const id = this.symbolId(value);
-				return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : {
-					ok: false,
-					code: "INVALID_SYMBOL"
-				};
-			}
+			resolveFor: (value, { callerTargetId, use }) => this.symbolFor(value, callerTargetId, use)
 		});
 		const { gui } = scratch;
 		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
@@ -2591,6 +2585,14 @@ var DefinitionTools = class {
 		const id = this.symbolId(value);
 		const found = id === void 0 ? void 0 : this.store.find(id);
 		return found?.kind === "symbol" ? found : void 0;
+	}
+	/** The one place that decides whether a script may use a symbol: for the event blocks here and for other extensions. */
+	symbolFor(value, callerTargetId, use) {
+		const id = this.symbolId(value);
+		return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : {
+			ok: false,
+			code: "INVALID_SYMBOL"
+		};
 	}
 	/** For when only what the palette tells has changed. */
 	showPaletteAgain() {
@@ -3071,6 +3073,7 @@ var functionsOf = (runtime) => runtime[FUNCTION_CALLS_PORT];
 var english$1 = {
 	notDefined: "The event is not defined.",
 	notAnEvent: (name) => `"${name}" is a symbol, but not one for events.`,
+	notForSprite: (name) => `The event "${name}" is only for another sprite.`,
 	noEvent: "This script does not handle an event.",
 	noData: (name) => `There is no structured data called "${name}".`,
 	needsData: "Data needs the extension Structured Data 0.19.0 or later.",
@@ -3082,6 +3085,7 @@ var english$1 = {
 var japanese$1 = {
 	notDefined: "イベントが定義されていません。",
 	notAnEvent: (name) => `「${name}」は、用途が「イベント」のシンボルではありません。`,
+	notForSprite: (name) => `イベント「${name}」は、ほかのスプライト専用です。`,
 	noEvent: "このスクリプトは、イベントを処理していません。",
 	noData: (name) => `「${name}」という名前付きデータがありません。`,
 	needsData: "データを扱うには、構造化データ（Structured Data）の拡張機能の0.19.0以降が必要です。",
@@ -3233,7 +3237,7 @@ var Events = class {
 	}
 	addHandler(event, name, callee, options, target) {
 		this.attempt((texts) => {
-			const { id: symbolId } = this.eventSymbol(event, texts);
+			const { id: symbolId } = this.eventSymbol(event, target, texts);
 			const functions = functionsOf(this.runtime);
 			if (!functions) throw new Error(texts.needsFunctions);
 			if (!functions.resolve(callee, target.id)) throw new Error(texts.noFunction(callee));
@@ -3252,7 +3256,7 @@ var Events = class {
 		});
 	}
 	removeHandler(event, name, target) {
-		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
 	}
 	/** The function gets the event as its first argument, whatever the name. It may also take none. */
 	async call(callee, event, target, worker) {
@@ -3265,14 +3269,14 @@ var Events = class {
 			this.events.set(thread, event);
 		} });
 	}
-	eventSymbol(value, texts) {
-		const symbol = this.host.symbol(value);
-		if (!symbol) throw new Error(texts.notDefined);
-		if (symbol.use !== "event") throw new Error(texts.notAnEvent(symbol.name));
-		return symbol;
+	eventSymbol(value, { id }, texts) {
+		const found = this.host.eventFor(value, id);
+		if (found.ok) return found.value;
+		const name = this.host.symbol(value)?.name ?? "";
+		throw new Error(found.code === "WRONG_USE" ? texts.notAnEvent(name) : found.code === "OUT_OF_SCOPE" ? texts.notForSprite(name) : texts.notDefined);
 	}
 	make(value, dataName, { thread, target: sender }, texts) {
-		const symbol = this.eventSymbol(value, texts);
+		const symbol = this.eventSymbol(value, sender, texts);
 		const name = dataName.trim();
 		let detail = null;
 		if (name) {
@@ -3928,6 +3932,7 @@ var NamedValuesExtension = class {
 		this.events = new Events(runtime, {
 			receiver: opcodeOf("whenEvent"),
 			symbol: (value) => this.made.symbol(value),
+			eventFor: (value, targetId) => this.made.symbolFor(value, targetId, EVENT_USE),
 			symbolId: (menuValue) => this.made.symbolId(menuValue),
 			inJapanese: () => this.isJapanese()
 		});

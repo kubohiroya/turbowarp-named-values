@@ -7,6 +7,7 @@ The rules for sending and receiving events, and how they are built. How to use t
 ## The idea
 
 - The kind of an event is a [symbol](symbols.md) whose use is "event". Two that were made separately are different events, also with the same name.
+- Sending an event, and making a function a receiver, check that the sprite may use the event. One that is only for another sprite is not sent, also when a variable gives it, and `last event error` tells so (since 0.11.0).
 - An event is one object that all receivers read. It is neither turned into text nor copied. Values of Structured Data never change, as an update puts a new one in their place. So the event stays as it was sent when the sender changes its data later.
 - Events are separate from the messages of Scratch, and do not reach `when I receive`.
 
