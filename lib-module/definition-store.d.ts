@@ -104,8 +104,10 @@ export declare class DefinitionStore {
     private uses;
     /** The sprites that were there at the last check. Undefined while a project is being loaded. */
     private known;
-    /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
-    private positions;
+    /** The targets by id, and the list of the VM that they were read from. */
+    private readonly byId;
+    private listed;
+    private listedCount;
     constructor(runtime: StoreRuntime, 
     /** Where a target keeps them. The VM saves only what is under the id of an extension that the project uses. */
     storageKey: string, 
@@ -176,7 +178,10 @@ export declare class DefinitionStore {
     private references;
     /** Makes blocks refer to a definition. Returns whether any did not already. */
     private point;
-    /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+    /**
+     * A clone too. Scripts ask for each event they send, so the list is not read again while it is the same: the VM makes
+     * a new one to remove a target, and adds at the end.
+     */
     private target;
     private originals;
     private original;

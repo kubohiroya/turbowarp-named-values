@@ -117,8 +117,10 @@ export class DefinitionStore {
   private uses: Map<string, DefinitionUse> | undefined;
   /** The sprites that were there at the last check. Undefined while a project is being loaded. */
   private known: ReadonlySet<StoreTarget> | undefined;
-  /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
-  private positions: ReadonlyMap<string, number> = new Map();
+  /** The targets by id, and the list of the VM that they were read from. */
+  private readonly byId = new Map<string, StoreTarget>();
+  private listed: readonly StoreTarget[] | undefined;
+  private listedCount = 0;
 
   public constructor(
     private readonly runtime: StoreRuntime,
@@ -429,18 +431,25 @@ export class DefinitionStore {
     return changed;
   }
 
-  /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+  /**
+   * A clone too. Scripts ask for each event they send, so the list is not read again while it is the same: the VM makes
+   * a new one to remove a target, and adds at the end.
+   */
   private target(id: string): StoreTarget | undefined {
     const {targets} = this.runtime;
-    const at = () => {
-      const position = this.positions.get(id);
-      const target = position === undefined ? undefined : targets[position];
-      return target?.id === id ? target : undefined;
+    const read = (from: number) => {
+      for (let index = from; index < targets.length; index += 1) this.byId.set(targets[index]!.id, targets[index]!);
+      this.listed = targets;
+      this.listedCount = targets.length;
     };
-    const found = at();
-    if (found) return found;
-    this.positions = new Map(targets.map((target, position) => [target.id, position]));
-    return at();
+    const again = () => {
+      this.byId.clear();
+      read(0);
+    };
+    if (targets !== this.listed || targets.length < this.listedCount) again();
+    else if (targets.length > this.listedCount) read(this.listedCount);
+    if (!this.byId.has(id)) again();
+    return this.byId.get(id);
   }
 
   private originals(): StoreTarget[] {

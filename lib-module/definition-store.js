@@ -37,8 +37,9 @@ export class DefinitionStore {
         this.newId = newId;
         this.fields = [];
         this.listeners = new Set();
-        /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
-        this.positions = new Map();
+        /** The targets by id, and the list of the VM that they were read from. */
+        this.byId = new Map();
+        this.listedCount = 0;
         for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'targetWasRemoved'])
             runtime.on(event, () => this.forget());
         runtime.on('RUNTIME_DISPOSED', () => {
@@ -335,19 +336,29 @@ export class DefinitionStore {
         this.uses = undefined;
         return changed;
     }
-    /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+    /**
+     * A clone too. Scripts ask for each event they send, so the list is not read again while it is the same: the VM makes
+     * a new one to remove a target, and adds at the end.
+     */
     target(id) {
         const { targets } = this.runtime;
-        const at = () => {
-            const position = this.positions.get(id);
-            const target = position === undefined ? undefined : targets[position];
-            return target?.id === id ? target : undefined;
+        const read = (from) => {
+            for (let index = from; index < targets.length; index += 1)
+                this.byId.set(targets[index].id, targets[index]);
+            this.listed = targets;
+            this.listedCount = targets.length;
         };
-        const found = at();
-        if (found)
-            return found;
-        this.positions = new Map(targets.map((target, position) => [target.id, position]));
-        return at();
+        const again = () => {
+            this.byId.clear();
+            read(0);
+        };
+        if (targets !== this.listed || targets.length < this.listedCount)
+            again();
+        else if (targets.length > this.listedCount)
+            read(this.listedCount);
+        if (!this.byId.has(id))
+            again();
+        return this.byId.get(id);
     }
     originals() {
         const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);

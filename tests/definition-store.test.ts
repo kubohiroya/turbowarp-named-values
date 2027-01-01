@@ -270,15 +270,20 @@ describe('resolveFor', () => {
   });
 
   it('gives a clone what its original has, until the clone is gone', () => {
-    const {targets, cat, dog, define, ask} = setup();
+    const {targets, cat, dog, define, ask, runtime} = setup();
     const own = define('cat', 'hit', 'sprite', EVENT_USE);
     const [first, second, other] = [clone(cat, 'c1'), clone(cat, 'c2'), clone(dog, 'd1')];
     targets.push(first, second, other);
     expect(['c1', 'c2', 'd1'].map((id) => ask(menuValue(own), id, 'event'))).toEqual([own.id, own.id, 'OUT_OF_SCOPE']);
-    targets.splice(targets.indexOf(first), 1);
+    // As the VM does it.
+    runtime.targets = runtime.targets.filter((item) => item !== first);
     expect(['c1', 'c2', 'd1'].map((id) => ask(menuValue(own), id, 'event'))).toEqual(['NO_TARGET', own.id, 'OUT_OF_SCOPE']);
-    targets.reverse();
-    expect(['c2', 'cat', 'dog'].map((id) => ask(menuValue(own), id, 'event'))).toEqual([own.id, own.id, 'OUT_OF_SCOPE']);
+    // Other extensions may change the list itself.
+    runtime.targets.reverse();
+    runtime.targets.splice(runtime.targets.indexOf(second), 1);
+    expect(['c2', 'cat', 'dog'].map((id) => ask(menuValue(own), id, 'event'))).toEqual(['NO_TARGET', own.id, 'OUT_OF_SCOPE']);
+    runtime.targets.push(clone(cat, 'c3'));
+    expect(['c3', 'c2'].map((id) => ask(menuValue(own), id, 'event'))).toEqual([own.id, 'NO_TARGET']);
   });
 
   it('offers in the menu what a script of that sprite may use', () => {
@@ -297,14 +302,18 @@ describe('resolveFor', () => {
     const {targets, cat, define, runtime, ask} = setup();
     const own = define('cat', 'hit', 'sprite', EVENT_USE);
     for (let count = 0; count < 200; count += 1) targets.push(clone(cat, `c${count}`));
-    expect(ask(menuValue(own), 'c199', 'event')).toBe(own.id);
-    const read = new Set<PropertyKey>();
+    let read: PropertyKey[] = [];
     runtime.targets = new Proxy(targets, {get: (list, key, self) => {
-      read.add(key);
+      if (/^\d+$/.test(String(key))) read.push(key);
       return Reflect.get(list, key, self) as unknown;
     }});
     expect(ask(menuValue(own), 'c199', 'event')).toBe(own.id);
-    expect([...read]).toEqual([String(targets.length - 1)]);
+    read = [];
+    expect(ask(menuValue(own), 'c199', 'event')).toBe(own.id);
+    expect(read).toEqual([]);
+    targets.push(clone(cat, 'new'));
+    expect(ask(menuValue(own), 'new', 'event')).toBe(own.id);
+    expect(new Set(read)).toEqual(new Set([String(targets.length - 1)]));
   });
 });
 
