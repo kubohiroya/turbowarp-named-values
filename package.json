@@ -84,7 +84,7 @@
     "test:browser": "node --test tests/*.browser.ts"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-runtime-adapter": "^0.7.0"
+    "@kubohiroya/turbowarp-runtime-adapter": "^0.7.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
