@@ -1417,6 +1417,8 @@ var DefinitionStore = class {
 		this.newId = newId;
 		this.fields = [];
 		this.listeners = /* @__PURE__ */ new Set();
+		this.byId = /* @__PURE__ */ new Map();
+		this.listedCount = 0;
 		for (const event of [
 			"PROJECT_CHANGED",
 			"PROJECT_LOADED",
@@ -1728,6 +1730,26 @@ var DefinitionStore = class {
 		}
 		this.uses = void 0;
 		return changed;
+	}
+	/**
+	* A clone too. Scripts ask for each event they send, so the list is not read again while it is the same: the VM makes
+	* a new one to remove a target, and adds at the end.
+	*/
+	target(id) {
+		const { targets } = this.runtime;
+		const read = (from) => {
+			for (let index = from; index < targets.length; index += 1) this.byId.set(targets[index].id, targets[index]);
+			this.listed = targets;
+			this.listedCount = targets.length;
+		};
+		const again = () => {
+			this.byId.clear();
+			read(0);
+		};
+		if (targets !== this.listed || targets.length < this.listedCount) again();
+		else if (targets.length > this.listedCount) read(this.listedCount);
+		if (!this.byId.has(id)) again();
+		return this.byId.get(id);
 	}
 	originals() {
 		const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);
@@ -2638,8 +2660,7 @@ var DefinitionTools = class {
 			ok: false,
 			code
 		});
-		const { targets } = this.runtime;
-		const caller = targets.find(({ id }) => id === callerId);
+		const caller = this.store.target(callerId);
 		if (!caller) return failed("NO_TARGET");
 		const id = typeof value === "string" && value.trimStart().startsWith("{") ? readSymbol(value) : this.symbolId(value);
 		if (!id) return failed("INVALID_SYMBOL");
@@ -2647,7 +2668,7 @@ var DefinitionTools = class {
 		if (!found) return failed("NOT_FOUND");
 		if (found.kind !== "symbol") return failed("INVALID_SYMBOL");
 		if (found.scope !== "global" && found.ownerId !== callerId) {
-			const owner = targets.find((target) => target.id === found.ownerId);
+			const owner = this.store.target(found.ownerId);
 			if (!caller.sprite || owner?.sprite !== caller.sprite) return failed("OUT_OF_SCOPE");
 		}
 		return use === void 0 || found.use === use ? {

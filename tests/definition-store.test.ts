@@ -311,3 +311,34 @@ it('reads only symbols as symbols', () => {
   expect([symbolText('a'), {$symbol: 'a'}, 'a', '{', '[1]', '{"$symbol":1}', null, 5].map(readSymbol))
     .toEqual(['a', 'a', undefined, undefined, undefined, undefined, undefined, undefined]);
 });
+
+it('does not read all targets again for each symbol, and sees the ones that come and go', () => {
+  const cat = sprite('cat');
+  const {runtime, define} = project(sprite('stage'), cat);
+  const targets = runtime.targets as StoreTarget[];
+  const clone = (id: string) => ({...sprite(id, 'cat'), isOriginal: false, sprite: cat.sprite!});
+  for (let count = 0; count < 200; count += 1) targets.push(clone(`c${count}`));
+  const own = define('cat', 'hit', 'sprite', EVENT_USE);
+  const {scratch} = host(Object.assign(runtime, {getEditingTarget: () => cat}) as never);
+  new NamedValuesExtension(scratch);
+  const port = (runtime as unknown as Record<symbol, SymbolsPort>)[SYMBOLS_PORT]!;
+  const ask = (id: string) => {
+    const result = port.resolveFor(menuValue(own), {callerTargetId: id, use: EVENT_USE});
+    return result.ok ? result.value.id : result.code;
+  };
+  let read: string[] = [];
+  Object.assign(runtime, {targets: new Proxy(targets, {get: (list, key, self) => {
+    if (/^\d+$/.test(String(key))) read.push(String(key));
+    return Reflect.get(list, key, self) as unknown;
+  }})});
+  expect(ask('c199')).toBe(own.id);
+  read = [];
+  expect([ask('c199'), ask('c0')]).toEqual([own.id, own.id]);
+  expect(read).toEqual([]);
+  targets.push(clone('new'));
+  expect(ask('new')).toBe(own.id);
+  expect(new Set(read)).toEqual(new Set([String(targets.length - 1)]));
+  // The VM removes a target by making a new list.
+  Object.assign(runtime, {targets: targets.filter(({id}) => id !== 'c0')});
+  expect([ask('c0'), ask('c1')]).toEqual(['NO_TARGET', own.id]);
+});
