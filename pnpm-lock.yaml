@@ -195,6 +195,9 @@ importers:
       '@kubohiroya/turbowarp-extension-manifest':
         specifier: ^0.10.2
         version: 0.10.2
+      '@kubohiroya/turbowarp-extension-tools':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@kubohiroya/turbowarp-named-functions':
         specifier: 0.31.2
         version: 0.31.2
@@ -461,6 +464,11 @@ packages:
   '@kubohiroya/turbowarp-extension-manifest@0.10.2':
     resolution: {integrity: sha512-EnCeCZOUzMxSZQcWH1JTgDcvehRy5VtQ/GZYQfTZuSbMorwStfcb+26dMPUQSzSnWsSIAsOECUMZARAxFrQ+hg==}
     engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-extension-tools@0.1.2':
+    resolution: {integrity: sha512-3Ad8kYftq55AFpxtN9scSNSmRRgUcWkFaf6Jn+H1hm1+xay9zlocCtOSvF81/5ZMh+vGImPDJ+ajbKlznSqlRw==}
+    engines: {node: ^22.18.0 || >=24}
+    hasBin: true
 
   '@kubohiroya/turbowarp-named-functions@0.31.2':
     resolution: {integrity: sha512-a0nP4olQqjtfH1rBQVaKjvobXLB1IQ3l3tOUr2EUpXRRJg2VyLglism3Z8t5cq+DzJNcbEbaUkcpZXB0m0+vyw==}
@@ -1423,6 +1431,8 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.5.5
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
+
+  '@kubohiroya/turbowarp-extension-tools@0.1.2': {}
 
   '@kubohiroya/turbowarp-named-functions@0.31.2':
     dependencies:
