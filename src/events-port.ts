@@ -1,3 +1,4 @@
+import {FUNCTION_CALLS_PORT} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 /**
  * What events need from two other extensions. Each offers its half on the VM's runtime, and is looked up at each use, as
  * it can be loaded later. Without them, events work but have no data, and functions cannot receive them.
@@ -7,7 +8,7 @@ import type {EventObject} from './event-queue.js';
 /** Offered here, for the name `@event` of Structured Data. */
 export const EVENTS_PORT = Symbol.for('@kubohiroya/turbowarp-named-values/events/v1');
 export const DATA_PORT = Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1');
-export const FUNCTION_CALLS_PORT = Symbol.for('@kubohiroya/turbowarp-named-functions/function-calls/v1');
+export {FUNCTION_CALLS_PORT};
 
 export interface EventsPort {
   /** The event that this thread handles. All receivers share the object, so it must not be changed. */

@@ -7,6 +7,21 @@
 (function (Scratch) {
   'use strict';
 
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+/** What every extension of the family needs to describe itself to TurboWarp. No DOM and no VM. */
+/** What an entry for bundles says about the extension before there is a host. */
+var moduleMetadata = ({ id, unsandboxed }) => Object.freeze({
+	formatVersion: 1,
+	id,
+	unsandboxed: unsandboxed ? "required" : "not-needed"
+});
+/** For a standalone script, before it registers an extension that cannot work in the sandbox. */
+function requireUnsandboxed({ extensions }, { name, unsandboxed }) {
+	if (unsandboxed && !extensions.unsandboxed) throw new Error(`${name} must run unsandboxed. When TurboWarp asks to load it, choose to run it without the sandbox.`);
+}
+var isJapanese = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
+/** The opcode that a block has in a project, also in a bundle that renames it. */
+var projectOpcode = ({ extensions }, id, opcode) => extensions.projectOpcode?.(opcode) ?? `${id}_${opcode}`;
 // src/config.ts
 var extensionConfig = Object.freeze({
 	id: "kubohiroyanamedvalues",
@@ -861,7 +876,7 @@ var japaneseDefaults = {
 // src/constants.ts
 /** A constant made in a dialog: a definition with a value that stays the same, referred to by its id. */
 var CONSTANT_KIND = "constant";
-// src/icons.ts
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/definition-icons.js
 /** Drawn in a box of 16 by 16, in the colour of the text beside it. */
 var PATHS = {
 	general: { d: "M2.5 2.5h5l6 6-5 5-6-6zM5.4 5.4h.01" },
@@ -900,7 +915,7 @@ function drawIcon(document, name) {
 	svg.append(path);
 	return svg;
 }
-// src/cascading-menu.ts
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/cascading-menu.js
 var STYLE$1 = `
 .kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
 .kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
@@ -1033,6 +1048,91 @@ function add(parent, text, state, icon) {
 	row.setAttribute(state, "false");
 	parent.append(row);
 	return row;
+}
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/block-editor.js
+/** Changes of blocks that the VM and undo have to follow. */
+function blockEdits({ Events, Xml }) {
+	return {
+		/** Without telling anyone. */
+		quietly(run) {
+			Events.disable();
+			try {
+				run();
+			} finally {
+				Events.enable();
+			}
+		},
+		/** One step for undo. */
+		together(run, group = true) {
+			const outer = Events.getGroup();
+			if (!outer) Events.setGroup(group);
+			try {
+				run();
+			} finally {
+				if (!outer) Events.setGroup(false);
+			}
+		},
+		/** Changes what a block saves, and tells the VM and undo. */
+		change(block, run) {
+			const before = Xml.domToText(block.mutationToDom());
+			run();
+			const after = Xml.domToText(block.mutationToDom());
+			if (before !== after && Events.isEnabled()) Events.fire(new Events.BlockChange(block, "mutation", null, before, after));
+		},
+		/** Takes what is in inputs out of them. What someone put there stays beside the block. */
+		empty(block, inputs) {
+			for (const input of inputs) {
+				const connection = block.getInput(input)?.connection;
+				const child = connection?.targetBlock();
+				connection?.setShadowDom(null);
+				if (child?.isShadow()) child.dispose();
+				else if (child) {
+					child.unplug();
+					child.bumpNeighbours_?.();
+				}
+			}
+			Events.fireNow_?.();
+		}
+	};
+}
+/** The definition that the editor gave, kept on the extended one. */
+var GIVEN = Symbol.for("@kubohiroya/turbowarp-runtime-adapter/given-definition");
+/** What extends each block, kept on the blocks for other extensions that have a copy of this. */
+var EXTENSIONS = Symbol.for("@kubohiroya/turbowarp-runtime-adapter/block-extensions");
+/**
+* The editor defines its blocks again after a change of language or colours, so every definition is extended. `owner` is
+* the extension: loaded again, it takes the place of what it did before, while other extensions of the block stay.
+*/
+function extendBlock(blocks, type, owner, wrap) {
+	const holder = blocks;
+	if (!holder[EXTENSIONS]) Object.defineProperty(blocks, EXTENSIONS, {
+		value: /* @__PURE__ */ new Map(),
+		configurable: true
+	});
+	const all = holder[EXTENSIONS];
+	const known = all.get(type);
+	if (known && Object.getOwnPropertyDescriptor(blocks, type)?.set === known.set) {
+		known.wraps.set(owner, wrap);
+		blocks[type] = blocks[type];
+		return;
+	}
+	const wraps = /* @__PURE__ */ new Map([[owner, wrap]]);
+	let current;
+	const set = (definition) => {
+		const given = definition && (Reflect.get(definition, GIVEN) ?? definition);
+		current = given && Object.assign([...wraps.values()].reduce((before, next) => next(before), given), { [GIVEN]: given });
+	};
+	set(blocks[type]);
+	all.set(type, {
+		wraps,
+		set
+	});
+	Object.defineProperty(blocks, type, {
+		configurable: true,
+		enumerable: true,
+		get: () => current,
+		set
+	});
 }
 // src/symbols.ts
 /** A symbol is a definition with nothing but its identity: two are equal only when they are the same one. */
@@ -1285,6 +1385,19 @@ function radios(document, label, name, choices, first = choices[0]?.value) {
 		value: () => inputs.find((input) => input.checked)?.value ?? ""
 	};
 }
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
+/**
+* How an extension uses the symbols of Named Values and the functions of Named Functions. Those two decide who may use
+* what; nothing here repeats their rules. Ports are looked up at each use, so the order of loading does not matter.
+*/
+var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
+var FUNCTION_CALLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-calls/v1");
+/** The sprite or stage whose blocks a target runs. Undefined for a clone whose original is gone. */
+function originalOf(target) {
+	if (target.isOriginal !== false) return target;
+	const first = target.sprite?.clones?.[0];
+	return first?.isOriginal === false ? void 0 : first;
+}
 // src/definition-store.ts
 var FORMAT_VERSION = 1;
 var isVisible = ({ scope, ownerId }, originalId) => scope === "global" || ownerId === originalId;
@@ -1297,11 +1410,6 @@ var isDefinition = (value) => isRecord$1(value) && [
 	"use"
 ].every((key) => typeof value[key] === "string") && value.id !== "" && (value.value === void 0 || typeof value.value === "string") && (value.scope === "global" || value.scope === "sprite");
 /** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
-function originalOf(target) {
-	if (target.isOriginal !== false) return target;
-	const first = target.sprite?.clones?.[0];
-	return first?.isOriginal === false ? void 0 : first;
-}
 /** What a menu saves: the id, and the name for when the definition is not there. */
 var menuValue = ({ id, name }) => `${id}:${name}`;
 function readMenuValue(value) {
@@ -1798,8 +1906,6 @@ function menuItems(store, targetId, kind, use, texts) {
 	}));
 }
 // src/definitions-port.ts
-/** Where another extension finds, on the VM's runtime, the symbols of the project. */
-var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
 function offerSymbols(runtime, store, parts) {
 	const port = Object.freeze({
 		...parts,
@@ -2663,26 +2769,6 @@ var DefinitionTools = class {
 		else show();
 	}
 };
-// src/extend-block.ts
-/** The definition that the editor gave, kept on the extended one. */
-var GIVEN = Symbol.for("@kubohiroya/turbowarp-named-values/scope-definition");
-/** The editor defines its blocks again after a change of language or colours, so every definition is extended. */
-function extendBlock(blocks, type, wrap) {
-	const extended = (definition) => {
-		if (!definition) return void 0;
-		const given = definition[GIVEN] ?? definition;
-		return Object.assign(wrap(given), { [GIVEN]: given });
-	};
-	let current = extended(blocks[type]);
-	Object.defineProperty(blocks, type, {
-		configurable: true,
-		enumerable: true,
-		get: () => current,
-		set: (definition) => {
-			current = extended(definition);
-		}
-	});
-}
 // src/scope-shape.ts
 var SCOPE_BODY = "SUBSTACK";
 /** The end of the opcode of Named Functions' anonymous function, in a bundle as well. */
@@ -2746,25 +2832,8 @@ var picture = (sign) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="ht
 function installScopeBlocks(blockly, opcodes, texts) {
 	const editor = blockly;
 	if (!editor?.Blocks || !editor.FieldTextInput || !editor.FieldImage || !editor.Events || !editor.Xml) return;
-	const { Blocks, Events, Xml } = editor;
-	const quietly = (run) => {
-		Events.disable();
-		try {
-			run();
-		} finally {
-			Events.enable();
-		}
-	};
-	/** One step for undo. */
-	const together = (run, group = true) => {
-		const outer = Events.getGroup();
-		if (!outer) Events.setGroup(group);
-		try {
-			run();
-		} finally {
-			if (!outer) Events.setGroup(false);
-		}
-	};
+	const { Blocks, Xml } = editor;
+	const { quietly, together, change, empty } = blockEdits(editor);
 	/** The scopes around a block from the inside out. With `own`, only as far as the anonymous function that it is in. */
 	const scopesAround = (block, own = false) => {
 		const scopes = [];
@@ -2795,13 +2864,6 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			const at = scopes.indexOf(scope);
 			return at >= 0 && block.getFieldValue(FIELD) === name && variable.name !== name && !scopes.slice(0, at).some((other) => has(other, name)) && scopes.slice(at + 1).some((other) => has(other, name));
 		});
-	};
-	/** Changes the variables, and tells the VM and undo. */
-	const change = (block, run) => {
-		const before = Xml.domToText(block.mutationToDom());
-		run();
-		const after = Xml.domToText(block.mutationToDom());
-		if (before !== after && Events.isEnabled()) Events.fire(new Events.BlockChange(block, "mutation", null, before, after));
 	};
 	const nameField = (block, variable) => {
 		const field = new editor.FieldTextInput(variable.name);
@@ -2902,15 +2964,7 @@ function installScopeBlocks(blockly, opcodes, texts) {
 	};
 	const remove = (block, id) => {
 		if (id === void 0 || block.scopeVariables.length < 2) return;
-		const { connection } = block.getInput(id);
-		const child = connection.targetBlock();
-		connection.setShadowDom(null);
-		if (child?.isShadow()) child.dispose();
-		else if (child) {
-			child.unplug();
-			child.bumpNeighbours_?.();
-		}
-		Events.fireNow_?.();
+		empty(block, [id]);
 		change(block, () => {
 			block.scopeVariables = block.scopeVariables.filter((variable) => variable.id !== id);
 			show(block);
@@ -2989,8 +3043,8 @@ function installScopeBlocks(blockly, opcodes, texts) {
 			this.setTooltip(problem ? texts()[problem] : "");
 		}
 	});
-	extendBlock(Blocks, opcodes.scope, extendScope);
-	for (const type of opcodes.uses) extendBlock(Blocks, type, extendUse);
+	extendBlock(Blocks, opcodes.scope, extensionConfig.id, extendScope);
+	for (const type of opcodes.uses) extendBlock(Blocks, type, extensionConfig.id, extendUse);
 }
 /** Only reached by scripts that send to themselves for ever. Such senders cannot wait, as nothing would go on. */
 var QUEUE_MAX = 1e4;
@@ -3063,7 +3117,6 @@ function stuckQueues(sender, needed, waits) {
 /** Offered here, for the name `@event` of Structured Data. */
 var EVENTS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/events/v1");
 var DATA_PORT = Symbol.for("@kubohiroya/turbowarp-structured-data/data/v1");
-var FUNCTION_CALLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-calls/v1");
 function offerEvents(runtime, port) {
 	Object.assign(runtime, { [EVENTS_PORT]: Object.freeze(port) });
 }
@@ -3604,7 +3657,7 @@ function openTransient({ document, texts, states }) {
 }
 /** Adds the mark to the menu that a right-click on a variable opens. */
 function installTransientMenu(blocks, states, texts) {
-	for (const [type, field] of [["data_variable", "VARIABLE"], ["data_listcontents", "LIST"]]) extendBlock(blocks, type, (given) => ({
+	for (const [type, field] of [["data_variable", "VARIABLE"], ["data_listcontents", "LIST"]]) extendBlock(blocks, type, extensionConfig.id, (given) => ({
 		...given,
 		init() {
 			given.init.call(this);
@@ -3921,7 +3974,7 @@ var NamedValuesExtension = class {
 		const runtime = scratch.vm?.runtime;
 		if (!runtime) throw new Error(`${extensionConfig.name} needs the TurboWarp VM.`);
 		Object.assign(runtime, { [`ext_${extensionConfig.id}`]: this });
-		const opcodeOf = (opcode) => scratch.extensions.projectOpcode?.(opcode) ?? `${extensionConfig.id}_${opcode}`;
+		const opcodeOf = (opcode) => projectOpcode(scratch, extensionConfig.id, opcode);
 		this.opcodeOf = opcodeOf;
 		this.definitions = readDefinitions(runtime, opcodeOf, (menuValue) => this.made.constant(menuValue));
 		this.made = new DefinitionTools(scratch, runtime, extensionConfig.id, () => this.isJapanese());
@@ -3982,7 +4035,7 @@ var NamedValuesExtension = class {
 				reachesFunctions: () => closuresOf(runtime) !== void 0
 			}, () => scopeTexts(this.isJapanese()));
 			const { Blocks } = blockly ?? {};
-			if (Blocks) extendBlock(Blocks, opcodeOf("restoreAtFlag"), (given) => ({
+			if (Blocks) extendBlock(Blocks, opcodeOf("restoreAtFlag"), extensionConfig.id, (given) => ({
 				...given,
 				init() {
 					given.init.call(this);
@@ -4363,7 +4416,7 @@ var NamedValuesExtension = class {
 		return this.scratch.Cast.toString(value);
 	}
 	isJapanese() {
-		return /^ja(?:-|$)/i.test(this.scratch.translate.language ?? "");
+		return isJapanese(this.scratch);
 	}
 	toScratchBlock(block) {
 		const japanese = this.isJapanese();
@@ -4394,17 +4447,13 @@ var NamedValuesExtension = class {
 		};
 	}
 };
-Object.freeze({
-	formatVersion: 1,
-	id: extensionConfig.id,
-	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
-});
+moduleMetadata(extensionConfig);
 /** The caller owns initialization order and registration; this function does not register. */
 function createExtension(scratch) {
 	return new NamedValuesExtension(scratch);
 }
 // src/index.ts
-if (extensionConfig.unsandboxed && !Scratch.extensions.unsandboxed) throw new Error(`${extensionConfig.name} must run unsandboxed.`);
+requireUnsandboxed(Scratch, extensionConfig);
 Scratch.extensions.register(createExtension(Scratch));
 
 })(Scratch);

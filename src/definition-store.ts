@@ -1,3 +1,4 @@
+import {originalOf} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 /**
  * Definitions that are made in the editor, not by blocks: each has an id of its own, a name to show, the sprite or
  * stage that it belongs to, and whether other sprites are offered it. They are data of the project, so they are there
@@ -90,12 +91,6 @@ const isDefinition = (value: unknown): value is Definition =>
   value.id !== '' && (value.value === undefined || typeof value.value === 'string') && (value.scope === 'global' || value.scope === 'sprite');
 
 /** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
-function originalOf(target: StoreTarget): StoreTarget | undefined {
-  if (target.isOriginal !== false) return target;
-  const first = (target.sprite as {clones?: readonly StoreTarget[]} | undefined)?.clones?.[0];
-  return first?.isOriginal === false ? undefined : first;
-}
-
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export const menuValue = ({id, name}: Pick<Definition, 'id' | 'name'>): string => `${id}:${name}`;
 

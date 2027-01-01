@@ -1,3 +1,4 @@
+import { originalOf } from '@kubohiroya/turbowarp-runtime-adapter/ports';
 const FORMAT_VERSION = 1;
 const isVisible = ({ scope, ownerId }, originalId) => scope === 'global' || ownerId === originalId;
 const isFor = (item, use) => use === undefined || item.use === use;
@@ -5,12 +6,6 @@ const isRecord = (value) => typeof value === 'object' && value !== null && !Arra
 const isDefinition = (value) => isRecord(value) && ['id', 'kind', 'name', 'use'].every((key) => typeof value[key] === 'string') &&
     value.id !== '' && (value.value === undefined || typeof value.value === 'string') && (value.scope === 'global' || value.scope === 'sprite');
 /** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
-function originalOf(target) {
-    if (target.isOriginal !== false)
-        return target;
-    const first = target.sprite?.clones?.[0];
-    return first?.isOriginal === false ? undefined : first;
-}
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export const menuValue = ({ id, name }) => `${id}:${name}`;
 export function readMenuValue(value) {

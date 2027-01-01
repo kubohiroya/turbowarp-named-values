@@ -83,6 +83,7 @@ export interface NewDefinition {
     use: string;
     value?: string;
 }
+/** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export declare const menuValue: ({ id, name }: Pick<Definition, "id" | "name">) => string;
 export declare function readMenuValue(value: unknown): {

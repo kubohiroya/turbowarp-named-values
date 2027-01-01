@@ -1,8 +1,9 @@
+import {SYMBOLS_PORT} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type {DefinitionStore, Lookup, LookupProblem, OwnedDefinition} from './definition-store.js';
 import {SYMBOL_KIND, symbolText} from './symbols.js';
 
 /** Where another extension finds, on the VM's runtime, the symbols of the project. */
-export const SYMBOLS_PORT = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
+export {SYMBOLS_PORT};
 
 /** `INVALID_SYMBOL` is for a value that stands for no symbol at all, such as text or an empty menu. */
 export type SymbolProblem = LookupProblem | 'INVALID_SYMBOL';
