@@ -47,7 +47,10 @@ export class NamedValuesExtension {
         const uses = ['scopeVariable', 'setScopeVariable', 'changeScopeVariable'].map(opcodeOf);
         this.scopes = new Scopes(opcodeOf('scope'), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? 'an anonymous function cannot change the variable' :
             'no scope around the block has the variable'} ${JSON.stringify(name)}${readOnly ? ' of a scope around it' : ''}.`));
-        offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+        offerScopes(runtime, {
+            capture: (blockId, thread) => this.scopes.capture(blockId, thread),
+            read: (names, blockId, thread) => this.scopes.read(names, blockId, thread)
+        });
         const { store } = this.made;
         this.states = new States(runtime, {
             store, storageKey: extensionConfig.id, atFlag: opcodeOf('restoreAtFlag'), whenCloneRestored: opcodeOf('whenCloneRestored'),

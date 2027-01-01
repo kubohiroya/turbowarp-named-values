@@ -12,6 +12,11 @@ export interface ScopesPort {
      * runs the block of the function. Undefined when there are none. The values can be plain arrays and objects.
      */
     capture(functionBlockId: string, thread: object): Record<string, unknown> | undefined;
+    /**
+     * The values that these names have at a block which `thread` runs, for an extension whose block takes what it needs
+     * from the scopes around it. A name that no scope has is left out. Later changes of a variable do not arrive.
+     */
+    read(names: readonly string[], blockId: string, thread: object): Record<string, unknown>;
 }
 export interface ClosuresPort {
     /** What `capture` gave for the function that this thread runs. */

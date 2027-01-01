@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-named-values",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Named constants and choices, scope variables, events with data, and saving and restoring the state of a TurboWarp project.",
   "author": {
     "name": "Hiroya Kubo",

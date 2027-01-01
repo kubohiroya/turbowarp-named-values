@@ -3740,11 +3740,15 @@ var Scopes = class {
 			}
 		};
 		visit(blocks.getBlock(functionId)?.inputs[SCOPE_BODY]?.block, /* @__PURE__ */ new Set());
-		const values = [...free].flatMap((name) => {
-			const found = this.find(name, thread, functionId);
+		const values = this.read([...free], functionId, thread);
+		return Object.keys(values).length ? values : void 0;
+	}
+	/** What these names mean at a block, with their values now. A name that no scope around the block has is left out. */
+	read(names, blockId, thread) {
+		return Object.fromEntries(names.flatMap((name) => {
+			const found = this.find(name, thread, blockId);
 			return found ? [[name, found.values.get(name) ?? ""]] : [];
-		});
-		return values.length ? Object.fromEntries(values) : void 0;
+		}));
 	}
 	/** The values that a name means at a block. A copy cannot be changed. */
 	find(name, thread, blockId) {
@@ -3868,7 +3872,10 @@ var NamedValuesExtension = class {
 			"changeScopeVariable"
 		].map(opcodeOf);
 		this.scopes = new Scopes(opcodeOf("scope"), new Set(uses), ({ name, readOnly }) => console.error(`${extensionConfig.name}: a script stopped, as ${readOnly ? "an anonymous function cannot change the variable" : "no scope around the block has the variable"} ${JSON.stringify(name)}${readOnly ? " of a scope around it" : ""}.`));
-		offerScopes(runtime, { capture: (blockId, thread) => this.scopes.capture(blockId, thread) });
+		offerScopes(runtime, {
+			capture: (blockId, thread) => this.scopes.capture(blockId, thread),
+			read: (names, blockId, thread) => this.scopes.read(names, blockId, thread)
+		});
 		const { store } = this.made;
 		this.states = new States(runtime, {
 			store,

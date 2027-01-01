@@ -61,11 +61,15 @@ export class Scopes {
             }
         };
         visit(blocks.getBlock(functionId)?.inputs[SCOPE_BODY]?.block, new Set());
-        const values = [...free].flatMap((name) => {
-            const found = this.find(name, thread, functionId);
+        const values = this.read([...free], functionId, thread);
+        return Object.keys(values).length ? values : undefined;
+    }
+    /** What these names mean at a block, with their values now. A name that no scope around the block has is left out. */
+    read(names, blockId, thread) {
+        return Object.fromEntries(names.flatMap((name) => {
+            const found = this.find(name, thread, blockId);
             return found ? [[name, found.values.get(name) ?? '']] : [];
-        });
-        return values.length ? Object.fromEntries(values) : undefined;
+        }));
     }
     /** The values that a name means at a block. A copy cannot be changed. */
     find(name, thread, blockId) {
