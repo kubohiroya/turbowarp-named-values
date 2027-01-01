@@ -1287,6 +1287,8 @@ function radios(document, label, name, choices, first = choices[0]?.value) {
 }
 // src/definition-store.ts
 var FORMAT_VERSION = 1;
+var isVisible = ({ scope, ownerId }, originalId) => scope === "global" || ownerId === originalId;
+var isFor = (item, use) => use === void 0 || item.use === use;
 var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isDefinition = (value) => isRecord$1(value) && [
 	"id",
@@ -1294,6 +1296,12 @@ var isDefinition = (value) => isRecord$1(value) && [
 	"name",
 	"use"
 ].every((key) => typeof value[key] === "string") && value.id !== "" && (value.value === void 0 || typeof value.value === "string") && (value.scope === "global" || value.scope === "sprite");
+/** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
+function originalOf(target) {
+	if (target.isOriginal !== false) return target;
+	const first = target.sprite?.clones?.[0];
+	return first?.isOriginal === false ? void 0 : first;
+}
 /** What a menu saves: the id, and the name for when the definition is not there. */
 var menuValue = ({ id, name }) => `${id}:${name}`;
 function readMenuValue(value) {
@@ -1317,6 +1325,7 @@ var DefinitionStore = class {
 		this.newId = newId;
 		this.fields = [];
 		this.listeners = /* @__PURE__ */ new Set();
+		this.positions = /* @__PURE__ */ new Map();
 		for (const event of [
 			"PROJECT_CHANGED",
 			"PROJECT_LOADED",
@@ -1354,7 +1363,34 @@ var DefinitionStore = class {
 	/** What the menus of a sprite or the stage offer: its own ones, and the global ones of the others. */
 	visibleTo(targetId, kind, use) {
 		this.index = void 0;
-		return this.all().filter((item) => item.kind === kind && (use === void 0 || item.use === use) && (item.scope === "global" || item.ownerId === targetId));
+		return this.all().filter((item) => item.kind === kind && isFor(item, use) && isVisible(item, targetId));
+	}
+	/**
+	* The definition with this id, when a script of the target may use it: by the same rules as the menus, but also for an
+	* id from a variable or a function. A clone has those of its original. The id alone decides, never the name.
+	*/
+	usableBy(targetId, id, kind, use) {
+		const target = this.target(targetId);
+		if (!target) return {
+			ok: false,
+			code: "NO_TARGET"
+		};
+		const found = this.find(id);
+		if (found?.kind !== kind) return {
+			ok: false,
+			code: "NOT_FOUND"
+		};
+		if (!isVisible(found, originalOf(target)?.id)) return {
+			ok: false,
+			code: "OUT_OF_SCOPE"
+		};
+		return isFor(found, use) ? {
+			ok: true,
+			value: found
+		} : {
+			ok: false,
+			code: "WRONG_USE"
+		};
 	}
 	/** A name is unique among the definitions of one kind in one sprite or the stage. */
 	nameProblem(ownerId, kind, name, exceptId) {
@@ -1628,6 +1664,19 @@ var DefinitionStore = class {
 		}
 		this.uses = void 0;
 		return changed;
+	}
+	/** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+	target(id) {
+		const { targets } = this.runtime;
+		const at = () => {
+			const position = this.positions.get(id);
+			const target = position === void 0 ? void 0 : targets[position];
+			return target?.id === id ? target : void 0;
+		};
+		const found = at();
+		if (found) return found;
+		this.positions = new Map(targets.map((target, position) => [target.id, position]));
+		return at();
 	}
 	originals() {
 		const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);
@@ -2459,7 +2508,14 @@ var DefinitionTools = class {
 		runtime.on("BEFORE_EXECUTE", () => this.step());
 		offerSymbols(runtime, this.store, {
 			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
-			resolve: (value) => this.symbol(value)
+			resolve: (value) => this.symbol(value),
+			resolveFor: (value, { callerTargetId, use }) => {
+				const id = this.symbolId(value);
+				return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : {
+					ok: false,
+					code: "INVALID_SYMBOL"
+				};
+			}
 		});
 		const { gui } = scratch;
 		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
@@ -2520,7 +2576,8 @@ var DefinitionTools = class {
 	}
 	/** The id in the value of a menu or of a script, with and without a definition. */
 	symbolId(value) {
-		return readSymbol(value) ?? readMenuValue(value)?.id;
+		const id = readSymbol(value) ?? readMenuValue(value)?.id;
+		return id?.trimStart().startsWith("{") ? void 0 : id;
 	}
 	symbol(value) {
 		const id = this.symbolId(value);

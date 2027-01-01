@@ -1,6 +1,8 @@
-import type { DefinitionStore, OwnedDefinition } from './definition-store.js';
+import type { DefinitionStore, Lookup, LookupProblem, OwnedDefinition } from './definition-store.js';
 /** Where another extension finds, on the VM's runtime, the symbols of the project. */
 export declare const SYMBOLS_PORT: unique symbol;
+/** `INVALID_SYMBOL` is for a value that stands for no symbol at all, such as text or an empty menu. */
+export type SymbolProblem = LookupProblem | 'INVALID_SYMBOL';
 export interface SymbolsPort {
     /**
      * Declares a menu that holds a symbol, for one use such as `event` or for any. The menu then opens by sprite, and
@@ -16,8 +18,16 @@ export interface SymbolsPort {
         text: string;
         value: string;
     }[];
-    /** The symbol that a value of a menu or of the `symbol` block stands for. */
+    /** The symbol that a value of a menu or of the `symbol` block stands for, wherever it may be used. */
     resolve(value: unknown): OwnedDefinition | undefined;
+    /**
+     * The same for a script of one sprite, clone or the stage, and for one use or for any. `callerTargetId` is the one that
+     * runs the script, not the edited one. Since 0.11.0: where this function is missing, the version is older.
+     */
+    resolveFor(value: unknown, caller: {
+        callerTargetId: string;
+        use?: string | undefined;
+    }): Lookup<SymbolProblem>;
     /** The value of a symbol in scripts. */
     valueOf(id: string): string;
     onChange(listener: () => void): () => void;
@@ -25,4 +35,5 @@ export interface SymbolsPort {
 export declare function offerSymbols(runtime: object, store: DefinitionStore, parts: {
     menuItems: SymbolsPort['menuItems'];
     resolve: SymbolsPort['resolve'];
+    resolveFor: SymbolsPort['resolveFor'];
 }): void;

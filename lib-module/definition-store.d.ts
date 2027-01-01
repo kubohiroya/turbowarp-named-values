@@ -37,6 +37,8 @@ export interface StoreTarget {
         _blocks: Record<string, StoreBlock | undefined>;
         resetCache?(): void;
     };
+    /** Shared with the clones. The VM has the original first. */
+    sprite?: object;
 }
 export interface StoreRuntime {
     targets: readonly StoreTarget[];
@@ -64,6 +66,15 @@ export interface DefinitionUse {
         readonly field: string;
     }[];
 }
+/** Why a script cannot use what a value stands for. */
+export type LookupProblem = 'NO_TARGET' | 'NOT_FOUND' | 'OUT_OF_SCOPE' | 'WRONG_USE';
+export type Lookup<Problem extends string = LookupProblem> = {
+    readonly ok: true;
+    readonly value: OwnedDefinition;
+} | {
+    readonly ok: false;
+    readonly code: Problem;
+};
 export type NameProblem = 'empty' | 'taken';
 export interface NewDefinition {
     kind: string;
@@ -93,6 +104,8 @@ export declare class DefinitionStore {
     private uses;
     /** The sprites that were there at the last check. Undefined while a project is being loaded. */
     private known;
+    /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
+    private positions;
     constructor(runtime: StoreRuntime, 
     /** Where a target keeps them. The VM saves only what is under the id of an extension that the project uses. */
     storageKey: string, 
@@ -110,6 +123,11 @@ export declare class DefinitionStore {
     find(id: string): OwnedDefinition | undefined;
     /** What the menus of a sprite or the stage offer: its own ones, and the global ones of the others. */
     visibleTo(targetId: string, kind: string, use?: string): OwnedDefinition[];
+    /**
+     * The definition with this id, when a script of the target may use it: by the same rules as the menus, but also for an
+     * id from a variable or a function. A clone has those of its original. The id alone decides, never the name.
+     */
+    usableBy(targetId: string, id: string, kind: string, use?: string): Lookup;
     /** A name is unique among the definitions of one kind in one sprite or the stage. */
     nameProblem(ownerId: string, kind: string, name: string, exceptId?: string): NameProblem | undefined;
     create(ownerId: string, { kind, name, scope, use, value }: NewDefinition): OwnedDefinition;
@@ -158,6 +176,8 @@ export declare class DefinitionStore {
     private references;
     /** Makes blocks refer to a definition. Returns whether any did not already. */
     private point;
+    /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+    private target;
     private originals;
     private original;
     /** Also what this version cannot read, so that it is not lost when the project is saved. */

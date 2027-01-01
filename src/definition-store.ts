@@ -35,6 +35,8 @@ export interface StoreTarget {
   getName?(): string;
   extensionStorage?: Record<string, unknown>;
   blocks: {_blocks: Record<string, StoreBlock | undefined>; resetCache?(): void};
+  /** Shared with the clones. The VM has the original first. */
+  sprite?: object;
 }
 export interface StoreRuntime {
   targets: readonly StoreTarget[];
@@ -61,6 +63,11 @@ export interface DefinitionUse {
   readonly places: readonly {readonly targetId: string; readonly blockId: string; readonly field: string}[];
 }
 
+/** Why a script cannot use what a value stands for. */
+export type LookupProblem = 'NO_TARGET' | 'NOT_FOUND' | 'OUT_OF_SCOPE' | 'WRONG_USE';
+export type Lookup<Problem extends string = LookupProblem> =
+  {readonly ok: true; readonly value: OwnedDefinition} | {readonly ok: false; readonly code: Problem};
+
 export type NameProblem = 'empty' | 'taken';
 export interface NewDefinition {
   kind: string;
@@ -73,11 +80,21 @@ export interface NewDefinition {
 interface Repair {defined: boolean; pointed: boolean}
 
 const FORMAT_VERSION = 1;
+const isVisible = ({scope, ownerId}: OwnedDefinition, originalId: string | undefined): boolean =>
+  scope === 'global' || ownerId === originalId;
+const isFor = (item: Definition, use: string | undefined): boolean => use === undefined || item.use === use;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isDefinition = (value: unknown): value is Definition =>
   isRecord(value) && ['id', 'kind', 'name', 'use'].every((key) => typeof value[key] === 'string') &&
   value.id !== '' && (value.value === undefined || typeof value.value === 'string') && (value.scope === 'global' || value.scope === 'sprite');
+
+/** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
+function originalOf(target: StoreTarget): StoreTarget | undefined {
+  if (target.isOriginal !== false) return target;
+  const first = (target.sprite as {clones?: readonly StoreTarget[]} | undefined)?.clones?.[0];
+  return first?.isOriginal === false ? undefined : first;
+}
 
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export const menuValue = ({id, name}: Pick<Definition, 'id' | 'name'>): string => `${id}:${name}`;
@@ -100,6 +117,8 @@ export class DefinitionStore {
   private uses: Map<string, DefinitionUse> | undefined;
   /** The sprites that were there at the last check. Undefined while a project is being loaded. */
   private known: ReadonlySet<StoreTarget> | undefined;
+  /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
+  private positions: ReadonlyMap<string, number> = new Map();
 
   public constructor(
     private readonly runtime: StoreRuntime,
@@ -152,7 +171,20 @@ export class DefinitionStore {
   public visibleTo(targetId: string, kind: string, use?: string): OwnedDefinition[] {
     this.index = undefined;
     return this.all().filter((item) =>
-      item.kind === kind && (use === undefined || item.use === use) && (item.scope === 'global' || item.ownerId === targetId));
+      item.kind === kind && isFor(item, use) && isVisible(item, targetId));
+  }
+
+  /**
+   * The definition with this id, when a script of the target may use it: by the same rules as the menus, but also for an
+   * id from a variable or a function. A clone has those of its original. The id alone decides, never the name.
+   */
+  public usableBy(targetId: string, id: string, kind: string, use?: string): Lookup {
+    const target = this.target(targetId);
+    if (!target) return {ok: false, code: 'NO_TARGET'};
+    const found = this.find(id);
+    if (found?.kind !== kind) return {ok: false, code: 'NOT_FOUND'};
+    if (!isVisible(found, originalOf(target)?.id)) return {ok: false, code: 'OUT_OF_SCOPE'};
+    return isFor(found, use) ? {ok: true, value: found} : {ok: false, code: 'WRONG_USE'};
   }
 
   /** A name is unique among the definitions of one kind in one sprite or the stage. */
@@ -395,6 +427,20 @@ export class DefinitionStore {
     }
     this.uses = undefined;
     return changed;
+  }
+
+  /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+  private target(id: string): StoreTarget | undefined {
+    const {targets} = this.runtime;
+    const at = () => {
+      const position = this.positions.get(id);
+      const target = position === undefined ? undefined : targets[position];
+      return target?.id === id ? target : undefined;
+    };
+    const found = at();
+    if (found) return found;
+    this.positions = new Map(targets.map((target, position) => [target.id, position]));
+    return at();
   }
 
   private originals(): StoreTarget[] {

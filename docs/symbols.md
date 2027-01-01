@@ -160,11 +160,24 @@ const port = runtime[Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1')
 |---|---|
 | `registerMenu({opcode, field, use})` | Declares a menu that holds a symbol. `opcode` is the one in the project, with the extension id. Without `use`, any use |
 | `menuItems(targetId, use)` | The items, `{text, value}[]`. Empty without definitions |
-| `resolve(value)` | The definition for a value of a menu or of a script, or `undefined` |
+| `resolve(value)` | The definition for a value of a menu or of a script, or `undefined`. Does not look at who asks |
+| `resolveFor(value, {callerTargetId, use})` | The same, when a script of that sprite, clone or stage may use it for `use`. Without `use`, for any. Since 0.11.0 |
 | `valueOf(id)` | The value in scripts |
 | `onChange(listener)` | Calls back when definitions change. Returns a function that stops it |
 
 `resolve` returns `{id, kind, name, scope, use, ownerId, ownerName}`. `ownerName` is `undefined` for the stage.
+
+**Use `resolveFor` in blocks.** The menu offers only what the sprite may use, but a value can also come from a variable or a function. `resolveFor` applies the rules of the menu to it, so an extension needs no check of its own. `callerTargetId` is the target that runs the script (`util.target.id`), not the edited one. It returns `{ok: true, value}` with what `resolve` returns, or `{ok: false, code}`:
+
+| `code` | Meaning |
+|---|---|
+| `INVALID_SYMBOL` | The value stands for no symbol, such as text or an empty menu |
+| `NO_TARGET` | The sprite or clone that asks is gone |
+| `NOT_FOUND` | There is no symbol with this id. One that was made again with the same name is another one |
+| `OUT_OF_SCOPE` | It is only for another sprite. A clone may use those of its original |
+| `WRONG_USE` | It is for another use, such as a general one where an event is needed |
+
+They are tried in this order. The key of the port is still `v1`. To tell whether the version has it, check `typeof port.resolveFor === 'function'`. Without it, treat the version as unsupported: with `resolve` alone, nobody checks the scope.
 
 The port is for symbols only. To take a constant, have an input and let people put `constant [CONSTANT]` in it.
 
@@ -201,9 +214,10 @@ class SendExtension {
     return items.length ? items : [{text: '(no events)', value: ''}];
   }
 
-  send({EVENT}) {
-    const symbol = this.port()?.resolve(EVENT);
-    if (!symbol) return; // Not defined.
+  send({EVENT}, util) {
+    const found = this.port()?.resolveFor?.(EVENT, {callerTargetId: util.target.id, use: 'event'});
+    if (!found?.ok) return; // found.code tells why. Undefined: not loaded, or older than 0.11.0.
+    const symbol = found.value;
     // Tell symbols apart by symbol.id. symbol.name is only for display.
   }
 }
@@ -213,7 +227,7 @@ Rules:
 
 - **Compare and store ids.** With names as keys, collisions and broken renames are back.
 - Set `acceptReporters: false` on the menu. A menu that takes other blocks is a shadow block, and then the block that holds the value has another `opcode`.
-- An input that takes any value gets the value of `symbol [SYMBOL]`, not that of a menu. `resolve` reads both.
+- An input that takes any value gets the value of `symbol [SYMBOL]`, not that of a menu. `resolve` and `resolveFor` read both.
 - Add an item yourself when `menuItems` is empty. A menu cannot have none.
 - In a bundle, opcodes in the project are different. If `Scratch.extensions.projectOpcode` exists, register the name that it gives.
 

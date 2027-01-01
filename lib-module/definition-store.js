@@ -1,7 +1,16 @@
 const FORMAT_VERSION = 1;
+const isVisible = ({ scope, ownerId }, originalId) => scope === 'global' || ownerId === originalId;
+const isFor = (item, use) => use === undefined || item.use === use;
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isDefinition = (value) => isRecord(value) && ['id', 'kind', 'name', 'use'].every((key) => typeof value[key] === 'string') &&
     value.id !== '' && (value.value === undefined || typeof value.value === 'string') && (value.scope === 'global' || value.scope === 'sprite');
+/** The sprite or stage whose blocks a target runs. Undefined for a clone that the VM no longer has one for. */
+function originalOf(target) {
+    if (target.isOriginal !== false)
+        return target;
+    const first = target.sprite?.clones?.[0];
+    return first?.isOriginal === false ? undefined : first;
+}
 /** What a menu saves: the id, and the name for when the definition is not there. */
 export const menuValue = ({ id, name }) => `${id}:${name}`;
 export function readMenuValue(value) {
@@ -28,6 +37,8 @@ export class DefinitionStore {
         this.newId = newId;
         this.fields = [];
         this.listeners = new Set();
+        /** Where each target was in the list of the VM. Checked at each use, since the VM has no event for every change. */
+        this.positions = new Map();
         for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'targetWasRemoved'])
             runtime.on(event, () => this.forget());
         runtime.on('RUNTIME_DISPOSED', () => {
@@ -65,7 +76,22 @@ export class DefinitionStore {
     /** What the menus of a sprite or the stage offer: its own ones, and the global ones of the others. */
     visibleTo(targetId, kind, use) {
         this.index = undefined;
-        return this.all().filter((item) => item.kind === kind && (use === undefined || item.use === use) && (item.scope === 'global' || item.ownerId === targetId));
+        return this.all().filter((item) => item.kind === kind && isFor(item, use) && isVisible(item, targetId));
+    }
+    /**
+     * The definition with this id, when a script of the target may use it: by the same rules as the menus, but also for an
+     * id from a variable or a function. A clone has those of its original. The id alone decides, never the name.
+     */
+    usableBy(targetId, id, kind, use) {
+        const target = this.target(targetId);
+        if (!target)
+            return { ok: false, code: 'NO_TARGET' };
+        const found = this.find(id);
+        if (found?.kind !== kind)
+            return { ok: false, code: 'NOT_FOUND' };
+        if (!isVisible(found, originalOf(target)?.id))
+            return { ok: false, code: 'OUT_OF_SCOPE' };
+        return isFor(found, use) ? { ok: true, value: found } : { ok: false, code: 'WRONG_USE' };
     }
     /** A name is unique among the definitions of one kind in one sprite or the stage. */
     nameProblem(ownerId, kind, name, exceptId) {
@@ -308,6 +334,20 @@ export class DefinitionStore {
         }
         this.uses = undefined;
         return changed;
+    }
+    /** A clone too. Scripts ask for each event they send, so the list is not searched again while it is the same. */
+    target(id) {
+        const { targets } = this.runtime;
+        const at = () => {
+            const position = this.positions.get(id);
+            const target = position === undefined ? undefined : targets[position];
+            return target?.id === id ? target : undefined;
+        };
+        const found = at();
+        if (found)
+            return found;
+        this.positions = new Map(targets.map((target, position) => [target.id, position]));
+        return at();
     }
     originals() {
         const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);

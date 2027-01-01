@@ -41,7 +41,11 @@ export class DefinitionTools {
         runtime.on('BEFORE_EXECUTE', () => this.step());
         offerSymbols(runtime, this.store, {
             menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
-            resolve: (value) => this.symbol(value)
+            resolve: (value) => this.symbol(value),
+            resolveFor: (value, { callerTargetId, use }) => {
+                const id = this.symbolId(value);
+                return id ? this.store.usableBy(callerTargetId, id, SYMBOL_KIND, use) : { ok: false, code: 'INVALID_SYMBOL' };
+            }
         });
         const { gui } = scratch;
         gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => undefined);
@@ -92,7 +96,9 @@ export class DefinitionTools {
     }
     /** The id in the value of a menu or of a script, with and without a definition. */
     symbolId(value) {
-        return readSymbol(value) ?? readMenuValue(value)?.id;
+        const id = readSymbol(value) ?? readMenuValue(value)?.id;
+        // Broken JSON can have a colon in it, as the value of a menu has.
+        return id?.trimStart().startsWith('{') ? undefined : id;
     }
     symbol(value) {
         const id = this.symbolId(value);

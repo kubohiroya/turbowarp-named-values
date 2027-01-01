@@ -1,4 +1,4 @@
-import {expect, it, vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {DefinitionStore, menuValue, type StoreTarget} from '../src/definition-store.js';
 import {menuGroups, menuItems} from '../src/definition-menu.js';
 import {SYMBOLS_PORT, type SymbolsPort} from '../src/definitions-port.js';
@@ -210,6 +210,102 @@ it('takes the menus of other extensions: their blocks count as uses and follow a
   store.remove(made.id);
   expect(port.menuItems('cat', 'event')).toEqual([{text: '⚠ hit (not defined)', value: `${made.id}:hit`}]);
   expect(port.resolve(`${made.id}:hit`)).toBeUndefined();
+});
+
+describe('resolveFor', () => {
+  const clone = (of: StoreTarget, id: string): StoreTarget => {
+    const made = {...of, id, isOriginal: false};
+    (of.sprite as {clones: StoreTarget[]}).clones.push(made);
+    return made;
+  };
+  const original = (id: string) => {
+    const made = sprite(id);
+    made.sprite = {clones: [made]};
+    return made;
+  };
+  const setup = () => {
+    const [stage, cat, dog] = [original('stage'), original('cat'), original('dog')];
+    const {runtime, store, define} = project(stage, cat, dog);
+    const targets: StoreTarget[] = runtime.targets;
+    new NamedValuesExtension(host(Object.assign(runtime, {getEditingTarget: () => dog}) as never).scratch);
+    const port = (runtime as unknown as Record<symbol, SymbolsPort>)[SYMBOLS_PORT]!;
+    const ask = (value: unknown, callerTargetId: string, use?: string) => {
+      const found = port.resolveFor(value, {callerTargetId, use});
+      return found.ok ? found.value.id : found.code;
+    };
+    return {targets, cat, dog, runtime, store, define, port, ask};
+  };
+
+  it('tells why a script cannot use a value, from a menu or from a script', () => {
+    const {define, ask, store} = setup();
+    const global = define('stage', 'start', 'global', EVENT_USE);
+    const own = define('cat', 'hit', 'sprite', EVENT_USE);
+    const same = define('dog', 'hit', 'sprite', EVENT_USE);
+    const plain = define('cat', 'plain', 'sprite');
+    const number = store.create('stage', {kind: 'constant', name: 'max', scope: 'global', use: EVENT_USE, value: '4'});
+    for (const given of [menuValue, ({id}: {id: string}) => symbolText(id), ({id}: {id: string}) => ({$symbol: id})]) {
+      expect([global, own].map((item) => ask(given(item as never), 'cat', 'event'))).toEqual([global.id, own.id]);
+      expect(ask(given(same), 'cat', 'event')).toBe('OUT_OF_SCOPE');
+      expect(ask(given(own), 'stage', 'event')).toBe('OUT_OF_SCOPE');
+      expect([ask(given(plain), 'cat', 'event'), ask(given(plain), 'cat', 'general'), ask(given(plain), 'cat')]).toEqual(['WRONG_USE', plain.id, plain.id]);
+      // Another sprite is not told what it is for.
+      expect(ask(given(plain), 'dog', 'event')).toBe('OUT_OF_SCOPE');
+      expect([ask(given({id: 'gone', name: 'hit'} as never), 'cat', 'event'), ask(given(number), 'cat', 'event')]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
+      expect(ask(given(global), 'gone', 'event')).toBe('NO_TARGET');
+    }
+    for (const wrong of ['', 'hit', ':hit', '{', '{"$symbol":""}', '{"$symbol":1}', null, undefined, 3, [], {}]) {
+      expect(ask(wrong, 'cat', 'event')).toBe('INVALID_SYMBOL');
+    }
+  });
+
+  it('follows the id through a rename, and not the name to a new definition', () => {
+    const {define, ask, store, port} = setup();
+    const own = define('cat', 'hit', 'sprite', EVENT_USE);
+    const saved = menuValue(own);
+    store.update(own.id, {name: 'touch'});
+    expect(port.resolveFor(saved, {callerTargetId: 'cat', use: 'event'})).toMatchObject({ok: true, value: {id: own.id, name: 'touch'}});
+    store.remove(own.id);
+    const again = define('cat', 'hit', 'sprite', EVENT_USE);
+    expect([ask(saved, 'cat', 'event'), ask(menuValue(again), 'cat', 'event')]).toEqual(['NOT_FOUND', again.id]);
+  });
+
+  it('gives a clone what its original has, until the clone is gone', () => {
+    const {targets, cat, dog, define, ask} = setup();
+    const own = define('cat', 'hit', 'sprite', EVENT_USE);
+    const [first, second, other] = [clone(cat, 'c1'), clone(cat, 'c2'), clone(dog, 'd1')];
+    targets.push(first, second, other);
+    expect(['c1', 'c2', 'd1'].map((id) => ask(menuValue(own), id, 'event'))).toEqual([own.id, own.id, 'OUT_OF_SCOPE']);
+    targets.splice(targets.indexOf(first), 1);
+    expect(['c1', 'c2', 'd1'].map((id) => ask(menuValue(own), id, 'event'))).toEqual(['NO_TARGET', own.id, 'OUT_OF_SCOPE']);
+    targets.reverse();
+    expect(['c2', 'cat', 'dog'].map((id) => ask(menuValue(own), id, 'event'))).toEqual([own.id, own.id, 'OUT_OF_SCOPE']);
+  });
+
+  it('offers in the menu what a script of that sprite may use', () => {
+    const {define, port, ask} = setup();
+    const made = ['stage', 'cat', 'dog'].flatMap((owner) => [EVENT_USE, GENERAL_USE].flatMap((kindOfUse) =>
+      (['global', 'sprite'] as const).map((scope) => define(owner, `${kindOfUse} ${scope}`, scope, kindOfUse))));
+    for (const id of ['stage', 'cat', 'dog']) {
+      for (const wanted of [EVENT_USE, GENERAL_USE, undefined]) {
+        const usable = made.filter((item) => ask(menuValue(item), id, wanted) === item.id).map(menuValue);
+        expect(port.menuItems(id, wanted).map(({value: item}) => item).sort()).toEqual(usable.sort());
+      }
+    }
+  });
+
+  it('does not search the targets again while they stay', () => {
+    const {targets, cat, define, runtime, ask} = setup();
+    const own = define('cat', 'hit', 'sprite', EVENT_USE);
+    for (let count = 0; count < 200; count += 1) targets.push(clone(cat, `c${count}`));
+    expect(ask(menuValue(own), 'c199', 'event')).toBe(own.id);
+    const read = new Set<PropertyKey>();
+    runtime.targets = new Proxy(targets, {get: (list, key, self) => {
+      read.add(key);
+      return Reflect.get(list, key, self) as unknown;
+    }});
+    expect(ask(menuValue(own), 'c199', 'event')).toBe(own.id);
+    expect([...read]).toEqual([String(targets.length - 1)]);
+  });
 });
 
 it('gives the value of a constant made in the editor, wherever a constant can be used', () => {

@@ -160,11 +160,24 @@ const port = runtime[Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1')
 |---|---|
 | `registerMenu({opcode, field, use})` | シンボルを入れるメニューを登録する。`opcode`は拡張機能のIDを含む、プロジェクト内での名前。`use`を省くとすべての用途 |
 | `menuItems(targetId, use)` | メニューの項目`{text, value}[]`。定義がなければ空の配列 |
-| `resolve(value)` | メニューの値かスクリプトの値から定義を得る。なければ`undefined` |
+| `resolve(value)` | メニューの値かスクリプトの値から定義を得る。なければ`undefined`。呼び出し元は調べない |
+| `resolveFor(value, {callerTargetId, use})` | 同じく定義を得る。ただし、そのスプライト・クローン・ステージのスクリプトが、その用途で使えるときだけ。`use`を省くとすべての用途。0.11.0以降 |
 | `valueOf(id)` | スクリプトでの値を得る |
 | `onChange(listener)` | 定義が変わったときに呼ぶ。戻り値の関数で解除する |
 
 `resolve`は`{id, kind, name, scope, use, ownerId, ownerName}`を返します。`ownerName`は、ステージでは`undefined`です。
+
+**ブロックの中では`resolveFor`を使います。** メニューには使えるものだけが並びますが、値は変数や関数からも来ます。`resolveFor`はメニューと同じ規則でその値を調べるので、利用する拡張機能が自分で判定を書く必要はありません。`callerTargetId`には、編集中のスプライトではなく、スクリプトを実行している対象（`util.target.id`）を渡します。戻り値は、`resolve`と同じ定義が入った`{ok: true, value}`か、`{ok: false, code}`です。
+
+| `code` | 意味 |
+|---|---|
+| `INVALID_SYMBOL` | 文字列や空のメニューなど、シンボルを表す値ではない |
+| `NO_TARGET` | 呼び出し元のスプライトかクローンが、もうない |
+| `NOT_FOUND` | このIDのシンボルがない。同じ名前で作り直したものは別のシンボル |
+| `OUT_OF_SCOPE` | ほかのスプライト専用。クローンは、元のスプライトのものを使える |
+| `WRONG_USE` | 用途が違う。イベントが必要なところに一般用を渡した場合など |
+
+上から順に調べます。ポートのキーは`v1`のままです。使える版かどうかは`typeof port.resolveFor === 'function'`で確かめます。なければ、対応していない版として扱ってください。`resolve`だけでは、公開範囲を誰も確かめません。
 
 このポートが扱うのはシンボルだけです。定数は、入力欄に`定数 [CONSTANT]`を差し込んで受け取ります。
 
@@ -201,9 +214,10 @@ class SendExtension {
     return items.length ? items : [{text: '(no events)', value: ''}];
   }
 
-  send({EVENT}) {
-    const symbol = this.port()?.resolve(EVENT);
-    if (!symbol) return; // 定義がない。
+  send({EVENT}, util) {
+    const found = this.port()?.resolveFor?.(EVENT, {callerTargetId: util.target.id, use: 'event'});
+    if (!found?.ok) return; // 理由は found.code。undefined なら、未読み込みか0.11.0より古い版。
+    const symbol = found.value;
     // 区別には symbol.id を使う。symbol.name は表示だけに使う。
   }
 }
@@ -213,7 +227,7 @@ class SendExtension {
 
 - **区別と保存にはIDを使います。** 名前をキーにすると、衝突と改名の問題が戻ります。
 - メニューは`acceptReporters: false`にします。ほかのブロックを差し込めるメニューは影ブロックになり、値を持つブロックの`opcode`が変わります。
-- 値を受け取る入力欄では、メニューの値ではなく`シンボル [SYMBOL]`の値が来ます。`resolve`はどちらも読めます。
+- 値を受け取る入力欄では、メニューの値ではなく`シンボル [SYMBOL]`の値が来ます。`resolve`と`resolveFor`はどちらも読めます。
 - `menuItems`が空のときは、自分で1項目を足します。空のメニューは作れません。
 - バンドルした場合、プロジェクト内の`opcode`は変わります。`Scratch.extensions.projectOpcode`があれば、それで得た名前を登録します。
 
