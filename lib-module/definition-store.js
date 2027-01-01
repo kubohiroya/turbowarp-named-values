@@ -30,12 +30,21 @@ export class DefinitionStore {
         this.listeners = new Set();
         /** The targets by id, and the list of the VM that they were read from. */
         this.byId = new Map();
+        this.removed = new WeakSet();
         this.listedCount = 0;
-        for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'targetWasRemoved'])
+        for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED'])
             runtime.on(event, () => this.forget());
+        runtime.on('targetWasRemoved', (target) => {
+            // The VM emits inside Array.filter, before replacing targets. A later listener may resolve a symbol now.
+            if (target)
+                this.removed.add(target);
+            this.forget();
+            this.forgetTargets();
+        });
         runtime.on('RUNTIME_DISPOSED', () => {
             this.forget();
             this.known = undefined;
+            this.forgetTargets();
         });
     }
     /** Tells the store which menus hold definitions, so that it can count, rename and repair what they refer to. */
@@ -318,23 +327,21 @@ export class DefinitionStore {
      */
     target(id) {
         const { targets } = this.runtime;
-        const read = (from) => {
-            for (let index = from; index < targets.length; index += 1)
-                this.byId.set(targets[index].id, targets[index]);
+        if (targets !== this.listed || targets.length < this.listedCount) {
+            this.forgetTargets();
             this.listed = targets;
-            this.listedCount = targets.length;
-        };
-        const again = () => {
-            this.byId.clear();
-            read(0);
-        };
-        if (targets !== this.listed || targets.length < this.listedCount)
-            again();
-        else if (targets.length > this.listedCount)
-            read(this.listedCount);
-        if (!this.byId.has(id))
-            again();
+        }
+        for (; this.listedCount < targets.length; this.listedCount += 1) {
+            const target = targets[this.listedCount];
+            if (!this.removed.has(target))
+                this.byId.set(target.id, target);
+        }
         return this.byId.get(id);
+    }
+    forgetTargets() {
+        this.byId.clear();
+        this.listed = undefined;
+        this.listedCount = 0;
     }
     originals() {
         const targets = this.runtime.targets.filter((target) => target.isOriginal !== false);

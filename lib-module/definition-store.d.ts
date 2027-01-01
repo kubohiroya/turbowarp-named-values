@@ -97,6 +97,7 @@ export declare class DefinitionStore {
     private known;
     /** The targets by id, and the list of the VM that they were read from. */
     private readonly byId;
+    private readonly removed;
     private listed;
     private listedCount;
     constructor(runtime: StoreRuntime, 
@@ -169,6 +170,7 @@ export declare class DefinitionStore {
      * a new one to remove a target, and adds at the end.
      */
     target(id: string): StoreTarget | undefined;
+    private forgetTargets;
     private originals;
     private original;
     /** Also what this version cannot read, so that it is not lost when the project is saved. */

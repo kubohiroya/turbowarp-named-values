@@ -104,6 +104,7 @@ export class DefinitionStore {
   private known: ReadonlySet<StoreTarget> | undefined;
   /** The targets by id, and the list of the VM that they were read from. */
   private readonly byId = new Map<string, StoreTarget>();
+  private readonly removed = new WeakSet<StoreTarget>();
   private listed: readonly StoreTarget[] | undefined;
   private listedCount = 0;
 
@@ -117,10 +118,17 @@ export class DefinitionStore {
     private readonly valueKinds: ReadonlySet<string> = new Set(),
     private readonly newId: () => string = randomId
   ) {
-    for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'targetWasRemoved']) runtime.on(event, () => this.forget());
+    for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED']) runtime.on(event, () => this.forget());
+    runtime.on('targetWasRemoved', (target?: StoreTarget) => {
+      // The VM emits inside Array.filter, before replacing targets. A later listener may resolve a symbol now.
+      if (target) this.removed.add(target);
+      this.forget();
+      this.forgetTargets();
+    });
     runtime.on('RUNTIME_DISPOSED', () => {
       this.forget();
       this.known = undefined;
+      this.forgetTargets();
     });
   }
 
@@ -409,19 +417,21 @@ export class DefinitionStore {
    */
   public target(id: string): StoreTarget | undefined {
     const {targets} = this.runtime;
-    const read = (from: number) => {
-      for (let index = from; index < targets.length; index += 1) this.byId.set(targets[index]!.id, targets[index]!);
+    if (targets !== this.listed || targets.length < this.listedCount) {
+      this.forgetTargets();
       this.listed = targets;
-      this.listedCount = targets.length;
-    };
-    const again = () => {
-      this.byId.clear();
-      read(0);
-    };
-    if (targets !== this.listed || targets.length < this.listedCount) again();
-    else if (targets.length > this.listedCount) read(this.listedCount);
-    if (!this.byId.has(id)) again();
+    }
+    for (; this.listedCount < targets.length; this.listedCount += 1) {
+      const target = targets[this.listedCount]!;
+      if (!this.removed.has(target)) this.byId.set(target.id, target);
+    }
     return this.byId.get(id);
+  }
+
+  private forgetTargets(): void {
+    this.byId.clear();
+    this.listed = undefined;
+    this.listedCount = 0;
   }
 
   private originals(): StoreTarget[] {

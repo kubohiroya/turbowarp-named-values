@@ -17,11 +17,11 @@ const sprite = (id: string, name = id, values: string[] = []): StoreTarget & {re
   };
 };
 function project(...targets: StoreTarget[]) {
-  const listeners: Record<string, (() => void)[]> = {};
+  const listeners: Record<string, ((target?: StoreTarget) => void)[]> = {};
   const runtime = {
     targets,
     on: (event: string, listener: () => void) => void (listeners[event] ??= []).push(listener),
-    emit: (event: string) => listeners[event]?.forEach((listener) => listener()),
+    emit: (event: string, target?: StoreTarget) => listeners[event]?.forEach((listener) => listener(target)),
     emitProjectChanged: () => runtime.emit('PROJECT_CHANGED')
   };
   let count = 0;
@@ -337,8 +337,14 @@ it('does not read all targets again for each symbol, and sees the ones that come
   expect(read).toEqual([]);
   targets.push(clone('new'));
   expect(ask('new')).toBe(own.id);
-  expect(new Set(read)).toEqual(new Set([String(targets.length - 1)]));
-  // The VM removes a target by making a new list.
-  Object.assign(runtime, {targets: targets.filter(({id}) => id !== 'c0')});
+  expect(read).toEqual([String(targets.length - 1)]);
+  // disposeTarget emits inside Array.filter, while the old list is still visible to listeners.
+  runtime.emit('targetWasRemoved', targets[2]);
   expect([ask('c0'), ask('c1')]).toEqual(['NO_TARGET', own.id]);
+  // The VM removes a target by making a new list.
+  const rest = targets.filter(({id}) => id !== 'c0');
+  Object.assign(runtime, {targets: rest});
+  expect([ask('c0'), ask('c1')]).toEqual(['NO_TARGET', own.id]);
+  rest.push({...clone('c0'), sprite: {}});
+  expect(ask('c0')).toBe('OUT_OF_SCOPE');
 });

@@ -114,7 +114,7 @@ test('variables are added, renamed and removed on the block, and undone', () => 
   const rename = async (index: number, name: string) => {
     const {x, y} = await act<{x: number; y: number}>('name', 's', index);
     await page.mouse.click(x, y);
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type(name);
     await page.keyboard.press('Enter');
   };
@@ -214,7 +214,7 @@ test('a finger can use the buttons, the name and the menu, and a copy keeps its 
   await tap('button', 's', '+');
   await expect.poll(names).toBe('x,y');
   await tap('name', 's', 0);
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('合計');
   await page.keyboard.press('Enter');
   await expect.poll(names).toBe('合計,y');
