@@ -6,7 +6,7 @@ The rules for sending and receiving events, and how they are built. How to use t
 
 ## The idea
 
-- The kind of an event is a [symbol](symbols.md) whose use is "event". Two that were made separately are different events, also with the same name.
+- The kind of an event is a [symbol](symbols.md) whose use is "event". Two that were made separately are different events, also with the same name. One that is for its sprite only cannot be sent or received by another sprite, also when its value is passed on in a variable.
 - An event is one object that all receivers read. It is neither turned into text nor copied. Values of Structured Data never change, as an update puts a new one in their place. So the event stays as it was sent when the sender changes its data later.
 - Events are separate from the messages of Scratch, and do not reach `when I receive`.
 
@@ -72,7 +72,7 @@ A block that fails does nothing, and its script goes on. `last event error` and 
 |---|---|---|
 | `@kubohiroya/turbowarp-named-values/events/v1` | This extension | `eventOf(thread)`: the event that a thread handles |
 | `@kubohiroya/turbowarp-structured-data/data/v1` | Structured Data 0.19.0 or later | `read(target, name)` and `write(target, name, value)`: the value itself |
-| `@kubohiroya/turbowarp-named-functions/function-calls/v1` | Named Functions | `resolve` and `call`. From 0.29.1, `onThread` tells the thread of the function. Before, `@event` and `[PATH] of the received event` do not work in a function, which then has only its argument |
+| `@kubohiroya/turbowarp-named-functions/function-calls/v1` | Named Functions | `resolve` and `callResult`. Needs 0.30.0 or later |
 
 All are looked up at each use, so the extensions can be loaded in any order.
 

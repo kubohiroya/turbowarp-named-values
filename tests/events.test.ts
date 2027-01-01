@@ -29,8 +29,8 @@ function project(sprites: Record<string, string[]>) {
   };
   const events = new Events(runtime, {
     receiver: 'v_whenEvent', symbolId: String, inJapanese: () => false,
-    symbol: (id) => id === 'gone' ? undefined :
-      ({id: String(id), kind: 'symbol', name: `<${String(id)}>`, scope: 'global', use: id === 'plain' ? 'general' : 'event', ownerId: 'Stage', ownerName: undefined}) as never
+    symbolFor: (id, callerId) => id === 'gone' ? {ok: false, code: 'NOT_FOUND'} :
+      id === 'own' && callerId !== 'Cat' ? {ok: false, code: 'OUT_OF_SCOPE'} : {ok: true, value: {id: String(id), kind: 'symbol', name: `<${String(id)}>`, scope: 'global', use: id === 'plain' ? 'general' : 'event', ownerId: 'Stage', ownerName: undefined} as never}
   });
   const util = (target: EventTarget, thread: object = {}): EventUtility => ({thread, target, startBranch: vi.fn()});
   /** Runs the block `when event` once: true when it has an event to handle. */
@@ -234,13 +234,13 @@ it('drops what a stopped project or a deleted clone had', async () => {
 });
 
 function withFunctions(given: ReturnType<typeof project>) {
-  const calls: {callee: string; args: unknown; targetId: string; thread: object; end(error?: Error): void}[] = [];
+  const calls: {callee: string; args: unknown; targetId: string; thread: object; end(code?: string): void}[] = [];
   const port: FunctionCallsPort = {
     resolve: (callee) => callee === 'none' ? undefined : {parameters: {properties: callee === 'plain' ? {} : {e: {}}}},
-    call: (callee, args, targetId, options) => new Promise((resolve, reject) => {
+    callResult: (callee, args, targetId, options) => new Promise((resolve) => {
       const thread = {};
       options!.onThread!(thread);
-      calls.push({callee, args, targetId, thread, end: (error) => error ? reject(error) : resolve(null)});
+      calls.push({callee, args, targetId, thread, end: (code) => resolve(code ? {ok: false, code, message: `message of ${code}`} : {ok: true, value: null})});
     })
   };
   Object.assign(given.runtime, {[FUNCTION_CALLS_PORT]: port});
@@ -267,14 +267,36 @@ it('calls functions that scripts added, in order and up to their limit', async (
   expect(events.lastError).toContain('wait for each other');
   calls[2]!.end();
   calls[1]!.end();
-  calls[0]!.end(new Error('broken'));
+  calls[0]!.end('INVALID_ARGUMENTS');
   expect(await settled(first)).toBe(true);
-  expect(events.lastError).toBe('broken');
-  expect(calls.slice(3).map(({callee, targetId}) => [callee, targetId])).toEqual([['f', 'Cat'], ['f', 'Dog']]);
+  expect(events.lastError).toBe('message of INVALID_ARGUMENTS');
+  // The one that ended first goes on first.
+  expect(calls.slice(3).map(({callee, targetId}) => [callee, targetId])).toEqual([['f', 'Dog'], ['f', 'Cat']]);
   expect(await settled(second)).toBe(false);
   calls[3]!.end();
   calls[4]!.end();
   expect(await settled(second)).toBe(true);
+});
+
+it('says why a function does not get an event, but not for one that was stopped', async () => {
+  const given = project({Cat: [], Dog: []});
+  const {events, from, runtime} = given;
+  const calls = withFunctions(given);
+  const {target} = from('Cat');
+  events.addHandler('own', 'h', 'f', {limit: 1, once: false}, target);
+  for (const [code, text] of [['CANCELLED', ''], ['NO_TARGET', ''], ['NOT_FOUND', 'The function to receive the event was not found: f'], ['OUT_OF_SCOPE', 'message of OUT_OF_SCOPE']] as const) {
+    events.send('own', '', from('Cat'));
+    calls.at(-1)!.end(code);
+    await settled(undefined);
+    expect(events.lastError).toBe(text);
+  }
+  // A value that another sprite passed on does not make the event its own.
+  events.send('own', '', from('Dog'));
+  expect(events.lastError).toBe('The event is only for the sprite that defines it.');
+  expect(calls).toHaveLength(4);
+  Object.assign(runtime, {[FUNCTION_CALLS_PORT]: {resolve: () => ({parameters: {}}), call: vi.fn()}});
+  events.addHandler('own', 'h', 'f', {limit: 1, once: false}, target);
+  expect(events.lastError).toContain('0.30.0');
 });
 
 it('drops the events of a function that is replaced, removed or stopped', async () => {
@@ -298,11 +320,11 @@ it('drops the events of a function that is replaced, removed or stopped', async 
   events.send('a', '', from('Cat'));
   runtime.targets.pop();
   emit('AFTER_EXECUTE');
-  calls[2]!.end(new Error('The clone is gone.'));
+  calls[2]!.end('CANCELLED');
   add('h');
   events.send('a', '', from('Cat'));
   emit('PROJECT_STOP_ALL');
-  calls[3]!.end(new Error('The project was stopped.'));
+  calls[3]!.end('CANCELLED');
   await settled(undefined);
   expect(events.lastError).toBe('');
   events.send('a', '', from('Cat'));

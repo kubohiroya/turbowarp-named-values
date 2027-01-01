@@ -1,5 +1,6 @@
 import { type MenuItem } from './definition-menu.js';
-import { DefinitionStore, type OwnedDefinition, type StoreRuntime } from './definition-store.js';
+import { DefinitionStore, type StoreRuntime } from './definition-store.js';
+import { type SymbolResult } from './definitions-port.js';
 import type { ScratchApi } from './runtime-api.js';
 import { CONSTANT_KIND } from './constants.js';
 import { SYMBOL_KIND } from './symbols.js';
@@ -54,7 +55,8 @@ export declare class DefinitionTools {
     };
     /** The id in the value of a menu or of a script, with and without a definition. */
     symbolId(value: unknown): string | undefined;
-    symbol(value: unknown): OwnedDefinition | undefined;
+    /** The symbol, if a script of the caller can use it for this. */
+    symbolFor(value: unknown, callerId: string, use?: string): SymbolResult;
     /** For when only what the palette tells has changed. */
     showPaletteAgain(): void;
     /** Has the blocks made again, for when their shape changed. */

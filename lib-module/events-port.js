@@ -6,4 +6,8 @@ export function offerEvents(runtime, port) {
     Object.assign(runtime, { [EVENTS_PORT]: Object.freeze(port) });
 }
 export const dataOf = (runtime) => runtime[DATA_PORT];
-export const functionsOf = (runtime) => runtime[FUNCTION_CALLS_PORT];
+/** Undefined also for Named Functions before 0.30.0, which has no `callResult`. */
+export function functionsOf(runtime) {
+    const port = runtime[FUNCTION_CALLS_PORT];
+    return port?.callResult ? port : undefined;
+}

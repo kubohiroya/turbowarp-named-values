@@ -187,7 +187,7 @@ it('gives the value of a symbol, which only has the id, and its present name', (
   const symbol = values.symbol({SYMBOL: 'q:old name'});
   expect(symbol).toBe('{"$symbol":"q"}');
   expect([values.symbol({SYMBOL: ''}), values.symbolName({VALUE: symbol}), values.symbolName({VALUE: {$symbol: 'q'}}), values.symbolName({VALUE: 'hit'})]).toEqual(['', 'hit', 'hit', '']);
-  expect(port.resolve(symbol)).toMatchObject({name: 'hit', use: 'event', ownerId: 'cat'});
+  expect(port.resolveFor(symbol, {callerTargetId: 'cat'})).toMatchObject({ok: true, value: {name: 'hit', use: 'event', ownerId: 'cat'}});
   expect(port.valueOf('q')).toBe(symbol);
   expect(port.menuItems('cat', 'general')).toEqual([]);
   const {blocks} = values.getInfo() as {blocks: {func?: string; opcode?: string; arguments: Record<string, {defaultValue?: string}>}[]};
@@ -209,7 +209,46 @@ it('takes the menus of other extensions: their blocks count as uses and follow a
   expect(cat.blocks._blocks.send.fields!.EVENT!.value).toBe(`${made.id}:hit`);
   store.remove(made.id);
   expect(port.menuItems('cat', 'event')).toEqual([{text: '⚠ hit (not defined)', value: `${made.id}:hit`}]);
-  expect(port.resolve(`${made.id}:hit`)).toBeUndefined();
+  expect(port.resolveFor(`${made.id}:hit`, {callerTargetId: 'cat'})).toEqual({ok: false, code: 'NOT_FOUND'});
+});
+
+it('tells other extensions why a value is no symbol for the script that uses it', () => {
+  const [stage, cat, dog] = [sprite('stage'), sprite('cat'), sprite('dog')];
+  const clone = {...sprite('clone', 'cat'), isOriginal: false, sprite: cat.sprite!};
+  const {runtime, store, define} = project(stage, cat, dog);
+  const targets = runtime.targets as StoreTarget[];
+  targets.push(clone);
+  const {scratch} = host(Object.assign(runtime, {getEditingTarget: () => cat}) as never);
+  new NamedValuesExtension(scratch);
+  const port = (runtime as unknown as Record<symbol, SymbolsPort>)[SYMBOLS_PORT]!;
+  const ask = (value: unknown, callerTargetId: string, use: string | undefined = EVENT_USE) => {
+    const result = port.resolveFor(value, {callerTargetId, ...(use === '' ? {} : {use})});
+    return result.ok ? `${result.value.id} ${result.value.name}` : result.code;
+  };
+  const own = define('cat', 'hit', 'sprite', EVENT_USE);
+  const all = define('dog', 'hit', 'global', EVENT_USE);
+  const general = define('dog', 'color', 'global');
+  const constant = store.create('stage', {kind: 'constant', name: 'hit', scope: 'global', use: GENERAL_USE, value: '5'});
+
+  // From a menu, from a script as text, and as an object.
+  for (const form of [menuValue(own), symbolText(own.id), {$symbol: own.id}]) {
+    expect(['cat', 'clone', 'dog', 'stage', 'gone'].map((id) => ask(form, id)))
+      .toEqual([`${own.id} hit`, `${own.id} hit`, 'OUT_OF_SCOPE', 'OUT_OF_SCOPE', 'NO_TARGET']);
+  }
+  expect(['cat', 'clone', 'stage'].map((id) => ask(symbolText(all.id), id))).toEqual(Array(3).fill(`${all.id} hit`));
+  expect([ask(menuValue(general), 'cat'), ask(menuValue(general), 'cat', '')]).toEqual(['WRONG_USE', `${general.id} color`]);
+  expect(['', 'hit', 5, null, undefined, {}, '{"$symbol":""}', '{"$symbol":', symbolText(constant.id)].map((value) => ask(value, 'cat')))
+    .toEqual(Array(9).fill('INVALID_SYMBOL'));
+
+  // The id decides after a rename, and a new definition of the name does not take the place of a deleted one.
+  const before = menuValue(own);
+  store.update(own.id, {name: 'struck'});
+  expect(ask(before, 'cat')).toBe(`${own.id} struck`);
+  store.remove(own.id);
+  define('cat', 'hit', 'sprite', EVENT_USE);
+  expect([ask(before, 'cat'), ask(symbolText(own.id), 'clone')]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
+  targets.pop();
+  expect(ask(menuValue(all), 'clone')).toBe('NO_TARGET');
 });
 
 it('gives the value of a constant made in the editor, wherever a constant can be used', () => {

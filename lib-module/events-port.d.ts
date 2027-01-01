@@ -22,11 +22,18 @@ export interface FunctionCallsPort {
             properties?: object;
         };
     } | undefined;
-    /** `onThread` needs Named Functions 0.29.1. */
-    call(callee: string, args: unknown, targetId: string, options?: {
+    callResult(callee: string, args: unknown, targetId: string, options?: {
         onThread?(thread: object): void;
-    }): Promise<unknown>;
+    }): Promise<{
+        ok: true;
+        value: unknown;
+    } | {
+        ok: false;
+        code: string;
+        message: string;
+    }>;
 }
 export declare function offerEvents(runtime: object, port: EventsPort): void;
 export declare const dataOf: (runtime: object) => DataPort | undefined;
-export declare const functionsOf: (runtime: object) => FunctionCallsPort | undefined;
+/** Undefined also for Named Functions before 0.30.0, which has no `callResult`. */
+export declare function functionsOf(runtime: object): FunctionCallsPort | undefined;

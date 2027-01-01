@@ -20,8 +20,8 @@ export interface DataPort {
 }
 export interface FunctionCallsPort {
   resolve(callee: string, targetId: string): {parameters: {properties?: object}} | undefined;
-  /** `onThread` needs Named Functions 0.29.1. */
-  call(callee: string, args: unknown, targetId: string, options?: {onThread?(thread: object): void}): Promise<unknown>;
+  callResult(callee: string, args: unknown, targetId: string, options?: {onThread?(thread: object): void}):
+    Promise<{ok: true; value: unknown} | {ok: false; code: string; message: string}>;
 }
 
 export function offerEvents(runtime: object, port: EventsPort): void {
@@ -29,5 +29,8 @@ export function offerEvents(runtime: object, port: EventsPort): void {
 }
 export const dataOf = (runtime: object): DataPort | undefined =>
   (runtime as Record<symbol, DataPort | undefined>)[DATA_PORT];
-export const functionsOf = (runtime: object): FunctionCallsPort | undefined =>
-  (runtime as Record<symbol, FunctionCallsPort | undefined>)[FUNCTION_CALLS_PORT];
+/** Undefined also for Named Functions before 0.30.0, which has no `callResult`. */
+export function functionsOf(runtime: object): FunctionCallsPort | undefined {
+  const port = (runtime as Record<symbol, Partial<FunctionCallsPort> | undefined>)[FUNCTION_CALLS_PORT];
+  return port?.callResult ? port as FunctionCallsPort : undefined;
+}

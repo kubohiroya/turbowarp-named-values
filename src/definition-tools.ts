@@ -1,8 +1,8 @@
 import {installCascadingMenus} from './cascading-menu.js';
 import {openMakeDialog, openManageDialog, type DialogOptions} from './definition-dialogs.js';
 import {menuGroups, menuItems, type MenuItem} from './definition-menu.js';
-import {DefinitionStore, readMenuValue, type OwnedDefinition, type StoreRuntime} from './definition-store.js';
-import {offerSymbols} from './definitions-port.js';
+import {DefinitionStore, readMenuValue, type StoreRuntime} from './definition-store.js';
+import {offerSymbols, type SymbolProblem, type SymbolResult} from './definitions-port.js';
 import type {ScratchApi} from './runtime-api.js';
 import {CONSTANT_KIND} from './constants.js';
 import {constantTexts, symbolTexts, type DefinitionTexts} from './definition-texts.js';
@@ -60,7 +60,7 @@ export class DefinitionTools {
     runtime.on('BEFORE_EXECUTE', () => this.step());
     offerSymbols(runtime, this.store, {
       menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
-      resolve: (value) => this.symbol(value)
+      resolveFor: (value, {callerTargetId, use}) => this.symbolFor(value, callerTargetId, use)
     });
     const {gui} = scratch;
     gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => undefined);
@@ -126,10 +126,24 @@ export class DefinitionTools {
     return readSymbol(value) ?? readMenuValue(value)?.id;
   }
 
-  public symbol(value: unknown): OwnedDefinition | undefined {
-    const id = this.symbolId(value);
-    const found = id === undefined ? undefined : this.store.find(id);
-    return found?.kind === SYMBOL_KIND ? found : undefined;
+  /** The symbol, if a script of the caller can use it for this. */
+  public symbolFor(value: unknown, callerId: string, use?: string): SymbolResult {
+    const failed = (code: SymbolProblem) => ({ok: false, code} as const);
+    const {targets} = this.runtime;
+    const caller = targets.find(({id}) => id === callerId);
+    if (!caller) return failed('NO_TARGET');
+    // Text that starts with a brace is no value of a menu, even when it is not JSON.
+    const id = typeof value === 'string' && value.trimStart().startsWith('{') ? readSymbol(value) : this.symbolId(value);
+    if (!id) return failed('INVALID_SYMBOL');
+    const found = this.store.find(id);
+    if (!found) return failed('NOT_FOUND');
+    if (found.kind !== SYMBOL_KIND) return failed('INVALID_SYMBOL');
+    if (found.scope !== 'global' && found.ownerId !== callerId) {
+      // A clone shares the definitions of its original.
+      const owner = targets.find((target) => target.id === found.ownerId);
+      if (!caller.sprite || owner?.sprite !== caller.sprite) return failed('OUT_OF_SCOPE');
+    }
+    return use === undefined || found.use === use ? {ok: true, value: found} : failed('WRONG_USE');
   }
 
   /** For when only what the palette tells has changed. */

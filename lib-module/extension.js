@@ -40,7 +40,7 @@ export class NamedValuesExtension {
         this.made.registerMenu(SYMBOL_KIND, opcodeOf('menu_events'), 'events', EVENT_USE);
         this.events = new Events(runtime, {
             receiver: opcodeOf('whenEvent'),
-            symbol: (value) => this.made.symbol(value),
+            symbolFor: (value, callerId) => this.made.symbolFor(value, callerId),
             symbolId: (menuValue) => this.made.symbolId(menuValue),
             inJapanese: () => this.isJapanese()
         });

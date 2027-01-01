@@ -2459,7 +2459,7 @@ var DefinitionTools = class {
 		runtime.on("BEFORE_EXECUTE", () => this.step());
 		offerSymbols(runtime, this.store, {
 			menuItems: (targetId, use) => menuItems(this.store, targetId, SYMBOL_KIND, use, this.texts(SYMBOL_KIND)),
-			resolve: (value) => this.symbol(value)
+			resolveFor: (value, { callerTargetId, use }) => this.symbolFor(value, callerTargetId, use)
 		});
 		const { gui } = scratch;
 		gui?.getBlockly?.().then((blockly) => this.attach(blockly)).catch(() => void 0);
@@ -2522,10 +2522,28 @@ var DefinitionTools = class {
 	symbolId(value) {
 		return readSymbol(value) ?? readMenuValue(value)?.id;
 	}
-	symbol(value) {
-		const id = this.symbolId(value);
-		const found = id === void 0 ? void 0 : this.store.find(id);
-		return found?.kind === "symbol" ? found : void 0;
+	/** The symbol, if a script of the caller can use it for this. */
+	symbolFor(value, callerId, use) {
+		const failed = (code) => ({
+			ok: false,
+			code
+		});
+		const { targets } = this.runtime;
+		const caller = targets.find(({ id }) => id === callerId);
+		if (!caller) return failed("NO_TARGET");
+		const id = typeof value === "string" && value.trimStart().startsWith("{") ? readSymbol(value) : this.symbolId(value);
+		if (!id) return failed("INVALID_SYMBOL");
+		const found = this.store.find(id);
+		if (!found) return failed("NOT_FOUND");
+		if (found.kind !== "symbol") return failed("INVALID_SYMBOL");
+		if (found.scope !== "global" && found.ownerId !== callerId) {
+			const owner = targets.find((target) => target.id === found.ownerId);
+			if (!caller.sprite || owner?.sprite !== caller.sprite) return failed("OUT_OF_SCOPE");
+		}
+		return use === void 0 || found.use === use ? {
+			ok: true,
+			value: found
+		} : failed("WRONG_USE");
 	}
 	/** For when only what the palette tells has changed. */
 	showPaletteAgain() {
@@ -3001,15 +3019,20 @@ function offerEvents(runtime, port) {
 	Object.assign(runtime, { [EVENTS_PORT]: Object.freeze(port) });
 }
 var dataOf = (runtime) => runtime[DATA_PORT];
-var functionsOf = (runtime) => runtime[FUNCTION_CALLS_PORT];
+/** Undefined also for Named Functions before 0.30.0, which has no `callResult`. */
+function functionsOf(runtime) {
+	const port = runtime[FUNCTION_CALLS_PORT];
+	return port?.callResult ? port : void 0;
+}
 // src/event-texts.ts
 var english$1 = {
 	notDefined: "The event is not defined.",
 	notAnEvent: (name) => `"${name}" is a symbol, but not one for events.`,
+	notForThisSprite: "The event is only for the sprite that defines it.",
 	noEvent: "This script does not handle an event.",
 	noData: (name) => `There is no structured data called "${name}".`,
 	needsData: "Data needs the extension Structured Data 0.19.0 or later.",
-	needsFunctions: "A function as a receiver needs the extension Named Functions.",
+	needsFunctions: "A function as a receiver needs the extension Named Functions 0.30.0 or later.",
 	noFunction: (callee) => `The function to receive the event was not found: ${callee}`,
 	tooMany: (name, count) => `"${name}" was not sent, as ${count} events already wait for one receiver.`,
 	endless: (name) => `"${name}" was not sent, as this script and a receiver would wait for each other for ever. Send it without waiting.`
@@ -3017,10 +3040,11 @@ var english$1 = {
 var japanese$1 = {
 	notDefined: "イベントが定義されていません。",
 	notAnEvent: (name) => `「${name}」は、用途が「イベント」のシンボルではありません。`,
+	notForThisSprite: "このイベントは、定義したスプライトだけが使えます。",
 	noEvent: "このスクリプトは、イベントを処理していません。",
 	noData: (name) => `「${name}」という名前付きデータがありません。`,
 	needsData: "データを扱うには、構造化データ（Structured Data）の拡張機能の0.19.0以降が必要です。",
-	needsFunctions: "関数を受け手にするには、名前付き関数（Named Functions）の拡張機能が必要です。",
+	needsFunctions: "関数を受け手にするには、名前付き関数（Named Functions）の拡張機能の0.30.0以降が必要です。",
 	noFunction: (callee) => `受け手にする関数が見つかりません：${callee}`,
 	tooMany: (name, count) => `1つの受け手に${count}件のイベントが溜まっているため、「${name}」を送りませんでした。`,
 	endless: (name) => `このスクリプトと受け手が互いを待ち続けるため、「${name}」を送りませんでした。待たずに送ってください。`
@@ -3067,12 +3091,10 @@ var BlockQueue = class extends EventQueue {
 };
 /** A function that a script added. Each event is a call. */
 var FunctionQueue = class extends EventQueue {
-	constructor(limit, target, call, ended) {
+	constructor(limit, target, call) {
 		super(limit);
 		this.target = target;
 		this.call = call;
-		this.ended = ended;
-		this.over = false;
 	}
 	fill() {
 		while (this.workers.size < this.limit) {
@@ -3080,13 +3102,11 @@ var FunctionQueue = class extends EventQueue {
 			if (!delivery) return;
 			const worker = {};
 			this.workers.add(worker);
-			const end = (error) => {
+			this.call(delivery, worker).then(() => {
 				this.workers.delete(worker);
 				delivery.finish();
-				this.ended(worker, this.over ? void 0 : error);
 				this.fill();
-			};
-			this.call(delivery, worker).then(() => end(), (error) => end(error ?? /* @__PURE__ */ new Error()));
+			});
 		}
 	}
 };
@@ -3168,16 +3188,13 @@ var Events = class {
 	}
 	addHandler(event, name, callee, options, target) {
 		this.attempt((texts) => {
-			const { id: symbolId } = this.eventSymbol(event, texts);
+			const { id: symbolId } = this.eventSymbol(event, target, texts);
 			const functions = functionsOf(this.runtime);
 			if (!functions) throw new Error(texts.needsFunctions);
 			if (!functions.resolve(callee, target.id)) throw new Error(texts.noFunction(callee));
 			const key = handlerKey(target, symbolId, name);
 			this.drop(key);
-			const queue = new FunctionQueue(atLeastOne(options.limit), target, ({ event: object }, worker) => this.call(callee, object, target, worker), (worker, error) => {
-				if (worker.thread) this.waits.delete(worker.thread);
-				if (error !== void 0) this.fail(error);
-			});
+			const queue = new FunctionQueue(atLeastOne(options.limit), target, ({ event: object }, worker) => this.call(callee, object, target, worker));
 			this.functions.add(queue);
 			this.handlers.set(key, {
 				symbolId,
@@ -3187,27 +3204,30 @@ var Events = class {
 		});
 	}
 	removeHandler(event, name, target) {
-		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, texts).id, name)));
+		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
 	}
 	/** The function gets the event as its first argument, whatever the name. It may also take none. */
 	async call(callee, event, target, worker) {
+		const texts = eventTexts(this.host.inJapanese());
 		const functions = functionsOf(this.runtime);
-		const found = functions?.resolve(callee, target.id);
-		if (!functions || !found) throw new Error(eventTexts(this.host.inJapanese()).noFunction(callee));
-		const takesEvent = Object.keys(found.parameters.properties ?? {}).length > 0;
-		return functions.call(callee, takesEvent ? [event] : [], target.id, { onThread: (thread) => {
+		if (!functions) return this.fail(texts.needsFunctions);
+		const takesEvent = Object.keys(functions.resolve(callee, target.id)?.parameters.properties ?? {}).length > 0;
+		const result = await functions.callResult(callee, takesEvent ? [event] : [], target.id, { onThread: (thread) => {
 			worker.thread = thread;
 			this.events.set(thread, event);
 		} });
+		if (worker.thread) this.waits.delete(worker.thread);
+		if (result.ok || result.code === "CANCELLED" || result.code === "NO_TARGET") return;
+		this.fail(result.code === "NOT_FOUND" ? texts.noFunction(callee) : result.message);
 	}
-	eventSymbol(value, texts) {
-		const symbol = this.host.symbol(value);
-		if (!symbol) throw new Error(texts.notDefined);
-		if (symbol.use !== "event") throw new Error(texts.notAnEvent(symbol.name));
-		return symbol;
+	eventSymbol(value, { id }, texts) {
+		const result = this.host.symbolFor(value, id);
+		if (!result.ok) throw new Error(result.code === "OUT_OF_SCOPE" ? texts.notForThisSprite : texts.notDefined);
+		if (result.value.use !== "event") throw new Error(texts.notAnEvent(result.value.name));
+		return result.value;
 	}
 	make(value, dataName, { thread, target: sender }, texts) {
-		const symbol = this.eventSymbol(value, texts);
+		const symbol = this.eventSymbol(value, sender, texts);
 		const name = dataName.trim();
 		let detail = null;
 		if (name) {
@@ -3294,16 +3314,11 @@ var Events = class {
 			}
 		}
 		for (const [key, { queue }] of this.handlers) if (!targets.has(queue.target)) this.handlers.delete(key);
-		for (const queue of this.functions) {
-			if (targets.has(queue.target)) continue;
-			queue.over = true;
-			queue.clear();
-		}
+		for (const queue of this.functions) if (!targets.has(queue.target)) queue.clear();
 		const kept = new Set([...this.handlers.values()].map(({ queue }) => queue));
 		for (const queue of this.functions) if (queue.idle && !kept.has(queue)) this.functions.delete(queue);
 	}
 	reset() {
-		for (const queue of this.functions) queue.over = true;
 		for (const queue of [...this.blocks.values(), ...this.functions]) queue.clear();
 		this.blocks.clear();
 		this.handlers.clear();
@@ -3862,7 +3877,7 @@ var NamedValuesExtension = class {
 		this.made.registerMenu(SYMBOL_KIND, opcodeOf("menu_events"), "events", EVENT_USE);
 		this.events = new Events(runtime, {
 			receiver: opcodeOf("whenEvent"),
-			symbol: (value) => this.made.symbol(value),
+			symbolFor: (value, callerId) => this.made.symbolFor(value, callerId),
 			symbolId: (menuValue) => this.made.symbolId(menuValue),
 			inJapanese: () => this.isJapanese()
 		});

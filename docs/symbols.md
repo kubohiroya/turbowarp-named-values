@@ -160,11 +160,21 @@ const port = runtime[Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1')
 |---|---|
 | `registerMenu({opcode, field, use})` | Declares a menu that holds a symbol. `opcode` is the one in the project, with the extension id. Without `use`, any use |
 | `menuItems(targetId, use)` | The items, `{text, value}[]`. Empty without definitions |
-| `resolve(value)` | The definition for a value of a menu or of a script, or `undefined` |
+| `resolveFor(value, {callerTargetId, use})` | The definition for a value of a menu or of a script, if that sprite, clone or stage can use it. Without `use`, any use |
 | `valueOf(id)` | The value in scripts |
 | `onChange(listener)` | Calls back when definitions change. Returns a function that stops it |
 
-`resolve` returns `{id, kind, name, scope, use, ownerId, ownerName}`. `ownerName` is `undefined` for the stage.
+`resolveFor` returns `{ok: true, value}` or `{ok: false, code}`. `value` is `{id, kind, name, scope, use, ownerId, ownerName}`, and `ownerName` is `undefined` for the stage. `code` is the first of these that applies:
+
+| `code` | Reason |
+|---|---|
+| `NO_TARGET` | The caller is gone, such as a deleted clone |
+| `INVALID_SYMBOL` | The value is not that of a symbol |
+| `NOT_FOUND` | The symbol is not defined. A new one of the same name does not take its place |
+| `OUT_OF_SCOPE` | It is for another sprite only. Clones share the symbols of their sprite |
+| `WRONG_USE` | It is made for another use |
+
+Until 0.10.0 there was `resolve(value)`, which did not check the scope or the use. 0.11.0 removes it.
 
 The port is for symbols only. To take a constant, have an input and let people put `constant [CONSTANT]` in it.
 
@@ -201,9 +211,10 @@ class SendExtension {
     return items.length ? items : [{text: '(no events)', value: ''}];
   }
 
-  send({EVENT}) {
-    const symbol = this.port()?.resolve(EVENT);
-    if (!symbol) return; // Not defined.
+  send({EVENT}, util) {
+    const found = this.port()?.resolveFor(EVENT, {callerTargetId: util.target.id, use: 'event'});
+    if (!found?.ok) return; // found.code tells why.
+    const symbol = found.value;
     // Tell symbols apart by symbol.id. symbol.name is only for display.
   }
 }
@@ -213,7 +224,7 @@ Rules:
 
 - **Compare and store ids.** With names as keys, collisions and broken renames are back.
 - Set `acceptReporters: false` on the menu. A menu that takes other blocks is a shadow block, and then the block that holds the value has another `opcode`.
-- An input that takes any value gets the value of `symbol [SYMBOL]`, not that of a menu. `resolve` reads both.
+- An input that takes any value gets the value of `symbol [SYMBOL]`, not that of a menu. `resolveFor` reads both.
 - Add an item yourself when `menuItems` is empty. A menu cannot have none.
 - In a bundle, opcodes in the project are different. If `Scratch.extensions.projectOpcode` exists, register the name that it gives.
 
