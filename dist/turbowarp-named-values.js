@@ -7,7 +7,7 @@
 (function (Scratch) {
   'use strict';
 
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
 /** What every extension of the family needs to describe itself to TurboWarp. No DOM and no VM. */
 /** What an entry for bundles says about the extension before there is a host. */
 var moduleMetadata = ({ id, unsandboxed }) => Object.freeze({
@@ -325,7 +325,7 @@ var block_definitions_default = {
 			"opcode": "lastEventError",
 			"blockType": "REPORTER",
 			"text": "last event error",
-			"description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.",
+			"description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check. In `try` of Named Functions, an event block that fails goes to `if it fails` instead.",
 			"arguments": {}
 		},
 		{
@@ -876,7 +876,7 @@ var japaneseDefaults = {
 // src/constants.ts
 /** A constant made in a dialog: a definition with a value that stays the same, referred to by its id. */
 var CONSTANT_KIND = "constant";
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/definition-icons.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/definition-icons.js
 /** Drawn in a box of 16 by 16, in the colour of the text beside it. */
 var PATHS = {
 	general: { d: "M2.5 2.5h5l6 6-5 5-6-6zM5.4 5.4h.01" },
@@ -915,7 +915,7 @@ function drawIcon(document, name) {
 	svg.append(path);
 	return svg;
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/cascading-menu.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/cascading-menu.js
 var STYLE$1 = `
 .kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
 .kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
@@ -1049,7 +1049,7 @@ function add(parent, text, state, icon) {
 	parent.append(row);
 	return row;
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/block-editor.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/block-editor.js
 /** Changes of blocks that the VM and undo have to follow. */
 function blockEdits({ Events, Xml }) {
 	return {
@@ -1866,17 +1866,27 @@ function menuItems(store, targetId, kind, use, texts) {
 		};
 	}));
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
 /**
 * How an extension uses the symbols of Named Values and the functions of Named Functions. Those two decide who may use
 * what; nothing here repeats their rules. Ports are looked up at each use, so the order of loading does not matter.
 */
 var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
 var FUNCTION_CALLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/function-calls/v1");
+var ERRORS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/errors/v1");
 /** Undefined when Named Functions is missing or too old to report failure and cancellation. */
 function functionsOf(runtime) {
 	const port = runtime && Reflect.get(runtime, FUNCTION_CALLS_PORT);
 	return typeof port?.callResult === "function" ? port : void 0;
+}
+/**
+* Whether the `try` block of Named Functions 0.36.0 or later would catch an error of a block that this thread runs now.
+* An extension that keeps its failures for a block such as `last error` throws the error instead, or rejects its
+* promise, when this is true. Ask when the block fails: after a wait, the script can have left the `try`.
+*/
+function catchesErrors(runtime, thread) {
+	const port = runtime && Reflect.get(runtime, ERRORS_PORT);
+	return thread !== void 0 && port?.catches?.(thread) === true;
 }
 // src/definitions-port.ts
 function offerSymbols(runtime, store, parts) {
@@ -3237,7 +3247,7 @@ var Events = class {
 		return this.shown.get(value);
 	}
 	keep(name, { thread, target }) {
-		this.attempt((texts) => {
+		this.attempt(thread, (texts) => {
 			const event = this.events.get(thread);
 			if (!event) throw new Error(texts.noEvent);
 			const data = dataOf(this.runtime);
@@ -3246,7 +3256,7 @@ var Events = class {
 		});
 	}
 	send(event, dataName, util) {
-		return this.attempt((texts) => {
+		return this.attempt(util.thread, (texts) => {
 			const { symbol, object } = this.make(event, dataName, util, texts);
 			const queues = this.receivers(symbol.id);
 			const full = new Set(queues.filter((queue) => queue.full));
@@ -3257,7 +3267,7 @@ var Events = class {
 		});
 	}
 	sendAndWait(event, dataName, util) {
-		return this.attempt((texts) => {
+		return this.attempt(util.thread, (texts) => {
 			const { symbol, object } = this.make(event, dataName, util, texts);
 			const queues = this.receivers(symbol.id, (found) => {
 				if (stuckQueues(util.thread, new Set(found), this.waits).size) throw new Error(texts.endless(symbol.name));
@@ -3267,8 +3277,8 @@ var Events = class {
 			return this.wait(util.thread, Promise.all(ends), new Set(queues));
 		});
 	}
-	addHandler(event, name, callee, options, target) {
-		this.attempt((texts) => {
+	addHandler(event, name, callee, options, target, thread) {
+		this.attempt(thread, (texts) => {
 			const { id: symbolId } = this.eventSymbol(event, target, texts);
 			const functions = functionsOf(this.runtime);
 			if (!functions) throw new Error(texts.needsFunctions);
@@ -3284,8 +3294,8 @@ var Events = class {
 			});
 		});
 	}
-	removeHandler(event, name, target) {
-		this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
+	removeHandler(event, name, target, thread) {
+		this.attempt(thread, (texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
 	}
 	/** The function gets the event as its first argument, whatever the name. It may also take none. */
 	async call(callee, event, target, worker) {
@@ -3406,12 +3416,13 @@ var Events = class {
 		this.functions.clear();
 		this.waits.clear();
 	}
-	attempt(run) {
+	attempt(thread, run) {
 		try {
 			const result = run(eventTexts(this.host.inJapanese()));
 			this.failure = "";
 			return result;
 		} catch (error) {
+			if (catchesErrors(this.runtime, thread)) throw error;
 			this.fail(error);
 			return;
 		}
@@ -4114,10 +4125,10 @@ var NamedValuesExtension = class {
 		this.events.addHandler(args.EVENT, this.text(args.NAME), this.text(args.FUNCTION), {
 			limit: this.scratch.Cast.toNumber(args.LIMIT),
 			once: args.TIMES === "once"
-		}, util.target);
+		}, util.target, util.thread);
 	}
 	removeEventHandler(args, util) {
-		this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target);
+		this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target, util.thread);
 	}
 	lastEventError() {
 		return this.events.lastError;

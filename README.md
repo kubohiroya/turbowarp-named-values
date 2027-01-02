@@ -51,7 +51,7 @@ Space adds points, an item and a star, S saves, and L loads. The green flag star
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.4
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.5
 ```
 
 ## Quick start
@@ -484,7 +484,7 @@ Removes a receiver that this sprite or clone added. Events that it has not start
 
 ### `last event error`
 
-Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.
+Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check. In `try` of Named Functions, an event block that fails goes to `if it fails` instead.
 
 | Property | Value |
 |---|---|

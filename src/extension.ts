@@ -217,11 +217,11 @@ export class NamedValuesExtension implements TurboWarpExtension {
   public addEventHandler(args: Args, util: EventUtility): void {
     // A function value is an object when a list or a variable holds it.
     this.events.addHandler(args.EVENT, this.text(args.NAME), this.text(args.FUNCTION),
-      {limit: this.scratch.Cast.toNumber(args.LIMIT), once: args.TIMES === 'once'}, util.target);
+      {limit: this.scratch.Cast.toNumber(args.LIMIT), once: args.TIMES === 'once'}, util.target, util.thread);
   }
 
   public removeEventHandler(args: Args, util: EventUtility): void {
-    this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target);
+    this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target, util.thread);
   }
 
   public lastEventError(): string {

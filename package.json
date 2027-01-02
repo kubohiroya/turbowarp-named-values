@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-named-values",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Named constants and choices, scope variables, events with data, and saving and restoring the state of a TurboWarp project.",
   "author": {
     "name": "Hiroya Kubo",
@@ -81,13 +81,13 @@
     "test:browser": "node --test tests/*.browser.ts"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-runtime-adapter": "^0.8.0"
+    "@kubohiroya/turbowarp-runtime-adapter": "^0.8.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@kubohiroya/turbowarp-extension-manifest": "^0.10.2",
     "@kubohiroya/turbowarp-extension-tools": "^0.2.0",
-    "@kubohiroya/turbowarp-named-functions": "^0.35.0",
+    "@kubohiroya/turbowarp-named-functions": "^0.36.0",
     "@kubohiroya/turbowarp-plus-editor-test-runtime": "^0.3.6",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.0.2",
     "@playwright/test": "1.65.1",

@@ -66,8 +66,8 @@ export declare class Events {
     addHandler(event: unknown, name: string, callee: string, options: {
         limit: number;
         once: boolean;
-    }, target: EventTarget): void;
-    removeHandler(event: unknown, name: string, target: EventTarget): void;
+    }, target: EventTarget, thread?: object): void;
+    removeHandler(event: unknown, name: string, target: EventTarget, thread?: object): void;
     /** The function gets the event as its first argument, whatever the name. It may also take none. */
     private call;
     private eventSymbol;

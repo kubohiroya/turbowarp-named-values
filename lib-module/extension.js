@@ -172,10 +172,10 @@ export class NamedValuesExtension {
     }
     addEventHandler(args, util) {
         // A function value is an object when a list or a variable holds it.
-        this.events.addHandler(args.EVENT, this.text(args.NAME), this.text(args.FUNCTION), { limit: this.scratch.Cast.toNumber(args.LIMIT), once: args.TIMES === 'once' }, util.target);
+        this.events.addHandler(args.EVENT, this.text(args.NAME), this.text(args.FUNCTION), { limit: this.scratch.Cast.toNumber(args.LIMIT), once: args.TIMES === 'once' }, util.target, util.thread);
     }
     removeEventHandler(args, util) {
-        this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target);
+        this.events.removeHandler(args.EVENT, this.text(args.NAME), util.target, util.thread);
     }
     lastEventError() {
         return this.events.lastError;
