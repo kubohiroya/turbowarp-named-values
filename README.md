@@ -51,7 +51,7 @@ Space adds points, an item and a star, S saves, and L loads. The green flag star
 To use the npm package, pin an exact version:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.3
+pnpm add --save-exact @kubohiroya/turbowarp-named-values@0.11.4
 ```
 
 ## Quick start
