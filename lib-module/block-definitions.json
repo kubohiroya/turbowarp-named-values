@@ -311,7 +311,7 @@
             "opcode": "lastEventError",
             "blockType": "REPORTER",
             "text": "last event error",
-            "description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check.",
+            "description": "Returns why the last event block or added function failed, or empty text after an event block that worked. Read it right after the block to check. In `try` of Named Functions, an event block that fails goes to `if it fails` instead.",
             "arguments": {}
         },
         {

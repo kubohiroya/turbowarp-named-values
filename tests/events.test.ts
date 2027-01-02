@@ -332,3 +332,13 @@ it('drops the events of a function that is replaced, removed or stopped', async 
   events.send('a', '', from('Cat'));
   expect(calls).toHaveLength(4);
 });
+
+it('leaves an error to the try of Named Functions', () => {
+  const {events, from, runtime} = project({Cat: ['a']});
+  const cat = from('Cat');
+  Object.assign(runtime, {[Symbol.for('@kubohiroya/turbowarp-named-functions/errors/v1')]: {catches: (thread: object) => thread === cat.thread}});
+  expect(() => events.send('gone', '', cat)).toThrow('not defined');
+  expect(() => events.addHandler('gone', 'h', 'f', {limit: 1, once: false}, cat.target, cat.thread)).toThrow('not defined');
+  expect(() => events.removeHandler('gone', 'h', cat.target, cat.thread)).toThrow('not defined');
+  expect(events.lastError).toBe('');
+});

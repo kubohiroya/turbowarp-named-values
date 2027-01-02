@@ -2,7 +2,7 @@
  * Sends events from one script to others. An event is an object that all its receivers share, and what kind it is follows
  * from a symbol. The receivers are the `when event` blocks of all sprites and clones, and functions that scripts added.
  */
-import {functionsOf} from '@kubohiroya/turbowarp-runtime-adapter/ports';
+import {catchesErrors, functionsOf} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type {OwnedDefinition} from './definition-store.js';
 import {EventQueue, QUEUE_MAX, stuckQueues, type Delivery, type EventObject, type Worker} from './event-queue.js';
 import type {SymbolResult} from './definitions-port.js';
@@ -166,7 +166,7 @@ export class Events {
   }
 
   public keep(name: string, {thread, target}: EventUtility): void {
-    this.attempt((texts) => {
+    this.attempt(thread, (texts) => {
       const event = this.events.get(thread);
       if (!event) throw new Error(texts.noEvent);
       const data = dataOf(this.runtime);
@@ -176,7 +176,7 @@ export class Events {
   }
 
   public send(event: unknown, dataName: string, util: EventUtility): Promise<void> | undefined {
-    return this.attempt((texts) => {
+    return this.attempt(util.thread, (texts) => {
       const {symbol, object} = this.make(event, dataName, util, texts);
       const queues = this.receivers(symbol.id);
       const full = new Set(queues.filter((queue) => queue.full));
@@ -189,7 +189,7 @@ export class Events {
   }
 
   public sendAndWait(event: unknown, dataName: string, util: EventUtility): Promise<void> | undefined {
-    return this.attempt((texts) => {
+    return this.attempt(util.thread, (texts) => {
       const {symbol, object} = this.make(event, dataName, util, texts);
       const queues = this.receivers(symbol.id, (found) => {
         if (stuckQueues(util.thread, new Set(found), this.waits).size) throw new Error(texts.endless(symbol.name));
@@ -200,8 +200,9 @@ export class Events {
     });
   }
 
-  public addHandler(event: unknown, name: string, callee: string, options: {limit: number; once: boolean}, target: EventTarget): void {
-    this.attempt((texts) => {
+  public addHandler(event: unknown, name: string, callee: string, options: {limit: number; once: boolean}, target: EventTarget,
+    thread?: object): void {
+    this.attempt(thread, (texts) => {
       const {id: symbolId} = this.eventSymbol(event, target, texts);
       const functions = functionsOf(this.runtime);
       if (!functions) throw new Error(texts.needsFunctions);
@@ -215,8 +216,8 @@ export class Events {
     });
   }
 
-  public removeHandler(event: unknown, name: string, target: EventTarget): void {
-    this.attempt((texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
+  public removeHandler(event: unknown, name: string, target: EventTarget, thread?: object): void {
+    this.attempt(thread, (texts) => this.drop(handlerKey(target, this.eventSymbol(event, target, texts).id, name)));
   }
 
   /** The function gets the event as its first argument, whatever the name. It may also take none. */
@@ -345,12 +346,14 @@ export class Events {
     this.waits.clear();
   }
 
-  private attempt<T>(run: (texts: EventTexts) => T): T | undefined {
+  private attempt<T>(thread: object | undefined, run: (texts: EventTexts) => T): T | undefined {
     try {
       const result = run(eventTexts(this.host.inJapanese()));
       this.failure = '';
       return result;
     } catch (error) {
+      // In the `try` of Named Functions the error goes there, and is not kept here.
+      if (catchesErrors(this.runtime, thread)) throw error;
       this.fail(error);
       return undefined;
     }
