@@ -7,7 +7,7 @@
 (function (Scratch) {
   'use strict';
 
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
 /** What every extension of the family needs to describe itself to TurboWarp. No DOM and no VM. */
 /** What an entry for bundles says about the extension before there is a host. */
 var moduleMetadata = ({ id, unsandboxed }) => Object.freeze({
@@ -876,7 +876,7 @@ var japaneseDefaults = {
 // src/constants.ts
 /** A constant made in a dialog: a definition with a value that stays the same, referred to by its id. */
 var CONSTANT_KIND = "constant";
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/definition-icons.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/definition-icons.js
 /** Drawn in a box of 16 by 16, in the colour of the text beside it. */
 var PATHS = {
 	general: { d: "M2.5 2.5h5l6 6-5 5-6-6zM5.4 5.4h.01" },
@@ -915,7 +915,7 @@ function drawIcon(document, name) {
 	svg.append(path);
 	return svg;
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/cascading-menu.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/cascading-menu.js
 var STYLE$1 = `
 .kubohiroya-cascade{display:flex;max-height:300px;color:#fff;font:bold 13px "Helvetica Neue",Helvetica,sans-serif}
 .kubohiroya-cascade ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto;min-width:96px;max-width:240px}
@@ -1049,7 +1049,7 @@ function add(parent, text, state, icon) {
 	parent.append(row);
 	return row;
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/block-editor.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/block-editor.js
 /** Changes of blocks that the VM and undo have to follow. */
 function blockEdits({ Events, Xml }) {
 	return {
@@ -1866,7 +1866,7 @@ function menuItems(store, targetId, kind, use, texts) {
 		};
 	}));
 }
-// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.1/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
 /**
 * How an extension uses the symbols of Named Values and the functions of Named Functions. Those two decide who may use
 * what; nothing here repeats their rules. Ports are looked up at each use, so the order of loading does not matter.
